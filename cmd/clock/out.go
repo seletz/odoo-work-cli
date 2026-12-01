@@ -30,7 +30,11 @@ any day. A time more than one minute in the future is a validation error.
 Attendance Officer access right, with you set as your own attendance
 manager. The check-out must be after the check-in.
 
-Clocking out while not clocked in is a conflict error.`,
+Clocking out while not clocked in is a conflict error. Without --at, a
+missing login password fails before any attendance is read or changed
+(secrets_locked when its op:// reference could not be resolved, else
+config). After the toggle the record is read back: if it is still running,
+that is a conflict error. Check the attendance in Odoo before you retry.`,
 		Example: `  # Clock out afterwards, at the time you left
   odoo-work-cli clock out --at "2026-04-09 17:15"`,
 		Annotations: map[string]string{
@@ -41,7 +45,7 @@ duration of the record, as H:MM and in decimal hours.
 
 With --json the closed attendance record.`,
 			manual.Schemas: "attendance",
-			manual.Errors:  "conflict, access_denied",
+			manual.Errors:  "conflict, access_denied, config, secrets_locked, auth",
 			manual.SeeAlso: "odoo-work-cli clock in, odoo-work-cli clock status, how-to/30-clock-in-out.md",
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {

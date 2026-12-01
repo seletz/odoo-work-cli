@@ -93,18 +93,22 @@ func DefaultHoursLimits() HoursLimits {
 
 // Config holds the application configuration.
 type Config struct {
-	URL           string                 `toml:"url"`
-	Database      string                 `toml:"database"`
-	Username      string                 `toml:"username"`
-	Password      string                 `toml:"-"`
-	WebPassword   string                 `toml:"-"`
-	TOTPSecret    string                 `toml:"-"`
-	OPSecrets     *OPSecrets             `toml:"op_secrets"`
-	Models        map[string]ModelConfig `toml:"models"`
-	Hours         HoursLimits            `toml:"hours"`
-	Keys          KeysConfig             `toml:"keys"`
-	Bundesland    string                 `toml:"bundesland"`     // German federal state for holidays (e.g. "Bayern")
-	CompanyColors map[string]string      `toml:"company_colors"` // company name → lipgloss color string
+	URL         string `toml:"url"`
+	Database    string `toml:"database"`
+	Username    string `toml:"username"`
+	Password    string `toml:"-"`
+	WebPassword string `toml:"-"`
+	TOTPSecret  string `toml:"-"`
+	// WebPasswordUnresolved is derived from the secret report by Discover:
+	// the web password is a requested op:// reference that 1Password could
+	// not deliver (SecretStatus.Unreachable).
+	WebPasswordUnresolved bool                   `toml:"-"`
+	OPSecrets             *OPSecrets             `toml:"op_secrets"`
+	Models                map[string]ModelConfig `toml:"models"`
+	Hours                 HoursLimits            `toml:"hours"`
+	Keys                  KeysConfig             `toml:"keys"`
+	Bundesland            string                 `toml:"bundesland"`     // German federal state for holidays (e.g. "Bayern")
+	CompanyColors         map[string]string      `toml:"company_colors"` // company name → lipgloss color string
 }
 
 func (c *Config) OdooURL() string         { return c.URL }

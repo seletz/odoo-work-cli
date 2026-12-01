@@ -95,7 +95,7 @@ $ odoo-work-cli clock list --date 2026-04-08 --json
 | Object | Fields |
 | --- | --- |
 | `task` | id, name, project_id, project, company, stage, active |
-| `user` | id, name, login, email, company |
+| `user` | id, name, login, email, company, employees (id, name, company, used, web_controller), warning |
 | `clock_status` | clocked_in, current_id, check_in, elapsed_minutes, periods, total_hours, total_minutes |
 | `attendance_edit` | the `attendance` fields plus `before` |
 | `doctor` | backend, config_files, op (state, message), secrets (name, env, needed_for, optional, source, resolved, problem, message), ready (api, web) |

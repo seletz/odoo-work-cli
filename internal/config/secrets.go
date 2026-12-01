@@ -259,6 +259,20 @@ type SecretStatus struct {
 	Message string
 }
 
+// Unreachable reports whether the secret is an op:// reference the
+// command requested and 1Password could not deliver (locked, op error, or
+// no op CLI): it is configured, only not available right now.
+func (st SecretStatus) Unreachable() bool {
+	if st.Resolved || st.Source != SourceOP {
+		return false
+	}
+	switch st.Problem {
+	case ProblemLocked, ProblemOPError, ProblemOPUnavailable:
+		return true
+	}
+	return false
+}
+
 // SecretReport is the state of every secret after discovery.
 type SecretReport struct {
 	OP        OPState

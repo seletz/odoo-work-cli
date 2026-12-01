@@ -19,7 +19,11 @@ any day. A time more than one minute in the future is a validation error.
 Attendance Officer access right, with you set as your own attendance
 manager. The check\-out must be after the check\-in.
 .PP
-Clocking out while not clocked in is a conflict error.
+Clocking out while not clocked in is a conflict error. Without \-\-at, a
+missing login password fails before any attendance is read or changed
+(secrets_locked when its op:// reference could not be resolved, else
+config). After the toggle the record is read back: if it is still running,
+that is a conflict error. Check the attendance in Odoo before you retry.
 .SH OPTIONS
 .TP
 \fB\-\-at\fR \fITIME\fR

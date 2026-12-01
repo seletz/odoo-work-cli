@@ -2,6 +2,8 @@ package odoo
 
 import (
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/seletz/odoo-work-cli/internal/apperr"
@@ -11,29 +13,135 @@ import (
 // odooDatetimeFormat is the datetime format used by Odoo XML-RPC.
 const odooDatetimeFormat = "2006-01-02 15:04:05"
 
-// findEmployeeID looks up the hr.employee ID for the authenticated user.
+// findEmployeeID returns the hr.employee the authenticated user's attendance
+// belongs to: the one Odoo's systray controller acts on
+// (res.users.employee_id, the employee of the user's current company). Only
+// when that is empty, the first employee linked to the login is used. A user
+// can have an employee per company, so the two can differ (#119).
 func (x *XMLRPCClient) findEmployeeID() (int64, error) {
-	criteria := goOdoo.NewCriteria().Add("user_id.login", "=", x.login)
-	opts := goOdoo.NewOptions().FetchFields("id")
-
-	records, err := x.searchReadRaw("hr.employee", criteria, opts)
+	current, err := x.currentCompanyEmployee()
 	if err != nil {
-		return 0, fmt.Errorf("looking up employee: %w", err)
+		return 0, err
 	}
-	if len(records) == 0 {
+	if current.ID != 0 {
+		return current.ID, nil
+	}
+
+	linked, err := x.linkedEmployees()
+	if err != nil {
+		return 0, err
+	}
+	if len(linked) == 0 {
 		return 0, apperr.New(apperr.KindNotFound, "no employee record found for user %q", x.login)
 	}
-
-	r := records[0]
-	switch id := r["id"].(type) {
-	case int64:
-		return id, nil
-	case float64:
-		return int64(id), nil
-	default:
-		return 0, fmt.Errorf("unexpected employee id type %T", r["id"])
-	}
+	return linked[0].ID, nil
 }
+
+// userEmployees lists the employee records of the user and marks the one
+// findEmployeeID resolves and the one the web controller acts on.
+func (x *XMLRPCClient) userEmployees() ([]UserEmployee, error) {
+	current, err := x.currentCompanyEmployee()
+	if err != nil {
+		return nil, err
+	}
+	employees, err := x.linkedEmployees()
+	if err != nil {
+		return nil, err
+	}
+	if current.ID == 0 {
+		if len(employees) > 0 {
+			employees[0].Used = true
+		}
+		return employees, nil
+	}
+	i := slices.IndexFunc(employees, func(e UserEmployee) bool { return e.ID == current.ID })
+	if i < 0 {
+		employees = append(employees, current)
+		i = len(employees) - 1
+	}
+	employees[i].Used, employees[i].WebController = true, true
+	return employees, nil
+}
+
+// EmployeeWarning describes why attendance may not behave as expected: the
+// employee records could not be read, the user has several, or the one the
+// CLI uses is not the one Odoo's attendance button acts on.
+//
+// :returns: the warning, or "" when there is nothing to report
+func (u UserInfo) EmployeeWarning() string {
+	if u.EmployeeError != "" {
+		return "could not read the employee records: " + u.EmployeeError
+	}
+	var used UserEmployee
+	for _, e := range u.Employees {
+		if e.Used {
+			used = e
+		}
+	}
+	var warnings []string
+	if used.ID != 0 && !used.WebController {
+		warnings = append(warnings, fmt.Sprintf("res.users.employee_id is empty (no employee in your current company): Odoo's attendance button has no employee to act on, but attendance commands read ID %d", used.ID))
+	}
+	if len(u.Employees) > 1 {
+		warnings = append(warnings, fmt.Sprintf("%d employee records are linked to this user: attendance commands use only ID %d (%s) and do not show records of the others", len(u.Employees), used.ID, used.Name))
+	}
+	return strings.Join(warnings, "; ")
+}
+
+// currentCompanyEmployee reads res.users.employee_id of the user, which Odoo
+// computes for the user's current company. Only that field is requested, see
+// WhoAmI.
+//
+// :returns: ID and name of the employee, the zero value when there is none
+func (x *XMLRPCClient) currentCompanyEmployee() (UserEmployee, error) {
+	criteria := goOdoo.NewCriteria().Add("login", "=", x.login)
+	opts := goOdoo.NewOptions().FetchFields("employee_id").Limit(1)
+	records, err := x.searchReadRaw("res.users", criteria, opts)
+	if err != nil && !IsNotFound(err) {
+		return UserEmployee{}, fmt.Errorf("looking up the user's employee: %w", err)
+	}
+	if len(records) == 0 {
+		return UserEmployee{}, nil
+	}
+	v := records[0]["employee_id"]
+	return UserEmployee{ID: extractMany2OneID(v), Name: extractMany2OneName(v)}, nil
+}
+
+// linkedEmployees returns the hr.employee records of the login that the API
+// user can see, in Odoo's default order.
+func (x *XMLRPCClient) linkedEmployees() ([]UserEmployee, error) {
+	criteria := goOdoo.NewCriteria().Add("user_id.login", "=", x.login)
+	opts := goOdoo.NewOptions().FetchFields("id", "name", "company_id")
+
+	records, err := x.searchReadRaw("hr.employee", criteria, opts)
+	if err != nil && !IsNotFound(err) {
+		return nil, fmt.Errorf("looking up employee: %w", err)
+	}
+
+	employees := make([]UserEmployee, 0, len(records))
+	for _, r := range records {
+		e := UserEmployee{Company: extractMany2OneName(r["company_id"])}
+		switch id := r["id"].(type) {
+		case int64:
+			e.ID = id
+		case float64:
+			e.ID = int64(id)
+		default:
+			return nil, fmt.Errorf("unexpected employee id type %T", r["id"])
+		}
+		e.Name, _ = r["name"].(string)
+		employees = append(employees, e)
+	}
+	return employees, nil
+}
+
+// toggleNoEffectHint tells what to do after a toggle without effect. The
+// toggle is not specific to a record: it acts on the employee the web session
+// resolves, so it may have changed something else and must not be retried
+// blindly.
+const toggleNoEffectHint = "check the attendance in Odoo before retrying " +
+	"(whoami lists your employee records), or use --at, " +
+	"which writes the record directly"
 
 // attendanceToggle calls the Odoo systray attendance toggle via JSON-RPC.
 // This controller endpoint internally uses sudo() to bypass hr.attendance
@@ -52,9 +160,17 @@ func (x *XMLRPCClient) attendanceToggle() error {
 }
 
 // ClockIn toggles attendance state to clocked-in via the Odoo web controller.
-// Returns the new attendance record ID. Returns an error if already clocked in.
+// Returns the new attendance record ID. Returns an error if already clocked
+// in, and a conflict error if no record is running after the toggle (#119).
 func (x *XMLRPCClient) ClockIn() (int64, error) {
-	status, err := x.AttendanceStatus()
+	if err := x.requireWebPassword(); err != nil {
+		return 0, err
+	}
+	empID, err := x.findEmployeeID()
+	if err != nil {
+		return 0, err
+	}
+	status, err := fetchAttendanceStatus(x.searchReadRaw, empID, time.Now())
 	if err != nil {
 		return 0, err
 	}
@@ -66,17 +182,24 @@ func (x *XMLRPCClient) ClockIn() (int64, error) {
 		return 0, err
 	}
 
-	// Re-read to get the new record ID.
-	updated, err := x.AttendanceStatus()
+	// Re-read the same employee to get the new record ID.
+	updated, err := fetchAttendanceStatus(x.searchReadRaw, empID, time.Now())
 	if err != nil {
 		return 0, fmt.Errorf("reading status after clock in: %w", err)
+	}
+	if !updated.ClockedIn {
+		return 0, apperr.New(apperr.KindConflict, "clock in did not take effect: no attendance record is running after the Odoo web session toggled attendance; %s", toggleNoEffectHint)
 	}
 	return updated.CurrentID, nil
 }
 
 // ClockOut toggles attendance state to clocked-out via the Odoo web controller.
-// Returns the completed record with worked_hours.
+// Returns the completed record with worked_hours, or a conflict error if the
+// record is still running after the toggle (#119).
 func (x *XMLRPCClient) ClockOut() (*AttendanceRecord, error) {
+	if err := x.requireWebPassword(); err != nil {
+		return nil, err
+	}
 	status, err := x.AttendanceStatus()
 	if err != nil {
 		return nil, err
@@ -103,7 +226,14 @@ func (x *XMLRPCClient) ClockOut() (*AttendanceRecord, error) {
 		return nil, apperr.New(apperr.KindNotFound, "attendance record %d not found after update", recordID)
 	}
 
-	return parseAttendanceRecord(records[0])
+	rec, err := parseAttendanceRecord(records[0])
+	if err != nil {
+		return nil, err
+	}
+	if rec.CheckOut == nil {
+		return nil, apperr.New(apperr.KindConflict, "clock out did not take effect: attendance record %d is still running (no check_out) after the Odoo web session toggled attendance; %s", recordID, toggleNoEffectHint)
+	}
+	return rec, nil
 }
 
 // attendanceSearchFunc abstracts over searchReadRaw for testing.

@@ -202,6 +202,9 @@ func discover(configFlag string, needs Needs, tolerant bool) (*DiscoverResult, e
 		}
 		rep.Secrets = append(rep.Secrets, st)
 	}
+	// One mechanism (#119, #124): the client's guard for the web session
+	// follows the report, so it agrees with Check and doctor.
+	cfg.WebPasswordUnresolved = rep.Status(SecretPassword).Unreachable()
 	return result, nil
 }
 

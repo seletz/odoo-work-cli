@@ -64,7 +64,7 @@ func mcpTools() []mcp.Tool {
 	}
 	return []mcp.Tool{
 		read(mcp.Tool{Name: "whoami", Title: "Current Odoo user", Command: []string{"whoami"},
-			Description: "The Odoo user the server acts as: id, name, login, email, company. Same JSON as `odoo-work-cli whoami --json`."}),
+			Description: "The Odoo user the server acts as: id, name, login, email, company, and its employee records (used: attendance acts on it; web_controller: Odoo's attendance button does) with a warning when they are ambiguous. Same JSON as `odoo-work-cli whoami --json`."}),
 		read(mcp.Tool{Name: "doctor", Title: "Secrets check", Command: []string{"doctor"},
 			Description: "Which secrets are resolvable and from where (env, op, config), without connecting to Odoo and without values; ready.api (every Odoo tool) and ready.web (clock_in/clock_out without at). " +
 				"Call it before a series of writes: if a group is not ready because 1Password is locked (op.state locked), ask the user to unlock once. Same JSON as `odoo-work-cli doctor --json`.",

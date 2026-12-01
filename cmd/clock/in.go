@@ -27,7 +27,12 @@ any day. A time more than one minute in the future is a validation error.
 Attendance Officer access right, with you set as your own attendance
 manager.
 
-Clocking in while already clocked in is a conflict error.`,
+Clocking in while already clocked in is a conflict error. Without --at, a
+missing login password fails before any attendance is read or changed
+(secrets_locked when its op:// reference could not be resolved, else
+config). After the toggle the status is read back: if no record is
+running, that is a conflict error. Check the attendance in Odoo before you
+retry.`,
 		Example: `  # Back from lunch: close the morning, then clock in again, both afterwards
   odoo-work-cli clock out --at "2026-04-09 12:00"
   odoo-work-cli clock in --at "2026-04-09 12:45"`,
@@ -39,7 +44,7 @@ Clocking in while already clocked in is a conflict error.`,
 
 With --json the new, running attendance record.`,
 			manual.Schemas: "attendance",
-			manual.Errors:  "conflict, access_denied",
+			manual.Errors:  "conflict, access_denied, config, secrets_locked, auth",
 			manual.SeeAlso: "odoo-work-cli clock out, odoo-work-cli clock status, how-to/30-clock-in-out.md",
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {

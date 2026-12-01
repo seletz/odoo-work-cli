@@ -30,7 +30,12 @@ any day. A time more than one minute in the future is a validation error.
 Attendance Officer access right, with you set as your own attendance
 manager.
 
-Clocking in while already clocked in is a conflict error.
+Clocking in while already clocked in is a conflict error. Without --at, a
+missing login password fails before any attendance is read or changed
+(secrets_locked when its op:// reference could not be resolved, else
+config). After the toggle the status is read back: if no record is
+running, that is a conflict error. Check the attendance in Odoo before you
+retry.
 
 ## OPTIONS
 
