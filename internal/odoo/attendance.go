@@ -35,6 +35,14 @@ func (x *XMLRPCClient) findEmployeeID() (int64, error) {
 	}
 }
 
+// toggleNoEffectHint tells what to do after a toggle without effect. The
+// toggle is not specific to a record: it acts on the employee the web session
+// resolves, so it may have changed something else and must not be retried
+// blindly.
+const toggleNoEffectHint = "check the attendance in Odoo before retrying " +
+	"(the web session may act for another of your employees), or use --at, " +
+	"which writes the record directly"
+
 // attendanceToggle calls the Odoo systray attendance toggle via JSON-RPC.
 // This controller endpoint internally uses sudo() to bypass hr.attendance
 // ACLs, so it works for non-admin users. Requires an authenticated web
@@ -52,8 +60,12 @@ func (x *XMLRPCClient) attendanceToggle() error {
 }
 
 // ClockIn toggles attendance state to clocked-in via the Odoo web controller.
-// Returns the new attendance record ID. Returns an error if already clocked in.
+// Returns the new attendance record ID. Returns an error if already clocked
+// in, and a conflict error if no record is running after the toggle (#119).
 func (x *XMLRPCClient) ClockIn() (int64, error) {
+	if err := x.requireWebPassword(); err != nil {
+		return 0, err
+	}
 	status, err := x.AttendanceStatus()
 	if err != nil {
 		return 0, err
@@ -71,12 +83,19 @@ func (x *XMLRPCClient) ClockIn() (int64, error) {
 	if err != nil {
 		return 0, fmt.Errorf("reading status after clock in: %w", err)
 	}
+	if !updated.ClockedIn {
+		return 0, apperr.New(apperr.KindConflict, "clock in did not take effect: no attendance record is running after the Odoo web session toggled attendance; %s", toggleNoEffectHint)
+	}
 	return updated.CurrentID, nil
 }
 
 // ClockOut toggles attendance state to clocked-out via the Odoo web controller.
-// Returns the completed record with worked_hours.
+// Returns the completed record with worked_hours, or a conflict error if the
+// record is still running after the toggle (#119).
 func (x *XMLRPCClient) ClockOut() (*AttendanceRecord, error) {
+	if err := x.requireWebPassword(); err != nil {
+		return nil, err
+	}
 	status, err := x.AttendanceStatus()
 	if err != nil {
 		return nil, err
@@ -103,7 +122,14 @@ func (x *XMLRPCClient) ClockOut() (*AttendanceRecord, error) {
 		return nil, apperr.New(apperr.KindNotFound, "attendance record %d not found after update", recordID)
 	}
 
-	return parseAttendanceRecord(records[0])
+	rec, err := parseAttendanceRecord(records[0])
+	if err != nil {
+		return nil, err
+	}
+	if rec.CheckOut == nil {
+		return nil, apperr.New(apperr.KindConflict, "clock out did not take effect: attendance record %d is still running (no check_out) after the Odoo web session toggled attendance; %s", recordID, toggleNoEffectHint)
+	}
+	return rec, nil
 }
 
 // attendanceSearchFunc abstracts over searchReadRaw for testing.

@@ -20,6 +20,16 @@ may use. They need your **login password** and, with 2FA, your TOTP secret
 in addition to the API key; see [Secrets](../explanation/secrets.md). In the
 TUI, press ++c++.
 
+`clock in` and `clock out` report success only when Odoo shows the new state:
+
+- Without the login password they fail before they read or change any attendance,
+  with `secrets_locked` when its `op://` reference could not be resolved, else
+  `config`.
+- If the button reports no error but the record is still running (`clock out`)
+  or no record is running (`clock in`), they fail with `conflict`. The button
+  acts on the employee of the web session, so it may have changed something
+  else: check the attendance in Odoo before you retry, or use `--at`.
+
 ## See what is recorded
 
 ```sh

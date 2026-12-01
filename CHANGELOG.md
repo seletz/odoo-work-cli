@@ -8,6 +8,17 @@ release. See [Releases and docs](explanation/50-releases-and-docs.md).
 
 ## [Unreleased]
 
+### Fixed
+
+- **`clock in` and `clock out` never report success for a no-op (#119).** After
+  the web-session toggle the state is read back. `clock out` fails with
+  `conflict` when the record is still running (before, it printed that record
+  and exited 0), `clock in` when no record is running. The same applies to the
+  `clock_in` and `clock_out` MCP tools and the TUI.
+- A missing web password now fails `clock in` and `clock out` before anything is
+  read: `secrets_locked` when its `op://` reference could not be resolved
+  because `op` is not on PATH, else `config` (#119).
+
 ## [0.9.1] - 2026-11-10
 
 ### Fixed

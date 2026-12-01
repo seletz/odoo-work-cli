@@ -327,7 +327,14 @@ func loadConfig(cfgFile string) (*config.Config, error) {
 
 // newClient creates a new Odoo client from the merged config.
 func newClient(cfg *config.Config) (odoo.Client, error) {
-	return odoo.NewXMLRPCClient(cfg.URL, cfg.Database, cfg.Username, cfg.Password, cfg.WebPassword, cfg.TOTPSecret, cfg.Models)
+	client, err := odoo.NewXMLRPCClient(cfg.URL, cfg.Database, cfg.Username, cfg.Password, cfg.WebPassword, cfg.TOTPSecret, cfg.Models)
+	if err != nil {
+		return nil, err
+	}
+	if cfg.WebPasswordUnresolved {
+		client.MarkWebPasswordUnresolved()
+	}
+	return client, nil
 }
 
 func whoamiCMD(deps *app.Deps) *cobra.Command {
