@@ -8,6 +8,8 @@ release. See [Releases and docs](explanation/50-releases-and-docs.md).
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-01
+
 ### Fixed
 
 - **Attendance on the wrong employee for users with several companies
