@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"strings"
 
@@ -93,19 +94,24 @@ func DefaultHoursLimits() HoursLimits {
 
 // Config holds the application configuration.
 type Config struct {
-	URL           string                 `toml:"url"`
-	Database      string                 `toml:"database"`
-	Username      string                 `toml:"username"`
-	Password      string                 `toml:"-"`
-	WebPassword   string                 `toml:"-"`
-	TOTPSecret    string                 `toml:"-"`
-	OPSecrets     *OPSecrets             `toml:"op_secrets"`
-	Models        map[string]ModelConfig `toml:"models"`
-	Hours         HoursLimits            `toml:"hours"`
-	Keys          KeysConfig             `toml:"keys"`
-	Bundesland    string                 `toml:"bundesland"`     // German federal state for holidays (e.g. "Bayern")
-	CompanyColors map[string]string      `toml:"company_colors"` // company name → lipgloss color string
-	Mapping       []CategoryMapping      `toml:"mapping,omitempty"`
+	URL         string `toml:"url"`
+	Database    string `toml:"database"`
+	Username    string `toml:"username"`
+	Password    string `toml:"-"`
+	WebPassword string `toml:"-"`
+	TOTPSecret  string `toml:"-"`
+	// WebPasswordUnresolved is derived from the secret report by Discover:
+	// the web password is a requested op:// reference that 1Password could
+	// not deliver (SecretStatus.Unreachable).
+	WebPasswordUnresolved bool                   `toml:"-"`
+	OPSecrets             *OPSecrets             `toml:"op_secrets"`
+	Models                map[string]ModelConfig `toml:"models"`
+	Hours                 HoursLimits            `toml:"hours"`
+	Keys                  KeysConfig             `toml:"keys"`
+	Bundesland            string                 `toml:"bundesland"`     // German federal state for holidays (e.g. "Bayern")
+	CompanyColors         map[string]string      `toml:"company_colors"` // company name → lipgloss color string
+	Aliases               Aliases                `toml:"aliases"`        // short name → "PROJECT" or "PROJECT/TASK" IDs
+	Mapping               []CategoryMapping      `toml:"mapping,omitempty"`
 }
 
 func (c *Config) OdooURL() string         { return c.URL }
@@ -169,7 +175,7 @@ func (c *Config) Validate() error {
 	if len(missing) > 0 {
 		return fmt.Errorf("missing required config fields: %s", strings.Join(missing, ", "))
 	}
-	return nil
+	return CheckAliases(c.Aliases)
 }
 
 // LoadFromTOML reads configuration from a TOML file.
@@ -268,6 +274,12 @@ func (c *Config) Merge(other *Config) {
 		}
 	}
 	c.Mapping = mergeMappings(c.Mapping, other.Mapping)
+	if other.Aliases != nil {
+		if c.Aliases == nil {
+			c.Aliases = make(Aliases)
+		}
+		maps.Copy(c.Aliases, other.Aliases)
+	}
 	if other.Models != nil {
 		if c.Models == nil {
 			c.Models = make(map[string]ModelConfig)

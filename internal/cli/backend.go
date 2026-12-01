@@ -50,28 +50,48 @@ func resolveBackend(flag string) (string, error) {
 }
 
 // loaderFor returns the config + client loader for the chosen backend.
-// The fake backend takes no config from files and never calls 1Password
-// (only Deps.FileConfig reads the files, for [[mapping]]).
-func loaderFor(flag, cfgFile string, setup setupFunc) func() (*config.Config, odoo.Client, error) {
+// The fake backend discovers no config files and never calls 1Password.
+func loaderFor(flag, cfgFile string, needs config.Needs, setup setupFunc) func() (*config.Config, odoo.Client, error) {
 	return func() (*config.Config, odoo.Client, error) {
 		backend, err := resolveBackend(flag)
 		if err != nil {
 			return nil, nil, err
 		}
 		if backend == backendFake {
-			return fakeBackendSetup()
+			return fakeBackendSetup(cfgFile)
 		}
-		return setup(cfgFile)
+		return setup(cfgFile, needs)
 	}
 }
 
-// fakeBackendSetup opens the fake backend with a default config.
-func fakeBackendSetup() (*config.Config, odoo.Client, error) {
+// fakeBackendSetup opens the fake backend with a default config. From the
+// --config file, if given, it takes the [aliases] table and nothing else
+// ([[mapping]] comes through Deps.FileConfig).
+func fakeBackendSetup(cfgFile string) (*config.Config, odoo.Client, error) {
+	aliases, err := fakeAliases(cfgFile)
+	if err != nil {
+		return nil, nil, err
+	}
 	client, err := fake.Open(fake.StatePath(), time.Now)
 	if err != nil {
 		return nil, nil, err
 	}
-	cfg := &config.Config{URL: "fake://", Database: "fake", Username: "fake"}
+	cfg := &config.Config{URL: "fake://", Database: "fake", Username: "fake", Aliases: aliases}
 	cfg.ApplyDefaults()
 	return cfg, client, nil
+}
+
+// fakeAliases reads and checks [aliases] of cfgFile; "" has none.
+func fakeAliases(cfgFile string) (config.Aliases, error) {
+	if cfgFile == "" {
+		return nil, nil
+	}
+	file, err := config.LoadFromTOML(cfgFile)
+	if err != nil {
+		return nil, apperr.Wrap(apperr.KindConfig, err)
+	}
+	if err := config.CheckAliases(file.Aliases); err != nil {
+		return nil, apperr.Wrap(apperr.KindConfig, err)
+	}
+	return file.Aliases, nil
 }

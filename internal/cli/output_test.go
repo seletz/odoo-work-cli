@@ -23,13 +23,13 @@ import (
 // fakeSetup returns a setup function that hands out fake instead of a
 // real Odoo connection.
 func fakeSetup(fake *odootest.Fake) setupFunc {
-	return func(string) (*config.Config, odoo.Client, error) {
+	return func(string, config.Needs) (*config.Config, odoo.Client, error) {
 		return &config.Config{}, fake, nil
 	}
 }
 
 func failingSetup(err error) setupFunc {
-	return func(string) (*config.Config, odoo.Client, error) { return nil, nil, err }
+	return func(string, config.Needs) (*config.Config, odoo.Client, error) { return nil, nil, err }
 }
 
 // execute runs the CLI with args and returns exit code, stdout and stderr.
@@ -271,7 +271,7 @@ func TestJSONOutput_Errors(t *testing.T) {
 		{name: "invalid entry id", setup: fakeSetup(&odootest.Fake{}), args: []string{"entries", "delete", "abc", "--json"}, wantKind: apperr.KindValidation},
 		{name: "invalid hours", setup: fakeSetup(&odootest.Fake{}), args: []string{"entries", "add", "--json", "--project-id", "1", "--hours", "x", "--description", "d"}, wantKind: apperr.KindValidation},
 		{name: "invalid week", setup: fakeSetup(&odootest.Fake{}), args: []string{"entries", "--json", "--week", "nope"}, wantKind: apperr.KindValidation},
-		{name: "invalid project id arg", setup: fakeSetup(&odootest.Fake{}), args: []string{"tasks", "x", "--json"}, wantKind: apperr.KindValidation},
+		{name: "invalid project id arg", setup: fakeSetup(&odootest.Fake{}), args: []string{"tasks", "0", "--json"}, wantKind: apperr.KindValidation},
 		{name: "future clock time", setup: fakeSetup(&odootest.Fake{}), args: []string{"clock", "in", "--json", "--at", "2999-01-01 08:00"}, wantKind: apperr.KindValidation},
 		{name: "unknown flag before --json", setup: fakeSetup(&odootest.Fake{}), args: []string{"entries", "--bogus", "--json"}, wantKind: apperr.KindValidation},
 		{name: "missing required flag", setup: fakeSetup(&odootest.Fake{}), args: []string{"entries", "add", "--json", "--project-id", "1"}, wantKind: apperr.KindValidation},

@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "doctor.schema.json",
+  "title": "Secrets report (doctor)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["backend", "config_files", "op", "secrets", "ready"],
+  "properties": {
+    "backend": { "enum": ["odoo", "fake"] },
+    "config_files": { "type": "array", "items": { "type": "string" } },
+    "op": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "message"],
+      "properties": {
+        "state": { "enum": ["unused", "ok", "locked", "error", "unavailable", "disabled"] },
+        "message": { "$ref": "defs.schema.json#/$defs/optional_string" }
+      }
+    },
+    "secrets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "env", "needed_for", "optional", "source", "resolved", "problem", "message"],
+        "properties": {
+          "name": { "enum": ["url", "database", "username", "api-key", "password", "totp_secret"] },
+          "env": { "type": "string" },
+          "needed_for": { "type": "array", "items": { "enum": ["api", "web"] } },
+          "optional": { "type": "boolean" },
+          "source": { "enum": ["env", "op", "config", "none"] },
+          "resolved": { "type": "boolean" },
+          "problem": {
+            "type": ["string", "null"],
+            "enum": ["missing", "locked", "op_error", "op_unavailable", "not_requested", null]
+          },
+          "message": { "$ref": "defs.schema.json#/$defs/optional_string" }
+        }
+      }
+    },
+    "ready": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["api", "web"],
+      "properties": {
+        "api": { "type": "boolean" },
+        "web": { "type": "boolean" }
+      }
+    }
+  }
+}

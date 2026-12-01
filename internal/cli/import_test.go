@@ -350,3 +350,29 @@ func TestMCPImportFlow(t *testing.T) {
 		t.Errorf("worktime - = %v %s", isErr, text)
 	}
 }
+
+// As for [aliases], the fake backend discovers no config files: a mapping
+// counts only from the --config file.
+func TestEntriesImport_FakeBackendDiscoversNoMapping(t *testing.T) {
+	useFakeBackend(t)
+	xdg := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(xdg, "odoo-work-cli"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(xdg, "odoo-work-cli", "config.toml"), []byte(testMapping), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_CONFIG_HOME", xdg)
+	sample, err := filepath.Abs(worktimeSample)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(t.TempDir())
+	code, out, _ := execute(t, noSetup(t), "entries", "import", "--worktime", sample, "--dry-run", "--json")
+	if code != 1 {
+		t.Fatalf("exit %d: %s", code, out)
+	}
+	if e := decodeError(t, out); !strings.Contains(e.Error.Message, "unmapped categories") {
+		t.Errorf("error = %+v", e.Error)
+	}
+}

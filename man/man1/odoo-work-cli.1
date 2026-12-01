@@ -34,6 +34,9 @@ with made\-up data; nothing leaves the machine.
 .SH COMMANDS
 .SS Timesheets
 .TP
+\fBodoo\-work\-cli\-day\fR(1)
+Summarize a day: attendance, timesheets and the unbooked time.
+.TP
 \fBodoo\-work\-cli\-entries\fR(1)
 List individual timesheet entries with full detail.
 .TP
@@ -90,6 +93,9 @@ Show discovered config files and merged configuration.
 .TP
 \fBodoo\-work\-cli\-config\-install\fR(1)
 Create a default config file in the platform config directory.
+.TP
+\fBodoo\-work\-cli\-doctor\fR(1)
+Show which secrets can be resolved, without connecting to Odoo.
 .TP
 \fBodoo\-work\-cli\-fields\fR(1)
 Inspect Odoo model fields.
@@ -199,6 +205,9 @@ Odoo's access rules forbid the operation, e.g. attendance writes without the Att
 \fBnot_found\fR
 The record does not exist or is not visible.
 .TP
+\fBambiguous\fR
+A project or task name matches several records; the JSON error lists them as candidates, with their company.
+.TP
 \fBvalidation\fR
 Invalid input: unknown flag, bad argument, malformed date, time or hours, a time in the future, an unknown project.
 .TP
@@ -227,6 +236,8 @@ Name:    Alex Demo
 Login:   alex.demo@example.invalid
 Email:   alex.demo@example.invalid
 Company: Example Consulting
+Employees:
+  #7  Alex Demo, Example Consulting [used, web]
 .fi
 .RE
 .PP

@@ -128,7 +128,7 @@ func describeChange(before, after *odoo.AttendanceRecord) string {
 			return fmt.Sprintf("  %s: %s - --:-- (running)", label, r.CheckIn.Local().Format(dayTimeLayout))
 		}
 		return fmt.Sprintf("  %s: %s - %s (%s)", label, r.CheckIn.Local().Format(dayTimeLayout),
-			formatCheckOut(r), tui.FormatHours(r.WorkedHours))
+			FormatCheckOut(r), tui.FormatHours(r.WorkedHours))
 	}
 	return fmt.Sprintf("Updated attendance #%d\n%s\n%s", after.ID, line("was", before), line("now", after))
 }
@@ -166,7 +166,7 @@ func formatRecord(rec *odoo.AttendanceRecord) string {
 		return fmt.Sprintf("#%d %s - --:-- (running)", rec.ID, checkIn)
 	}
 	return fmt.Sprintf("#%d %s - %s (%s)", rec.ID, checkIn,
-		formatCheckOut(rec), tui.FormatHours(rec.WorkedHours))
+		FormatCheckOut(rec), tui.FormatHours(rec.WorkedHours))
 }
 
 func editCMD(deps *app.Deps) *cobra.Command {
@@ -203,6 +203,7 @@ right, with you set as your own attendance manager.`,
   # Backfill a day, but never overwrite an existing record
   odoo-work-cli clock edit --date 2026-04-06 --in 09:00 --out 13:00 --create-only`,
 		Annotations: map[string]string{
+			manual.Secrets: "api",
 			manual.Synopsis: `odoo-work-cli clock edit [--date YYYY-MM-DD] [--id ID] [--in TIME] [--out TIME] [--json | --format FORMAT]
 odoo-work-cli clock edit --create-only [--date YYYY-MM-DD] --in TIME --out TIME [--json | --format FORMAT]`,
 			manual.Output: `"Updated attendance #ID" with the old (was) and the new (now) check-in,

@@ -68,6 +68,8 @@ var Samples = []Sample{
 	{Name: "entries-add-batch-dry-run-json", Args: []string{"entries", "add", "--entries", BatchDay, "--dry-run", "--json"}, JSON: true},
 	{Name: "entries-add-batch", Args: []string{"entries", "add", "--entries", BatchDay}},
 	{Name: "entries-add-batch-invalid", Args: []string{"entries", "add", "--entries", BatchDayInvalid, "--json"}, JSON: true},
+	{Name: "day-date", Args: []string{"day", "--date", "2026-04-08"}},
+	{Name: "day-date-json", Args: []string{"day", "--date", "2026-04-08", "--json"}, JSON: true},
 	{Name: "clock-add-conflict", Args: []string{"clock", "add", "--date", "2026-04-08", "--in", "11:00", "--out", "13:00"}},
 	{Name: "clock-list-week", Args: []string{"clock", "list", "--week", "2026-W14"}},
 	{Name: "clock-list-date-json", Args: []string{"clock", "list", "--date", "2026-04-08", "--json"}, JSON: true},

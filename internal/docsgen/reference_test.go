@@ -176,10 +176,48 @@ func TestCheckDocumented_NamesWhatIsMissing(t *testing.T) {
 	root.AddCommand(bare)
 	got := strings.Join(CheckDocumented(root), "\n")
 	for _, want := range []string{"odoo-work-cli mcp", "Long (DESCRIPTION)", "Example (EXAMPLES",
-		"manual.Group", manual.GroupAgents} {
+		"manual.Group", manual.GroupAgents, "manual.Secrets"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("message lacks %q:\n%s", want, got)
 		}
+	}
+}
+
+func TestCheckDocumented_SecretsAnnotation(t *testing.T) {
+	tests := []struct {
+		name string
+		ann  map[string]string
+		want string // "" = documented
+	}{
+		{"online without Secrets", map[string]string{}, "manual.Secrets"},
+		{"invalid Secrets", map[string]string{manual.Secrets: "keychain"}, "manual.Secrets"},
+		{"valid Secrets", map[string]string{manual.Secrets: "api"}, ""},
+		{"offline needs none", map[string]string{manual.Offline: "true"}, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			root := &cobra.Command{Use: "odoo-work-cli", Short: "s", Long: "l", Example: "  odoo-work-cli x"}
+			ann := map[string]string{manual.Group: manual.GroupConfig}
+			for k, v := range tt.ann {
+				ann[k] = v
+			}
+			c := &cobra.Command{Use: "x", Short: "s", Long: "l", Example: "  odoo-work-cli x", Annotations: ann,
+				RunE: func(*cobra.Command, []string) error { return nil }}
+			root.AddCommand(c)
+			var mine []string
+			for _, p := range CheckDocumented(root) {
+				if strings.HasPrefix(p, "odoo-work-cli x:") {
+					mine = append(mine, p)
+				}
+			}
+			got := strings.Join(mine, "\n")
+			if tt.want == "" && got != "" {
+				t.Fatalf("problems: %s", got)
+			}
+			if !strings.Contains(got, tt.want) {
+				t.Fatalf("problems %q lack %q", got, tt.want)
+			}
+		})
 	}
 }
 
@@ -210,5 +248,35 @@ func TestSitePages_MatchTheDocs(t *testing.T) {
 		if !strings.Contains(string(data), "\ntitle: "+title+"\n") {
 			t.Errorf("manual.SitePages[%q] = %q, but the page has another title", path, title)
 		}
+	}
+}
+
+func TestReference_SecretsSection(t *testing.T) {
+	ref := reference(t)
+	tests := []struct {
+		page    string
+		want    []string
+		without bool
+	}{
+		{page: "odoo-work-cli-clock-out.md", want: []string{"## SECRETS", "ODOO_WEB_PASSWORD", "--at"}},
+		{page: "odoo-work-cli-entries.md", want: []string{"## SECRETS", "ODOO_PASSWORD"}},
+		{page: "odoo-work-cli-doctor.md", want: []string{"## SECRETS"}, without: true},
+		{page: "odoo-work-cli-llm.md", want: []string{"## SECRETS"}, without: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.page, func(t *testing.T) {
+			page := string(ref.Markdown[tt.page])
+			if page == "" {
+				t.Fatalf("no page %s", tt.page)
+			}
+			for _, w := range tt.want {
+				if got := strings.Contains(page, w); got == tt.without {
+					t.Errorf("%s: contains %q = %v, want %v", tt.page, w, got, !tt.without)
+				}
+			}
+		})
+	}
+	if man := string(ref.Man["odoo-work-cli-clock-out.1"]); !strings.Contains(man, ".SH SECRETS") {
+		t.Errorf("man page lacks .SH SECRETS")
 	}
 }

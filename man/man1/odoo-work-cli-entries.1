@@ -4,7 +4,7 @@
 odoo\-work\-cli\-entries \- List individual timesheet entries with full detail
 .SH SYNOPSIS
 .SY "odoo\-work\-cli entries"
-[\-\-week\ YYYY\-Www\ |\ \-\-date\ YYYY\-MM\-DD] [\-\-project\ TEXT] [\-\-task\ TEXT] [\-\-status\ STATUS] [\-\-json\ |\ \-\-format\ FORMAT]
+[\-\-week\ YYYY\-Www\ |\ \-\-date\ YYYY\-MM\-DD] [\-\-project\ TEXT|ID] [\-\-task\ TEXT|ID] [\-\-status\ STATUS] [\-\-json\ |\ \-\-format\ FORMAT]
 .YS
 .SY "odoo\-work\-cli entries"
 add|import|update|delete [OPTIONS]
@@ -15,7 +15,9 @@ week) or of one day (\-\-date, which takes precedence over \-\-week), with the
 validation status of each entry and the total.
 .PP
 \-\-project and \-\-task keep the entries whose project or task name contains
-the text, ignoring case; \-\-status keeps the entries with exactly that
+the text, ignoring case. A number is an ID, and an [aliases] name of the
+configuration stands for its IDs (\-\-project with a project/task alias
+filters by both). \-\-status keeps the entries with exactly that
 validation status (draft or validated). The filters combine. The
 [models.timesheet] filters of the configuration apply as well.
 .PP
@@ -41,8 +43,8 @@ Single day to list, YYYY\-MM\-DD; overrides \-\-week.
 .br
 \fIstring; optional\fR
 .TP
-\fB\-\-project\fR \fITEXT\fR
-Only entries whose project name contains TEXT (case\-insensitive).
+\fB\-\-project\fR \fITEXT|ID\fR
+Only entries whose project name contains TEXT|ID (case\-insensitive), or of that ID or alias.
 .br
 \fIstring; optional\fR
 .TP
@@ -51,8 +53,8 @@ Only entries with validation STATUS draft or validated.
 .br
 \fIstring; optional\fR
 .TP
-\fB\-\-task\fR \fITEXT\fR
-Only entries whose task name contains TEXT (case\-insensitive).
+\fB\-\-task\fR \fITEXT|ID\fR
+Only entries whose task name contains TEXT|ID (case\-insensitive), or of that ID or alias.
 .br
 \fIstring; optional\fR
 .TP
@@ -128,6 +130,11 @@ Fields of entry.schema.json:
 .TP
 \fBcompany\fR
 \fIstring or null\fR
+.TP
+\fBresolved_by\fR
+entries add and update only: how the referred project and task became IDs, {project, task}, each id, alias, exact, substring or null.
+.br
+\fIobject, may be absent\fR
 .SH ENVIRONMENT
 .TP
 \fBODOO_URL\fR
@@ -162,6 +169,8 @@ State file of the fake backend; default odoo\-work\-cli\-fake\-state.json in the
 .TP
 \fBXDG_CONFIG_HOME\fR
 Base directory of the global config file; default ~/.config.
+.SH SECRETS
+XML\-RPC with the API key: url, database, username (ODOO_URL, ODOO_DATABASE, ODOO_USERNAME) and api\-key (ODOO_PASSWORD). Each comes from an environment variable, else from [op_secrets] (1Password or a plain value), else from the config file; only the secrets listed here are resolved. If one cannot be resolved the command fails before it connects: secrets_locked when 1Password is locked or the op CLI is missing, config when it is not configured. odoo\-work\-cli doctor shows the state of every secret.
 .SH FILES
 .TP
 \fB~/.config/odoo\-work\-cli/config.toml\fR
@@ -209,6 +218,23 @@ ID       Date         ProjID   Project                   TaskID   Task          
 4014     2026\-04\-08   1        Lighthouse Portal         12       Frontend                  4:00   draft      Result list layout
 
 Total: 8:00 (3 entries)
+.fi
+.RE
+.PP
+The entries of project 1 (a number is an ID):
+.PP
+.RS 4
+.nf
+$ odoo\-work\-cli entries \-\-week 2026\-W15 \-\-project 1
+Week: 2026\-04\-06 to 2026\-04\-12
+
+ID       Date         ProjID   Project                   TaskID   Task                      Hours  Status     Description
+\-\-\-\-\-\-\-\- \-\-\-\-\-\-\-\-\-\-\-\- \-\-\-\-\-\-\-\- \-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\- \-\-\-\-\-\-\-\- \-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\- \-\-\-\-\-\- \-\-\-\-\-\-\-\-\-\- \-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-
+4018     2026\-04\-09   1        Lighthouse Portal         13       Code review               1:30   draft      Review fuzzy matching
+4014     2026\-04\-08   1        Lighthouse Portal         12       Frontend                  4:00   draft      Result list layout
+4011     2026\-04\-07   1        Lighthouse Portal         11       Backend API               3:30   draft      Search: fuzzy matching
+
+Total: 9:00 (3 entries)
 .fi
 .RE
 .PP

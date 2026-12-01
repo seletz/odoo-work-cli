@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func writeConfig(t *testing.T, path, body string) string {
+func writeMappingConfig(t *testing.T, path, body string) string {
 	t.Helper()
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
@@ -17,7 +17,7 @@ func writeConfig(t *testing.T, path, body string) string {
 }
 
 func TestLoadFromTOML_Mapping(t *testing.T) {
-	p := writeConfig(t, filepath.Join(t.TempDir(), "c.toml"), `
+	p := writeMappingConfig(t, filepath.Join(t.TempDir(), "c.toml"), `
 [[mapping]]
 category = "Category A"
 project_id = 131
@@ -54,7 +54,7 @@ func TestLoadFromTOML_MappingErrors(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			p := writeConfig(t, filepath.Join(t.TempDir(), "c.toml"), tt.body)
+			p := writeMappingConfig(t, filepath.Join(t.TempDir(), "c.toml"), tt.body)
 			_, err := LoadFromTOML(p)
 			if err == nil {
 				t.Fatal("no error")
@@ -80,7 +80,7 @@ func TestMerge_MappingByCategory(t *testing.T) {
 // LoadFiles reads the config files only: no environment and no op.
 func TestLoadFiles_NoSecretsNoEnv(t *testing.T) {
 	t.Setenv("ODOO_URL", "https://env.example.com")
-	p := writeConfig(t, filepath.Join(t.TempDir(), "c.toml"),
+	p := writeMappingConfig(t, filepath.Join(t.TempDir(), "c.toml"),
 		"[op_secrets]\napi-key=\"op://v/i/f\"\n[[mapping]]\ncategory=\"A\"\nproject_id=1\n")
 	res, err := LoadFiles(p)
 	if err != nil {

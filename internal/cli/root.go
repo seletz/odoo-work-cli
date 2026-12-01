@@ -7,10 +7,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"sync"
 
 	"github.com/seletz/odoo-work-cli/cmd/clock"
 	configcmd "github.com/seletz/odoo-work-cli/cmd/config"
+	daycmd "github.com/seletz/odoo-work-cli/cmd/day"
 	"github.com/seletz/odoo-work-cli/cmd/entries"
 	"github.com/seletz/odoo-work-cli/cmd/fields"
 	"github.com/seletz/odoo-work-cli/cmd/llm"
@@ -29,9 +31,21 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// setupFunc loads the configuration and connects to Odoo. Tests replace it
-// with a fake.
-type setupFunc func(cfgFile string) (*config.Config, odoo.Client, error)
+// setupFunc loads the configuration with the secrets the command needs,
+// checks them and connects to Odoo. Tests replace it with a fake.
+type setupFunc func(cfgFile string, needs config.Needs) (*config.Config, odoo.Client, error)
+
+// inspectFunc reports the state of every secret without connecting
+// (doctor). It never fails on a locked 1Password.
+type inspectFunc func(cfgFile string) (*config.DiscoverResult, error)
+
+// hooks are the parts of a run that reach config, 1Password and Odoo.
+type hooks struct {
+	setup   setupFunc
+	inspect inspectFunc
+	// stdin is what commands read for "-"; nil is the standard input.
+	stdin io.Reader
+}
 
 var registerClassifiers sync.Once
 
@@ -53,12 +67,15 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	return run(args, stdout, stderr, defaultSetup)
 }
 
+// defaultHooks are the real config, 1Password and Odoo hooks.
+var defaultHooks = hooks{setup: defaultSetup, inspect: inspectKinded}
+
 // NewRootCmd returns the full command tree with the real setup, for
 // generating documentation.
 //
 // :returns: the root command
 func NewRootCmd() *cobra.Command {
-	cmd, _ := newRootCmd(defaultSetup)
+	cmd, _ := newRootCmd(defaultHooks)
 	return cmd
 }
 
@@ -73,19 +90,24 @@ func NewRootCmd() *cobra.Command {
 // :param setup: config + client factory
 // :returns: the exit code
 func run(args []string, stdout, stderr io.Writer, setup setupFunc) int {
-	code, _ := runErr(args, nil, stdout, stderr, setup)
+	code, _ := runErr(args, stdout, stderr, setup)
 	return code
 }
 
 // runErr is run that also returns the error it rendered (nil on success),
 // for callers that branch on its kind, like the MCP server.
-// stdin is what commands read for "-"; nil is the standard input.
-func runErr(args []string, stdin io.Reader, stdout, stderr io.Writer, setup setupFunc) (int, error) {
+func runErr(args []string, stdout, stderr io.Writer, setup setupFunc) (int, error) {
+	return runHooks(args, stdout, stderr, hooks{setup: setup, inspect: inspectKinded})
+}
+
+// runHooks is runErr with all hooks given, for the MCP server, which
+// shares the resolved secrets between calls.
+func runHooks(args []string, stdout, stderr io.Writer, h hooks) (int, error) {
 	registerClassifiers.Do(func() { apperr.RegisterClassifier(odoo.ClassifyError) })
 
-	rootCmd, started := newRootCmd(setup)
+	rootCmd, started := newRootCmd(h)
 	rootCmd.SetArgs(args)
-	rootCmd.SetIn(stdin)
+	rootCmd.SetIn(h.stdin)
 	rootCmd.SetOut(stdout)
 	rootCmd.SetErr(stderr)
 	// cobra never prints errors itself: run() renders every error in one
@@ -135,7 +157,7 @@ func runErr(args []string, stdin io.Reader, stdout, stderr io.Writer, setup setu
 
 // newRootCmd builds the command tree. started is set once cobra has parsed
 // and validated the command line and command code begins to run.
-func newRootCmd(setup setupFunc) (*cobra.Command, *bool) {
+func newRootCmd(h hooks) (*cobra.Command, *bool) {
 	var cfgFile, backend string
 	started := new(bool)
 	deps := &app.Deps{}
@@ -191,10 +213,15 @@ with made-up data; nothing leaves the machine.`,
 			// From here on errors are runtime failures, not usage errors.
 			cmd.SilenceUsage = true
 			if !isNoneSetupCommand(cmd) {
+				needs, err := manual.SecretNeeds(cmd)
+				if err != nil {
+					return apperr.Wrap(apperr.KindInternal, err)
+				}
 				// Config and secrets load lazily on first RequireConfig /
-				// RequireClient, after the command validated its input.
-				deps.Loader = loaderFor(backend, cfgFile, setup)
-				deps.FileConfig = fileConfigLoader(cfgFile)
+				// RequireClient, after the command validated its input,
+				// and only the secrets the command declares (#124).
+				deps.Loader = loaderFor(backend, cfgFile, needs, h.setup)
+				deps.FileConfig = fileConfigLoader(backend, cfgFile)
 			}
 			return nil
 		},
@@ -218,10 +245,12 @@ with made-up data; nothing leaves the machine.`,
 	rootCmd.AddCommand(timesheet.CMD(deps))
 	rootCmd.AddCommand(fields.CMD(deps))
 	rootCmd.AddCommand(whoamiCMD(deps))
+	rootCmd.AddCommand(doctorCMD(&cfgFile, &backend, h.inspect))
 	rootCmd.AddCommand(configcmd.CMD(&cfgFile))
 	rootCmd.AddCommand(tui.CMD(deps))
 	rootCmd.AddCommand(entries.CMD(deps))
 	rootCmd.AddCommand(clock.CMD(deps))
+	rootCmd.AddCommand(daycmd.CMD(deps))
 	rootCmd.AddCommand(llm.CMD())
 	rootCmd.AddCommand(mcpCMD(mcpStages, &cfgFile, &backend))
 	documentCompletion(rootCmd)
@@ -286,11 +315,13 @@ shown for each shell below.`
 	}
 }
 
-// defaultSetup loads the config and connects to Odoo. Config errors that
-// carry no kind are KindConfig; connection errors are classified by
+// defaultSetup loads the config with the secrets needs declares, checks
+// that each has a value and only then connects to Odoo: a command never
+// gets as far as an Odoo call without its secrets (#124). Config errors
+// that carry no kind are KindConfig; connection errors are classified by
 // apperr (network) and odoo.ClassifyError (auth).
-func defaultSetup(cfgFile string) (*config.Config, odoo.Client, error) {
-	cfg, err := loadKindedConfig(cfgFile)
+func defaultSetup(cfgFile string, needs config.Needs) (*config.Config, odoo.Client, error) {
+	cfg, err := loadKindedConfig(cfgFile, needs)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -301,11 +332,32 @@ func defaultSetup(cfgFile string) (*config.Config, odoo.Client, error) {
 	return cfg, client, nil
 }
 
-// loadKindedConfig is loadConfig with config errors that carry no kind
-// classified as KindConfig. It is the first stage of defaultSetup: the
-// stage that may call 1Password.
-func loadKindedConfig(cfgFile string) (*config.Config, error) {
-	cfg, err := loadConfig(cfgFile)
+// loadKindedConfig resolves the secrets needs uses and checks that the
+// required ones have a value. Errors that carry no kind are KindConfig.
+// It is the stage that may call 1Password.
+func loadKindedConfig(cfgFile string, needs config.Needs) (*config.Config, error) {
+	res, err := discoverKinded(cfgFile, needs)
+	if err != nil {
+		return nil, err
+	}
+	if err := res.Secrets.Check(needs); err != nil {
+		return nil, err
+	}
+	return res.Config, nil
+}
+
+// discoverKinded is config.DiscoverFor with untyped errors as KindConfig.
+// It does not check the values.
+func discoverKinded(cfgFile string, needs config.Needs) (*config.DiscoverResult, error) {
+	return kinded(config.DiscoverFor(cfgFile, needs))
+}
+
+// inspectKinded is config.Inspect with untyped errors as KindConfig.
+func inspectKinded(cfgFile string) (*config.DiscoverResult, error) {
+	return kinded(config.Inspect(cfgFile))
+}
+
+func kinded(res *config.DiscoverResult, err error) (*config.DiscoverResult, error) {
 	if err != nil {
 		var typed *apperr.Error
 		if !errors.As(err, &typed) {
@@ -313,13 +365,21 @@ func loadKindedConfig(cfgFile string) (*config.Config, error) {
 		}
 		return nil, err
 	}
-	return cfg, nil
+	return res, nil
 }
 
 // fileConfigLoader reads the config files only, for settings that are
-// needed without secrets or a connection ([[mapping]]), on every backend.
-func fileConfigLoader(cfgFile string) func() (*config.Config, error) {
+// needed without secrets or a connection ([[mapping]]). As for [aliases],
+// the fake backend discovers no files: it reads the --config file only.
+func fileConfigLoader(flag, cfgFile string) func() (*config.Config, error) {
 	return func() (*config.Config, error) {
+		backend, err := resolveBackend(flag)
+		if err != nil {
+			return nil, err
+		}
+		if backend == backendFake && cfgFile == "" {
+			return &config.Config{}, nil
+		}
 		result, err := config.LoadFiles(cfgFile)
 		if err != nil {
 			return nil, apperr.Wrap(apperr.KindConfig, err)
@@ -328,21 +388,45 @@ func fileConfigLoader(cfgFile string) func() (*config.Config, error) {
 	}
 }
 
-// loadConfig loads and merges config using file discovery and env vars.
-func loadConfig(cfgFile string) (*config.Config, error) {
-	result, err := config.Discover(cfgFile)
+// newClient creates a new Odoo client from the merged config.
+func newClient(cfg *config.Config) (odoo.Client, error) {
+	client, err := odoo.NewXMLRPCClient(cfg.URL, cfg.Database, cfg.Username, cfg.Password, cfg.WebPassword, cfg.TOTPSecret, cfg.Models)
 	if err != nil {
 		return nil, err
 	}
-	if err := result.Config.Validate(); err != nil {
-		return nil, err
+	if cfg.WebPasswordUnresolved {
+		client.MarkWebPasswordUnresolved()
 	}
-	return result.Config, nil
+	return client, nil
 }
 
-// newClient creates a new Odoo client from the merged config.
-func newClient(cfg *config.Config) (odoo.Client, error) {
-	return odoo.NewXMLRPCClient(cfg.URL, cfg.Database, cfg.Username, cfg.Password, cfg.WebPassword, cfg.TOTPSecret, cfg.Models)
+// writeEmployees prints the employee records of whoami and the warning.
+func writeEmployees(w io.Writer, info odoo.UserInfo) {
+	if len(info.Employees) == 0 {
+		_, _ = fmt.Fprintln(w, "Employees: none")
+	} else {
+		_, _ = fmt.Fprintln(w, "Employees:")
+	}
+	for _, e := range info.Employees {
+		line := fmt.Sprintf("  #%d  %s", e.ID, e.Name)
+		if e.Company != "" {
+			line += ", " + e.Company
+		}
+		var marks []string
+		if e.Used {
+			marks = append(marks, "used")
+		}
+		if e.WebController {
+			marks = append(marks, "web")
+		}
+		if len(marks) > 0 {
+			line += " [" + strings.Join(marks, ", ") + "]"
+		}
+		_, _ = fmt.Fprintln(w, line)
+	}
+	if warning := info.EmployeeWarning(); warning != "" {
+		_, _ = fmt.Fprintln(w, "Warning: "+warning)
+	}
 }
 
 func whoamiCMD(deps *app.Deps) *cobra.Command {
@@ -351,14 +435,23 @@ func whoamiCMD(deps *app.Deps) *cobra.Command {
 		Short: "Show current Odoo user info",
 		Long: `Print the Odoo user the configured credentials belong to: ID, name,
 login, e-mail and company. Use it to check that the configuration and the
-API key work.`,
+API key work.
+
+It also lists the employee records linked to the user, with their company.
+Odoo has one per company a user is employed in. "used" marks the record
+attendance commands act on, "web" the one Odoo's attendance button acts on
+(the employee of your current company, res.users.employee_id). A warning is
+printed when there are several records or the two differ.`,
 		Example: `  odoo-work-cli whoami
 
   # The same as JSON
   odoo-work-cli whoami --json`,
 		Annotations: map[string]string{
 			manual.Group:   manual.GroupConfig,
-			manual.Output:  "One line each for ID, Name, Login, Email and Company.\n\nWith --json one user object.",
+			manual.Secrets: "api",
+			manual.Output: "One line each for ID, Name, Login, Email and Company, then one line per employee record " +
+				"with ID, name, company and the marks [used, web], and a Warning line if needed.\n\n" +
+				"With --json one user object with employees (used, web_controller) and warning.",
 			manual.Schemas: "user",
 			manual.SeeAlso: "odoo-work-cli config, how-to/95-troubleshoot.md",
 		},
@@ -385,6 +478,7 @@ API key work.`,
 			_, _ = fmt.Fprintf(w, "Login:   %s\n", info.Login)
 			_, _ = fmt.Fprintf(w, "Email:   %s\n", info.Email)
 			_, _ = fmt.Fprintf(w, "Company: %s\n", info.Company)
+			writeEmployees(w, *info)
 			return nil
 		},
 	}

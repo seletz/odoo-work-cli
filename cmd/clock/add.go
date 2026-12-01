@@ -55,7 +55,7 @@ func findOverlaps(records []odoo.AttendanceRecord, in, out time.Time) []odoo.Att
 // formatSpan renders a check-in/check-out span; a check-out on a later day
 // carries its date (as in clock list).
 func formatSpan(in, out time.Time) string {
-	return in.Local().Format(dayTimeLayout) + " - " + formatCheckOut(&odoo.AttendanceRecord{CheckIn: in, CheckOut: &out})
+	return in.Local().Format(dayTimeLayout) + " - " + FormatCheckOut(&odoo.AttendanceRecord{CheckIn: in, CheckOut: &out})
 }
 
 // overlapConflict is the error for clock add when the new span overlaps
@@ -112,6 +112,7 @@ right, with you set as your own attendance manager.`,
   # An overlapping span is a conflict, and nothing is changed
   odoo-work-cli clock add --date 2026-04-08 --in 11:00 --out 13:00`,
 		Annotations: map[string]string{
+			manual.Secrets: "api",
 			manual.Output: `Prints "Created attendance #ID: FROM - TO".
 
 With --json the created record.`,

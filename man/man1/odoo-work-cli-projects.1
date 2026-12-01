@@ -12,8 +12,8 @@ the configuration restrict the list; its extra_fields add columns (and
 the extra_fields object of the JSON output).
 .PP
 \-\-search TEXT keeps the projects whose name or customer contains TEXT,
-ignoring case. The ID column is what entries add \-\-project\-id and the
-argument of tasks take.
+ignoring case. The ID column is what entries add \-\-project and
+tasks \-\-project take (they accept a name, too).
 .SH OPTIONS
 .TP
 \fB\-\-search\fR \fITEXT\fR
@@ -111,6 +111,8 @@ State file of the fake backend; default odoo\-work\-cli\-fake\-state.json in the
 .TP
 \fBXDG_CONFIG_HOME\fR
 Base directory of the global config file; default ~/.config.
+.SH SECRETS
+XML\-RPC with the API key: url, database, username (ODOO_URL, ODOO_DATABASE, ODOO_USERNAME) and api\-key (ODOO_PASSWORD). Each comes from an environment variable, else from [op_secrets] (1Password or a plain value), else from the config file; only the secrets listed here are resolved. If one cannot be resolved the command fails before it connects: secrets_locked when 1Password is locked or the op CLI is missing, config when it is not configured. odoo\-work\-cli doctor shows the state of every secret.
 .SH FILES
 .TP
 \fB~/.config/odoo\-work\-cli/config.toml\fR

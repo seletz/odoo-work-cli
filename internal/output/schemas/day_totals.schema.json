@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "day_totals.schema.json",
+  "title": "Days with their total (day --totals)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["days", "total"],
+  "properties": {
+    "days": { "type": "array", "items": { "$ref": "day.schema.json" } },
+    "total": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attended_hours", "attended_minutes", "booked_hours", "booked_minutes", "unbooked_hours", "unbooked_minutes", "overbooked"],
+      "properties": {
+        "attended_hours": { "$ref": "defs.schema.json#/$defs/hours" },
+        "attended_minutes": { "$ref": "defs.schema.json#/$defs/minutes" },
+        "booked_hours": { "$ref": "defs.schema.json#/$defs/hours" },
+        "booked_minutes": { "$ref": "defs.schema.json#/$defs/minutes" },
+        "unbooked_hours": { "type": "number" },
+        "unbooked_minutes": { "type": "integer" },
+        "overbooked": { "type": "boolean" }
+      }
+    }
+  }
+}

@@ -10,6 +10,8 @@ and coding agents, and a TUI for the weekly grid.
 ## Features
 
 - **Timesheets:** list, add, update and delete entries; `--dry-run` previews a write
+- **Day summary:** attendance, booked and unbooked time of a day or range in
+  one call (`day`)
 - **Attendance:** clock in/out, also for non-admin users and with 2FA (TOTP);
   backdate, fix or add records for a forgotten day
 - **TUI:** weekly grid with holidays, colour-coded totals, attendance per day,

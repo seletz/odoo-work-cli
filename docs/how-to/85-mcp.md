@@ -60,7 +60,7 @@ claude mcp add --scope user odoo-work-cli -- odoo-work-cli mcp --read-only
 ```
 
 `--read-only` serves only the read tools (`whoami`, `projects`, `tasks`,
-`entries`, `timesheets`, `clock_status`, `clock_list`). The write tools are
+`entries`, `timesheets`, `clock_status`, `clock_list`, `day`). The write tools are
 not listed and cannot be called. `mcp print --read-only` adds the flag to the
 printed configuration.
 
@@ -92,9 +92,16 @@ printed configuration.
 ## 1Password and startup
 
 The server starts without loading the configuration or secrets. They load on
-the first tool call that needs them, as in the CLI. If 1Password is locked,
-that call returns `secrets_locked` and the server keeps running: unlock
-1Password and the next call loads.
+the first tool call that needs them, as in the CLI, all of them in one
+1Password call. Each tool call then checks the secrets its command needs
+([Secrets per command](../reference/40-configuration.md#secrets-per-command))
+before it connects. If 1Password is locked, a call that needs a locked secret
+returns `secrets_locked` and the server keeps running: unlock 1Password and
+the next such call asks again. Calls whose secrets are available meanwhile
+(say, the API key from the environment) work.
+
+The `doctor` tool reports every secret's state without connecting. Calling it
+at the start of a session is the one 1Password prompt; its result is kept.
 
 Once 1Password has answered, the resolved secrets are kept for the life of the
 server, even when the Odoo login then fails (network, timeout): 1Password is

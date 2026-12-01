@@ -56,8 +56,9 @@ $ odoo-work-cli entries add --file day.jsonl
 ```
 
 `--file -` reads the lines from standard input; `--entries '…'` takes them
-inline. A batch replaces `--project-id`, `--task-id`, `--date`, `--hours` and
-`--description`.
+inline. A batch replaces `--project-id`, `--task-id`, `--project`, `--task`,
+`--date`, `--hours` and `--description`; its lines name projects and tasks by
+ID.
 
 ## When a line is wrong
 

@@ -13,7 +13,7 @@ import (
 // noSetup fails the test when the real config/client setup is used: the
 // fake backend must need no config, no 1Password and no network.
 func noSetup(t *testing.T) setupFunc {
-	return func(string) (*config.Config, odoo.Client, error) {
+	return func(string, config.Needs) (*config.Config, odoo.Client, error) {
 		t.Fatal("real setup called with the fake backend")
 		return nil, nil, nil
 	}
@@ -170,7 +170,7 @@ func TestFakeBackend_Selection(t *testing.T) {
 	t.Run("flag odoo overrides env", func(t *testing.T) {
 		useFakeBackend(t)
 		calls := 0
-		setup := func(string) (*config.Config, odoo.Client, error) {
+		setup := func(string, config.Needs) (*config.Config, odoo.Client, error) {
 			calls++
 			return &config.Config{}, nil, nil
 		}

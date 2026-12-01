@@ -64,8 +64,8 @@ line that books it; time that no line books is marked NOT booked. It is a
 warning, not an error.
 
 The mapping, the input and the flags are checked before any connection is
-made. The mapping is read from the configuration files, with --backend fake
-too.`,
+made. The mapping is read from the configuration files; with --backend fake
+only from the file named with --config, like [aliases].`,
 		Example: `  # Preview today's time; nothing is written
   total-recall stats --worktime --range today --json > worktime.json
   odoo-work-cli entries import --worktime worktime.json --dry-run
@@ -77,6 +77,7 @@ too.`,
   odoo-work-cli entries import --worktime worktime.json --emit-batch > day.jsonl
   odoo-work-cli entries add --file day.jsonl`,
 		Annotations: map[string]string{
+			manual.Secrets:        "api",
 			manual.StaticExamples: "true",
 			manual.Output: `As entries add --file: "Created entry ID (line N)" per line and the
 total; with --dry-run a "Dry run: would create N entries" line, one line

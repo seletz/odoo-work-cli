@@ -25,10 +25,11 @@ then a `config` error that names its variable, for example
 ## The fake backend
 
 `ODOO_WORK_CLI_BACKEND=fake` (or `--backend fake`) runs every command against
-a built-in fake Odoo: no network, no connection settings from config files,
-no 1Password. Its data is made up. The one thing still read from the config
-files is the [`[[mapping]]`](../reference/40-configuration.md#mapping) of
-`entries import`.
+a built-in fake Odoo: no network, no config discovery, no 1Password. Its data
+is made up. The only things it takes from a configuration are the
+[`[aliases]`](../reference/40-configuration.md#aliases) and
+[`[[mapping]]`](../reference/40-configuration.md#mapping) tables of a file you
+name with `--config`.
 
 ```sh
 export ODOO_WORK_CLI_BACKEND=fake
@@ -38,6 +39,17 @@ odoo-work-cli clock add --date 2026-01-07 --in 13:00 --out 17:00 --json
 odoo-work-cli clock list --date 2026-01-07 --json
 odoo-work-cli tui
 ```
+
+To try aliases:
+
+```sh
+printf '[aliases]\nstandup = "3/31"\n' > aliases.toml
+odoo-work-cli --backend fake --config aliases.toml entries add \
+  --project standup --hours 0:15 --description "Daily" --dry-run
+```
+
+Everything else in that file is ignored, `[op_secrets]` included. A missing or
+broken file, or an invalid alias, is a `config` error.
 
 | Variable | Meaning |
 | --- | --- |

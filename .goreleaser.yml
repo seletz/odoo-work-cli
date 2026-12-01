@@ -112,6 +112,8 @@ homebrew_casks:
       - man/man1/odoo-work-cli-completion.1
       - man/man1/odoo-work-cli-config.1
       - man/man1/odoo-work-cli-config-install.1
+      - man/man1/odoo-work-cli-day.1
+      - man/man1/odoo-work-cli-doctor.1
       - man/man1/odoo-work-cli-entries.1
       - man/man1/odoo-work-cli-entries-add.1
       - man/man1/odoo-work-cli-entries-delete.1

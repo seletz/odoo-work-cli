@@ -22,6 +22,12 @@ username = "user@example.com"
 # api-key  = "op://vault/item/api-key"       # Odoo API key (for XML-RPC)
 # password = "op://vault/item/password"       # Odoo login password (for clock in/out)
 
+# Short names for the projects and tasks you book often, for --project and
+# --task: "PROJECT" or "PROJECT/TASK" IDs (see: odoo-work-cli projects, tasks).
+# [aliases]
+# support = "12"
+# standup = "12/345"
+
 # German federal state for public holiday detection.
 # Valid values: Baden-Württemberg, Bayern, Berlin, Brandenburg, Bremen,
 #   Hamburg, Hessen, Mecklenburg-Vorpommern, Niedersachsen,

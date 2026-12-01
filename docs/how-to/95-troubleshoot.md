@@ -41,6 +41,11 @@ the time.
 `ODOO_OP_TIMEOUT=10s` for a longer wait, or provide the credentials as
 environment variables; then `op` is not called for them.
 
+`odoo-work-cli doctor` shows which secrets are affected and where each one
+comes from, without connecting and without printing values. Only the secrets
+a command needs are resolved, so reads can work while `clock in` and
+`clock out` (which also need the login password) report `secrets_locked`.
+
 1Password asks too often? See [1Password prompts](87-1password-prompts.md).
 
 ## `op inject` errors at startup

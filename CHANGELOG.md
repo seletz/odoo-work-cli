@@ -46,12 +46,90 @@ release. See [Releases and docs](explanation/50-releases-and-docs.md).
   checked at load: duplicates, bad IDs and unknown keys (#122).
 - The JSON error envelope may carry `details` (per input line of a batch);
   `error.schema.json` describes it (#120).
+- **`odoo-work-cli doctor`: which secrets are resolvable (#124).** Reports for
+  url, database, username, api-key, password and totp_secret whether each has
+  a value and where it comes from (`env`, `op`, `config`, `none`), never the
+  value, the 1Password state and whether the `api` group (every Odoo command)
+  and the `web` group (`clock in`/`clock out` without `--at`) are ready. It
+  makes no Odoo call and exits 0 with a locked 1Password; `--require api|web`
+  fails with `secrets_locked` or `config` instead. Also an MCP read tool
+  (`doctor`); over MCP a successful check keeps the secrets for later calls.
+- **Every command declares the secrets it needs (#124).** The new SECRETS
+  section of each reference and man page lists them; see "Secrets per
+  command" in the configuration reference.
+- `odoo-work-cli day [--date D | --since D [--until D] | --week YYYY-Www]`:
+  attendance periods, timesheet entries grouped by project and task, and the
+  totals attended, booked and unbooked (attended minus booked) of a day, or of
+  every day of a range, as a table or with `--json`. A running period counts
+  until now. A day with more booked than attended shows `Overbooked: H:MM`
+  and has `overbooked: true`. With a range, `--totals` adds the total of all
+  days (JSON `{days, total}`) and `--skip-empty` leaves out days without
+  attendance and entries (#121).
+- MCP read tool `day`, also served with `--read-only` (#121).
+- **Book by name (#123).** `entries add` and `entries update` take
+  `--project NAME|ID` and `--task NAME|ID`, and `tasks` takes
+  `--project NAME|ID` (the same as its argument). A number is an ID;
+  otherwise the text is the exact name, or a unique part of the name,
+  ignoring case. A task is matched within its project. The MCP tools
+  `entries_add`, `entries_update` and `tasks` have the matching `project`
+  and `task` arguments. The written or proposed entry has `resolved_by`
+  (`id`, `alias`, `exact` or `substring` for project and task), also noted in
+  the `--dry-run` table.
+- **Error kind `ambiguous` (#123).** A name that matches several projects or
+  tasks fails without writing; `error.candidates` lists them (`id`, `name`,
+  and `company`, `company_id` to tell same-named records apart).
+- **Config aliases (#123).** An `[aliases]` table names booking targets
+  (`standup = "3/31"`); aliases apply before names are matched, so an alias
+  wins over an exact name. Using an alias whose project or task does not
+  exist fails with `not_found`, naming the alias. The fake backend reads
+  `[aliases]` from a `--config` file.
 
 ### Changed
 
 - `entries add`: `--hours` and `--description` are required only without
   `--file`/`--entries`; a missing one is still a `validation` error, now
   without the usage text (#120).
+- **Secrets are checked before anything connects (#124).** A command resolves
+  only the secrets it needs and fails with `secrets_locked` (1Password locked)
+  or `config` (not configured, naming the variable) before its first Odoo
+  call. `entries`, `projects` and other reads no longer ask 1Password for the
+  login password, so with the API key in the environment they never prompt.
+  `clock in` and `clock out` without `--at` fail up front without a login
+  password instead of after the XML-RPC login. The MCP server checks per tool
+  call what its command needs.
+- Plain (non-`op://`) values in `[op_secrets]` are used even when the `op`
+  CLI is not installed.
+- The argument of `tasks` also accepts a name or alias; text that matches no
+  project is now `not_found` instead of a `validation` error (#123).
+- `entries --project` and `--task`: a number now selects that ID, and an
+  alias its IDs; other text still filters by name. Before, a number matched
+  names containing it (#123).
+
+## [0.9.2] - 2026-12-01
+
+### Added
+
+- `whoami` lists the user's employee records (ID, name, company), marks the
+  one attendance commands use and the one Odoo's attendance button uses, and
+  warns when there are several or the two differ; `--json` and the `whoami`
+  MCP tool add `employees` and `warning` (#119).
+
+### Fixed
+
+- **Attendance uses the employee of the current company (#119).** Users with an
+  employee record in several companies could read one employee while Odoo's
+  attendance button acted on another: `clock out` showed a running record,
+  clocked the other employee **in** and exited 0. All attendance commands now
+  use `res.users.employee_id`, like the button. Check your attendance in Odoo
+  for records created this way.
+- **`clock in` and `clock out` never report success for a no-op (#119).** After
+  the web-session toggle the state is read back. `clock out` fails with
+  `conflict` when the record is still running (before, it printed that record
+  and exited 0), `clock in` when no record is running. The same applies to the
+  `clock_in` and `clock_out` MCP tools and the TUI.
+- A missing web password now fails `clock in` and `clock out` before anything is
+  read: `secrets_locked` when its `op://` reference could not be resolved
+  because `op` is not on PATH, else `config` (#119).
 
 ## [0.9.1] - 2026-11-10
 

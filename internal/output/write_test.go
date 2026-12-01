@@ -134,3 +134,16 @@ func TestWriteError_Details(t *testing.T) {
 		t.Errorf("details without details: %s", buf.String())
 	}
 }
+
+// An ambiguous name reports its candidates in the envelope, and the
+// envelope still validates against the published schema.
+func TestWriteError_Candidates(t *testing.T) {
+	err := &apperr.Error{Kind: apperr.KindAmbiguous, Msg: "which one",
+		Candidates: []apperr.Candidate{{ID: 1, Name: "Demo Alpha"}, {ID: 2, Name: "Demo Beta"}}}
+	var buf bytes.Buffer
+	WriteError(&buf, FormatJSONL, fmt.Errorf("ctx: %w", err))
+	want := `{"error":{"kind":"ambiguous","message":"ctx: which one","candidates":[{"id":1,"name":"Demo Alpha"},{"id":2,"name":"Demo Beta"}]}}` + "\n"
+	if buf.String() != want {
+		t.Errorf("envelope = %s, want %s", buf.String(), want)
+	}
+}

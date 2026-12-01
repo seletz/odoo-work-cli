@@ -31,7 +31,7 @@ func TestLLMSkill_DocumentsEveryCommandAndFlag(t *testing.T) {
 	}
 	guide := string(out)
 
-	root, _ := newRootCmd(failingSetup(nil))
+	root, _ := newRootCmd(hooks{setup: failingSetup(nil)})
 	walk(root, func(c *cobra.Command) {
 		if c.Parent() != nil {
 			path := strings.TrimPrefix(c.CommandPath(), root.Name()+" ")

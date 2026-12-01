@@ -21,6 +21,30 @@ type XMLRPCClient struct {
 	webPassword string
 	totpSecret  string
 	jsonRPC     *jsonRPCSession
+	// webPasswordUnresolved: an op:// reference for the web password is
+	// configured but was not resolved.
+	webPasswordUnresolved bool
+}
+
+// MarkWebPasswordUnresolved records that the web password is configured as
+// an op:// reference which could not be resolved, so that a missing web
+// password is reported as secrets_locked instead of config.
+func (x *XMLRPCClient) MarkWebPasswordUnresolved() { x.webPasswordUnresolved = true }
+
+// requireWebPassword returns a typed error when the web session cannot be
+// used for lack of the login password. Callers check it before they read
+// or change anything.
+//
+// :returns: nil, or a secrets_locked or config error
+func (x *XMLRPCClient) requireWebPassword() error {
+	switch {
+	case x.webPassword != "":
+		return nil
+	case x.webPasswordUnresolved:
+		return apperr.New(apperr.KindSecretsLocked, "web password required for clock in/out: its op:// reference in [op_secrets] could not be resolved (is the 1Password CLI op on PATH and unlocked?)")
+	default:
+		return apperr.New(apperr.KindConfig, "web password not configured; required for clock in/out (set password in [op_secrets] or the ODOO_WEB_PASSWORD env var)")
+	}
 }
 
 // NewXMLRPCClient creates a new Odoo client and authenticates via XML-RPC.
@@ -58,8 +82,8 @@ func (x *XMLRPCClient) Close() {
 // since API keys are rejected by Odoo's web session authenticate
 // (it passes interactive: true which skips API key checking).
 func (x *XMLRPCClient) jsonSession() (*jsonRPCSession, error) {
-	if x.webPassword == "" {
-		return nil, apperr.New(apperr.KindConfig, "web_password not configured; required for clock in/out (set via [op_secrets] web_password or ODOO_WEB_PASSWORD env var)")
+	if err := x.requireWebPassword(); err != nil {
+		return nil, err
 	}
 	if x.jsonRPC == nil {
 		x.jsonRPC = newJSONRPCSession(x.url, x.database, x.login, x.webPassword, x.totpSecret)
@@ -273,6 +297,7 @@ func (x *XMLRPCClient) listProjects(filtered bool, search string) ([]ProjectInfo
 		info := ProjectInfo{
 			Customer:       extractMany2OneName(r["partner_id"]),
 			Company:        extractMany2OneName(r["company_id"]),
+			CompanyID:      extractMany2OneID(r["company_id"]),
 			Stage:          extractMany2OneName(r["stage_id"]),
 			ProjectManager: extractMany2OneName(r["user_id"]),
 			ExtraFields:    x.extractExtraFields("project", r),
@@ -333,6 +358,7 @@ func (x *XMLRPCClient) listTasks(projectID int64, filtered bool, search string) 
 			Project:   extractMany2OneName(r["project_id"]),
 			ProjectID: extractMany2OneID(r["project_id"]),
 			Company:   extractMany2OneName(r["company_id"]),
+			CompanyID: extractMany2OneID(r["company_id"]),
 			Stage:     extractMany2OneName(r["stage_id"]),
 		}
 		if id, ok := r["id"].(int64); ok {
@@ -508,6 +534,12 @@ func (x *XMLRPCClient) WhoAmI() (*UserInfo, error) {
 	}
 	if email, ok := r["email"].(string); ok {
 		info.Email = email
+	}
+
+	// The identity is useful without the employees (no hr app, access
+	// rules), so a failure is reported, not returned.
+	if info.Employees, err = x.userEmployees(); err != nil {
+		info.EmployeeError = err.Error()
 	}
 
 	return info, nil

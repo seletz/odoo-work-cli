@@ -56,7 +56,63 @@ password    = "op://Employee/odoo/password"
 totp_secret = "op://Employee/odoo/totp_secret"
 ```
 
-Which credential is needed when: [Secrets](../explanation/secrets.md).
+Which credential is needed when: [Secrets per command](#secrets-per-command)
+and [Secrets](../explanation/secrets.md).
+
+## Secrets per command { #secrets-per-command }
+
+Every command declares the secrets it needs (the SECRETS section of its
+[reference page](commands/index.md)). Only those are resolved, and the command
+checks them before any Odoo call: an `op://` reference that 1Password cannot
+deliver (locked, or no `op` CLI on PATH) is `secrets_locked`, a secret that is
+configured nowhere is `config`. Nothing reaches Odoo half-configured.
+
+| Group | Secrets (`[op_secrets]` key / env var) |
+| --- | --- |
+| `api` | `url` / `ODOO_URL`, `database` / `ODOO_DATABASE`, `username` / `ODOO_USERNAME`, `api-key` / `ODOO_PASSWORD` |
+| `web` | `password` / `ODOO_WEB_PASSWORD`; `totp_secret` / `ODOO_TOTP_SECRET` for accounts with 2FA (optional: missing is not an error) |
+
+| Command | Needs |
+| --- | --- |
+| `projects`, `tasks`, `entries`, `entries add`, `entries update`, `entries delete`, `timesheets`, `day`, `fields`, `whoami` | `api` |
+| `clock status`, `clock list`, `clock add`, `clock edit` | `api` |
+| `clock in`, `clock out` | `api`, `web` |
+| `clock in --at`, `clock out --at` | `api` (XML-RPC write, no web session) |
+| `tui` | `api`; `web` is resolved when configured but not required (only the clock toggle uses it) |
+| `mcp` | `api` and `web`, resolved once per server; each tool call checks what its command needs |
+| `doctor` | none: it reports every secret, see below |
+| `config`, `llm`, `completion`, `mcp print` | none (offline) |
+
+`odoo-work-cli doctor` shows, per secret, whether it has a value and where it
+comes from (`env`, `op`, `config`, `none`), never the value, plus
+`ready.api` and `ready.web`. `doctor --require api|web` fails with
+`secrets_locked` or `config` instead, for scripts and agents.
+
+## `[aliases]` { #aliases }
+
+Short names for booking targets, used wherever a command takes a project or
+task as `NAME|ID` ([how to](../how-to/40-find-projects-and-tasks.md#aliases)).
+
+```toml
+[aliases]
+go4         = "69"       # "PROJECT": a project ID
+infomeeting = "69/928"   # "PROJECT/TASK": a task of a project
+```
+
+- An alias is looked up ignoring case, after IDs and **before names**, so it
+  wins over a project or task named exactly like it. It is a whole word:
+  `go` does not match the alias `go4`.
+- The project and task of an alias must exist; using a dead alias is a
+  `not_found` error that names it.
+- The target holds IDs only. A project alone may also be a bare number
+  (`go4 = 69`).
+- A name must not be a number, empty, or begin or end with a space; two names
+  must differ by more than case. An invalid table is a `config` error.
+- Across config files the tables are merged; a child file's alias of the same
+  name replaces the parent's.
+- The [fake backend](../how-to/70-test-without-odoo.md) reads `[aliases]`
+  and [`[[mapping]]`](#mapping) from a file given with `--config`, and no other
+  config.
 
 ## `[hours]` { #hours }
 
@@ -109,7 +165,8 @@ of a later file replaces the one of the same category. Whether project and
 task exist is checked by the import, against Odoo.
 
 `entries import` reads the mappings from the config files without secrets and
-before it connects, also with `--backend fake`.
+before it connects. With `--backend fake` it reads them only from a file given
+with `--config`, as for `[aliases]`.
 
 ## `[models.<name>]` { #models }
 
