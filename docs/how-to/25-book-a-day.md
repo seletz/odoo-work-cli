@@ -133,7 +133,25 @@ mappings and run again. The category name must match exactly.
 From here the import is a batch like any other: the same checks, dry run with
 possible duplicates, `--all-or-nothing` and JSON output as above. Line numbers
 count the entries of the import. Importing a day twice books it twice, so read
-the duplicate warnings of the dry run.
+the duplicate warnings of the dry run. With `--json` the result is an
+[object](../reference/20-json-output.md#entry_import) with `entries` and
+`uncategorized`.
+
+### Uncategorized time { #uncategorized }
+
+A project without a `[worktime]` rule in total-recall is its own category,
+named like the project; the report lists it under `uncategorized`. Its time is
+mapped and booked like any other, but it may be something you did not mean to
+book, or a rule that is missing. So every import warns, before anything is
+written:
+
+```text
+Warning: uncategorized in total-recall (no [worktime] rule): 2026-04-10  1:30  scratch-repo  "scratch-repo: Try the parser" (booked by line 3)
+```
+
+`(NOT booked)` marks time that no line books, for example because it rounds to
+zero. The warning is no error. With `--json` it is in `uncategorized`, with
+`--emit-batch` on standard error.
 
 ### Add what total-recall cannot see
 

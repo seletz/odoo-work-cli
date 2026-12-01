@@ -15,6 +15,7 @@ const (
 	SchemaTask           = "task"
 	SchemaEntry          = "entry"
 	SchemaEntryDryRun    = "entry_dry_run"
+	SchemaEntryImport    = "entry_import"
 	SchemaUser           = "user"
 	SchemaAttendance     = "attendance"
 	SchemaClockStatus    = "clock_status"

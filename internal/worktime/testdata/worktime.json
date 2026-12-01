@@ -36,7 +36,9 @@
           "category": "Category B",
           "raw_seconds": 4423,
           "rounded_seconds": 5400,
-          "projects": [],
+          "projects": [
+            {"project": "Category B", "key": "category-b", "remote": "", "raw_seconds": 4423, "rounded_seconds": 5400, "refs": []}
+          ],
           "sessions": [],
           "refs": [],
           "text": "project-two: Review & <docs>"
@@ -85,6 +87,8 @@
     {"category": "Category A", "raw_seconds": 8655, "rounded_seconds": 9000, "days": 2},
     {"category": "Category B", "raw_seconds": 4423, "rounded_seconds": 5400, "days": 1}
   ],
-  "uncategorized": [],
+  "uncategorized": [
+    {"project": "Category B", "key": "category-b", "remote": "", "raw_seconds": 4423}
+  ],
   "total": {"raw_seconds": 13078, "rounded_seconds": 14400, "days": 2}
 }

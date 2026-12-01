@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "entry_import.schema.json",
+  "title": "Result of entries import: the entries (with dry_run the proposals) and the uncategorized time of the worktime report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["dry_run", "entries", "uncategorized"],
+  "properties": {
+    "dry_run": {
+      "type": "boolean",
+      "description": "true: nothing was written and entries are proposals"
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "entry.schema.json"
+          },
+          {
+            "$ref": "entry_dry_run.schema.json"
+          }
+        ]
+      },
+      "description": "The created entries (entry), or with dry_run the proposals (entry_dry_run), one per batch line in order"
+    },
+    "uncategorized": {
+      "type": "array",
+      "description": "A warning, not an error: time of projects without a category rule in total-recall; [] when there is none",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["day", "project", "category", "hours", "text", "line"],
+        "properties": {
+          "day": {
+            "oneOf": [
+              {
+                "$ref": "defs.schema.json#/$defs/date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null when no day of the report holds the project"
+          },
+          "project": {
+            "type": "string",
+            "description": "total-recall project name"
+          },
+          "category": {
+            "$ref": "defs.schema.json#/$defs/optional_string"
+          },
+          "hours": {
+            "$ref": "defs.schema.json#/$defs/hours"
+          },
+          "text": {
+            "type": "string",
+            "description": "Booking text of the day's category"
+          },
+          "line": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The batch line (the entry, counted from 1) that books this time; null: it is not booked"
+          }
+        }
+      }
+    }
+  }
+}

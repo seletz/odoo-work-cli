@@ -31,6 +31,13 @@ in it. \-\-emit\-batch prints the batch as JSON Lines instead of booking it,
 without a connection to Odoo; edit it, add the missing lines and book it
 with entries add \-\-file.
 .PP
+total\-recall lists projects without a category rule of its own as
+"uncategorized": each is its own category, named like the project. Such
+time is mapped and booked like any other, and every import warns about it,
+before anything is written, with the day, hours and booking text and the
+line that books it; time that no line books is marked NOT booked. It is a
+warning, not an error.
+.PP
 The mapping, the input and the flags are checked before any connection is
 made. The mapping is read from the configuration files, with \-\-backend fake
 too.
@@ -87,65 +94,35 @@ Print the help of the command and exit.
 .SH OUTPUT
 As entries add \-\-file: "Created entry ID (line N)" per line and the
 total; with \-\-dry\-run a "Dry run: would create N entries" line, then one
-line per entry with its duplicates. With \-\-json a list: the created
-entries, or with \-\-dry\-run the proposals (entry_dry_run.schema.json).
+line per entry with its duplicates. First of all, one "Warning:
+uncategorized in total\-recall" line per uncategorized time.
+.PP
+With \-\-json one object (entry_import.schema.json): dry_run; entries, the
+created entries, or with \-\-dry\-run the proposals; and uncategorized, [] or
+one object per uncategorized time with day, project, category, hours, text
+and line (null: not booked).
 .PP
 With \-\-emit\-batch one JSON object per entry (JSON Lines), the input of
-entries add \-\-file; it cannot be combined with \-\-json or \-\-format. The line
-numbers in output and errors are the lines of this batch.
+entries add \-\-file, and the warnings on standard error; it cannot be
+combined with \-\-json or \-\-format. The line numbers in output and errors
+are the lines of this batch.
 .PP
-Fields of entry.schema.json:
-.TP
-\fBid\fR
-\fIinteger\fR
-.TP
-\fBdate\fR
-\fIstring (YYYY\-MM\-DD)\fR
-.TP
-\fBproject_id\fR
-\fIinteger or null\fR
-.TP
-\fBproject\fR
-\fIstring or null\fR
-.TP
-\fBtask_id\fR
-\fIinteger or null\fR
-.TP
-\fBtask\fR
-\fIstring or null\fR
-.TP
-\fBdescription\fR
-\fIstring\fR
-.TP
-\fBhours\fR
-\fInumber\fR
-.TP
-\fBminutes\fR
-\fIinteger\fR
-.TP
-\fBemployee\fR
-\fIstring or null\fR
-.TP
-\fBstatus\fR
-\fIstring or null\fR
-.TP
-\fBcompany\fR
-\fIstring or null\fR
-.PP
-Fields of entry_dry_run.schema.json: those of entry.schema.json, except:
-.TP
-\fBid\fR
-null for add: the entry does not exist yet.
-.br
-\fIinteger or null\fR
+Fields of entry_import.schema.json:
 .TP
 \fBdry_run\fR
-\fIalways true\fR
-.TP
-\fBduplicates\fR
-Entries of the same day with the same project, task and description.
+true: nothing was written and entries are proposals.
 .br
-\fIarray of object (entry.schema.json)\fR
+\fIboolean\fR
+.TP
+\fBentries\fR
+The created entries (entry), or with dry_run the proposals (entry_dry_run), one per batch line in order.
+.br
+\fIarray of object (entry.schema.json) or object (entry_dry_run.schema.json)\fR
+.TP
+\fBuncategorized\fR
+A warning, not an error: time of projects without a category rule in total\-recall; [] when there is none.
+.br
+\fIarray of object\fR
 .SH ENVIRONMENT
 .TP
 \fBODOO_URL\fR

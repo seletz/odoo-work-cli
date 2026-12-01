@@ -43,6 +43,13 @@ in it. --emit-batch prints the batch as JSON Lines instead of booking it,
 without a connection to Odoo; edit it, add the missing lines and book it
 with entries add --file.
 
+total-recall lists projects without a category rule of its own as
+"uncategorized": each is its own category, named like the project. Such
+time is mapped and booked like any other, and every import warns about it,
+before anything is written, with the day, hours and booking text and the
+line that books it; time that no line books is marked NOT booked. It is a
+warning, not an error.
+
 The mapping, the input and the flags are checked before any connection is
 made. The mapping is read from the configuration files, with --backend fake
 too.
@@ -103,65 +110,35 @@ too.
 
 As entries add --file: "Created entry ID (line N)" per line and the
 total; with --dry-run a "Dry run: would create N entries" line, then one
-line per entry with its duplicates. With --json a list: the created
-entries, or with --dry-run the proposals (entry_dry_run.schema.json).
+line per entry with its duplicates. First of all, one "Warning:
+uncategorized in total-recall" line per uncategorized time.
+
+With --json one object (entry_import.schema.json): dry_run; entries, the
+created entries, or with --dry-run the proposals; and uncategorized, [] or
+one object per uncategorized time with day, project, category, hours, text
+and line (null: not booked).
 
 With --emit-batch one JSON object per entry (JSON Lines), the input of
-entries add --file; it cannot be combined with --json or --format. The line
-numbers in output and errors are the lines of this batch.
+entries add --file, and the warnings on standard error; it cannot be
+combined with --json or --format. The line numbers in output and errors
+are the lines of this batch.
 
-Fields of entry.schema.json:
-
-`id`
-:   *integer*
-
-`date`
-:   *string (YYYY-MM-DD)*
-
-`project_id`
-:   *integer or null*
-
-`project`
-:   *string or null*
-
-`task_id`
-:   *integer or null*
-
-`task`
-:   *string or null*
-
-`description`
-:   *string*
-
-`hours`
-:   *number*
-
-`minutes`
-:   *integer*
-
-`employee`
-:   *string or null*
-
-`status`
-:   *string or null*
-
-`company`
-:   *string or null*
-
-Fields of entry_dry_run.schema.json: those of entry.schema.json, except:
-
-`id`
-:   null for add: the entry does not exist yet.
-
-    *integer or null*
+Fields of entry_import.schema.json:
 
 `dry_run`
-:   *always true*
+:   true: nothing was written and entries are proposals.
 
-`duplicates`
-:   Entries of the same day with the same project, task and description.
+    *boolean*
 
-    *array of object (entry.schema.json)*
+`entries`
+:   The created entries (entry), or with dry_run the proposals (entry_dry_run), one per batch line in order.
+
+    *array of object (entry.schema.json) or object (entry_dry_run.schema.json)*
+
+`uncategorized`
+:   A warning, not an error: time of projects without a category rule in total-recall; [] when there is none.
+
+    *array of object*
 
 ## ENVIRONMENT
 

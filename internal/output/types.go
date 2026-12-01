@@ -290,3 +290,23 @@ func optID(id int64) *int64 {
 	}
 	return &id
 }
+
+// EntryImport is the result of entries import.
+type EntryImport struct {
+	DryRun bool `json:"dry_run"`
+	// Entries are Entry values, or with DryRun EntryDryRun values.
+	Entries       []any           `json:"entries"`
+	Uncategorized []Uncategorized `json:"uncategorized"`
+}
+
+// Uncategorized is the time of a project without a category rule in
+// total-recall, a warning of entries import.
+type Uncategorized struct {
+	Day      *string `json:"day"`
+	Project  string  `json:"project"`
+	Category *string `json:"category"`
+	Hours    float64 `json:"hours"`
+	Text     string  `json:"text"`
+	// Line is the batch line that books the time; null: it is not booked.
+	Line *int `json:"line"`
+}

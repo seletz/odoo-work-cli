@@ -29,6 +29,9 @@ release. See [Releases and docs](explanation/50-releases-and-docs.md).
   with duplicates and `--all-or-nothing` are those of `entries add --file`.
   `--emit-batch` prints the batch as JSON Lines instead, to add meetings and
   book it with `entries add --file`.
+  Time of projects that total-recall lists as `uncategorized` (no category
+  rule) is reported as a warning before anything is written; with `--json`
+  the result is an object with `dry_run`, `entries` and `uncategorized`.
 - MCP tool `entries_import` (destructive) with `worktime`, `date`, `dry_run`
   and `all_or_nothing` (#122).
 - Config: `[[mapping]]` (`category`, `project_id`, optional `task_id`),

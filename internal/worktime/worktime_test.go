@@ -46,7 +46,7 @@ func TestLines(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := sample(t).Lines(mapping, tt.date)
+			got, _, err := sample(t).Lines(mapping, tt.date)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -72,7 +72,7 @@ func TestLines_Errors(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := sample(t).Lines(tt.mapping, tt.date)
+			_, _, err := sample(t).Lines(tt.mapping, tt.date)
 			if apperr.KindOf(err) != apperr.KindValidation {
 				t.Fatalf("err = %v, kind %q", err, apperr.KindOf(err))
 			}
@@ -85,13 +85,61 @@ func TestLines_Errors(t *testing.T) {
 	}
 }
 
+// total-recall lists projects without a category rule as "uncategorized";
+// their time is in the day cells, under the project name as category.
+func TestLines_Uncategorized(t *testing.T) {
+	cellB := Uncategorized{Day: "2026-04-09", Project: "Category B", Category: "Category B", Seconds: 5400, Text: "project-two: Review & <docs>", Line: 2}
+	const other = `{"project":"loose","key":"loose","raw_seconds":600}`
+	tests := []struct {
+		name  string
+		input string // empty: the sample
+		date  string
+		want  []Uncategorized
+	}{
+		{name: "booked with its line", want: []Uncategorized{cellB}},
+		{name: "day without such time", date: "2026-04-10"},
+		{
+			name: "rounded to nothing, so not booked",
+			input: `{"days":[{"day":"2026-04-09","categories":[
+				{"category":"Category B","rounded_seconds":900,"text":"b"},
+				{"category":"loose","rounded_seconds":0,"text":"loose: x","projects":[{"project":"loose","key":"loose","raw_seconds":200,"rounded_seconds":0}]}]}],
+				"uncategorized":[` + other + `]}`,
+			want: []Uncategorized{{Day: "2026-04-09", Project: "loose", Category: "loose", Seconds: 200, Text: "loose: x"}},
+		},
+		{
+			name:  "in no day cell: reported, never dropped silently",
+			input: `{"days":[{"day":"2026-04-09","categories":[{"category":"Category B","rounded_seconds":900,"text":"b"}]}],"uncategorized":[` + other + `]}`,
+			date:  "2026-04-09",
+			want:  []Uncategorized{{Project: "loose", Seconds: 600}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := sample(t)
+			if tt.input != "" {
+				var err error
+				if r, err = Parse(strings.NewReader(tt.input)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			_, got, err := r.Lines(mapping, tt.date)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("uncategorized = %+v\nwant %+v", got, tt.want)
+			}
+		})
+	}
+}
+
 // Seconds off the minute grid must not be rounded: hours stay as given.
 func TestLines_HoursAsGiven(t *testing.T) {
 	r, err := Parse(strings.NewReader(`{"days":[{"day":"2026-04-09","categories":[{"category":"Category B","rounded_seconds":90,"text":"x"}]}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := r.Lines(mapping, "")
+	got, _, err := r.Lines(mapping, "")
 	if err != nil {
 		t.Fatal(err)
 	}

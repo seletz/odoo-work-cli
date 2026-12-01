@@ -89,13 +89,22 @@ func runBatch(w io.Writer, stdin io.Reader, format output.Format, getClient func
 	if err != nil {
 		return err
 	}
-	return bookLines(w, format, getClient, lines, dryRun, b.allOrNothing)
+	return bookLines(w, format, getClient, lines, dryRun, b.allOrNothing, writeEntryList)
+}
+
+// resultWriter prints the machine output of a booked batch: items are the
+// created entries (output.Entry) or the proposals (output.EntryDryRun).
+type resultWriter func(w io.Writer, format output.Format, items []any) error
+
+// writeEntryList prints the items as a list, the result of entries add.
+func writeEntryList(w io.Writer, format output.Format, items []any) error {
+	return output.WriteList(w, format, items)
 }
 
 // bookLines books the lines of a batch, wherever they come from: every
 // line is validated and resolved before the first write. With dryRun the
 // proposals are printed instead.
-func bookLines(w io.Writer, format output.Format, getClient func() (odoo.Client, error), lines []booking.Line, dryRun, allOrNothing bool) error {
+func bookLines(w io.Writer, format output.Format, getClient func() (odoo.Client, error), lines []booking.Line, dryRun, allOrNothing bool, write resultWriter) error {
 	params, err := booking.Validate(lines)
 	if err != nil {
 		return err
@@ -109,7 +118,7 @@ func bookLines(w io.Writer, format output.Format, getClient func() (odoo.Client,
 		return err
 	}
 	if dryRun {
-		return writeBatchDryRun(w, format, props)
+		return writeBatchDryRun(w, format, props, write)
 	}
 
 	ids := make([]int64, 0, len(props))
@@ -122,7 +131,7 @@ func bookLines(w io.Writer, format output.Format, getClient func() (odoo.Client,
 	}
 
 	if format.IsMachine() {
-		created := make([]output.Entry, 0, len(ids))
+		created := make([]any, 0, len(ids))
 		for i, id := range ids {
 			e, err := client.GetTimesheet(id)
 			if err != nil {
@@ -130,7 +139,7 @@ func bookLines(w io.Writer, format output.Format, getClient func() (odoo.Client,
 			}
 			created = append(created, output.NewEntry(*e))
 		}
-		return output.WriteList(w, format, created)
+		return write(w, format, created)
 	}
 	var total float64
 	for i, id := range ids {
@@ -216,13 +225,13 @@ func plural(n int, one, many string) string {
 
 // writeBatchDryRun prints the proposals: a list of entry_dry_run objects
 // in line order, or one block per line.
-func writeBatchDryRun(w io.Writer, format output.Format, props []proposal) error {
+func writeBatchDryRun(w io.Writer, format output.Format, props []proposal, write resultWriter) error {
 	if format.IsMachine() {
-		out := make([]output.EntryDryRun, 0, len(props))
+		out := make([]any, 0, len(props))
 		for _, p := range props {
 			out = append(out, output.NewEntryDryRun(p.entry, p.dups))
 		}
-		return output.WriteList(w, format, out)
+		return write(w, format, out)
 	}
 	var total float64
 	for _, p := range props {

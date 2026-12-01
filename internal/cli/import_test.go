@@ -28,6 +28,66 @@ func mappingFile(t *testing.T, body string) string {
 	return p
 }
 
+type importResult[T any] struct {
+	DryRun        bool `json:"dry_run"`
+	Entries       []T  `json:"entries"`
+	Uncategorized []struct {
+		Day      *string `json:"day"`
+		Project  string  `json:"project"`
+		Category *string `json:"category"`
+		Hours    float64 `json:"hours"`
+		Text     string  `json:"text"`
+		Line     *int    `json:"line"`
+	} `json:"uncategorized"`
+}
+
+func decodeImport[T any](t *testing.T, out []byte) importResult[T] {
+	t.Helper()
+	outputtest.AssertObject(t, output.SchemaEntryImport, out)
+	var r importResult[T]
+	if err := json.Unmarshal(out, &r); err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+const uncategorizedWarning = `Warning: uncategorized in total-recall (no [worktime] rule): 2026-04-09  1:30  Category B  "project-two: Review & <docs>" (booked by line 2)`
+
+// The warning comes with the result, is no error, and comes first in the
+// human output: the user sees it before anything is written.
+func TestEntriesImport_UncategorizedWarning(t *testing.T) {
+	for _, extra := range [][]string{{"--dry-run"}, nil} {
+		code, out, stderr := execute(t, fakeSetup(populated()), importArgs(t, extra...)...)
+		if code != 0 {
+			t.Fatalf("%v: exit %d: %s %s", extra, code, out, stderr)
+		}
+		if !strings.HasPrefix(string(out), uncategorizedWarning+"\n") {
+			t.Errorf("%v: output does not start with the warning:\n%s", extra, out)
+		}
+
+		_, out, _ = execute(t, fakeSetup(populated()), importArgs(t, append(extra, "--json")...)...)
+		r := decodeImport[json.RawMessage](t, out)
+		if r.DryRun != (extra != nil) || len(r.Uncategorized) != 1 {
+			t.Fatalf("%v: result = %s", extra, out)
+		}
+		u := r.Uncategorized[0]
+		if *u.Day != "2026-04-09" || u.Hours != 1.5 || u.Text != "project-two: Review & <docs>" || *u.Line != 2 || u.Project != "Category B" {
+			t.Errorf("uncategorized = %s", out)
+		}
+	}
+}
+
+func TestEntriesImport_NoUncategorizedIsAnEmptyList(t *testing.T) {
+	_, out, _ := execute(t, fakeSetup(populated()), importArgs(t, "--date", "2026-04-10", "--dry-run", "--json")...)
+	if r := decodeImport[json.RawMessage](t, out); r.Uncategorized == nil || len(r.Uncategorized) != 0 {
+		t.Errorf("uncategorized = %s", out)
+	}
+	_, out, _ = execute(t, fakeSetup(populated()), importArgs(t, "--date", "2026-04-10", "--dry-run")...)
+	if strings.Contains(string(out), "uncategorized") {
+		t.Errorf("warning without cause:\n%s", out)
+	}
+}
+
 // testMapping maps the categories of the sample onto populated().
 const testMapping = `
 [[mapping]]
@@ -52,12 +112,9 @@ func TestEntriesImport_DryRun(t *testing.T) {
 		t.Fatalf("exit %d: %s %s", code, out, stderr)
 	}
 	assertNoWrites(t, fake)
-	if n := outputtest.AssertList(t, output.SchemaEntryDryRun, out); n != 3 {
-		t.Fatalf("got %d proposals, want 3", n)
-	}
-	var got []output.EntryDryRun
-	if err := json.Unmarshal(out, &got); err != nil {
-		t.Fatal(err)
+	got := decodeImport[output.EntryDryRun](t, out).Entries
+	if len(got) != 3 {
+		t.Fatalf("got %d proposals, want 3", len(got))
 	}
 	if *got[0].Task != "Review" || got[0].Hours != 1.75 || got[0].Description != "project-one: Fix the importer (#31)" {
 		t.Errorf("line 1 = %+v", got[0])
@@ -89,7 +146,7 @@ func TestEntriesImport_Writes(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d: %s %s", code, out, stderr)
 	}
-	if n := outputtest.AssertList(t, output.SchemaEntry, out); n != 2 {
+	if n := len(decodeImport[output.Entry](t, out).Entries); n != 2 {
 		t.Fatalf("got %d entries, want 2", n)
 	}
 	want := []odoo.TimesheetWriteParams{
@@ -126,6 +183,9 @@ func TestEntriesImport_EmitBatch(t *testing.T) {
 `
 	if string(out) != want {
 		t.Errorf("output =\n%s\nwant\n%s", out, want)
+	}
+	if !strings.Contains(stderr, uncategorizedWarning) {
+		t.Errorf("stderr lacks the warning: %q", stderr)
 	}
 	lines, err := booking.Parse(strings.NewReader(string(out)))
 	if err != nil {
@@ -197,10 +257,12 @@ func TestEntriesImport_EmitBatchRejectsJSON(t *testing.T) {
 func TestEntriesImport_FakeBackendUsesTheFileMapping(t *testing.T) {
 	useFakeBackend(t)
 	cfg := mappingFile(t, "[[mapping]]\ncategory=\"Category A\"\nproject_id=1\ntask_id=11\n[[mapping]]\ncategory=\"Category B\"\nproject_id=2\n")
-	var created []idOnly
-	runJSON(t, noSetup(t), 0, &created, "--config", cfg, "entries", "import", "--worktime", worktimeSample, "--json")
-	if len(created) != 3 {
-		t.Fatalf("created %v", created)
+	var res struct {
+		Entries []idOnly `json:"entries"`
+	}
+	runJSON(t, noSetup(t), 0, &res, "--config", cfg, "entries", "import", "--worktime", worktimeSample, "--json")
+	if len(res.Entries) != 3 {
+		t.Fatalf("created %v", res.Entries)
 	}
 }
 
@@ -214,13 +276,18 @@ func TestMCPImportFlow(t *testing.T) {
 	}
 	args := map[string]any{"worktime": abs, "date": "2026-04-09"}
 
-	var dry []mcpEntry
-	s.mustCall("entries_import", withArg(args, "dry_run", true), &dry)
+	var dryRes importResult[mcpEntry]
+	s.mustCall("entries_import", withArg(args, "dry_run", true), &dryRes)
+	if len(dryRes.Uncategorized) != 1 {
+		t.Fatalf("dry run lacks the uncategorized time: %+v", dryRes)
+	}
+	dry := dryRes.Entries
 	if len(dry) != 2 || !dry[0].DryRun || dry[0].ID != nil {
 		t.Fatalf("dry run = %+v", dry)
 	}
-	var created []mcpEntry
-	s.mustCall("entries_import", withArg(args, "all_or_nothing", true), &created)
+	var res importResult[mcpEntry]
+	s.mustCall("entries_import", withArg(args, "all_or_nothing", true), &res)
+	created := res.Entries
 	if len(created) != 2 || created[0].ID == nil {
 		t.Fatalf("created = %+v", created)
 	}

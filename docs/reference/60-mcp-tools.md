@@ -149,7 +149,7 @@ Create several timesheet entries in one call, e.g. a whole day, and return them 
 
 Book the working time of total-recall
 
-Book the working time estimated by total-recall: one entry per day and category of its worktime JSON, with project and task from the [[mapping]] of the configuration, the category text as description and the rounded hours. A category without a mapping is a validation error naming all of them: ask the user, never map by guessing. With dry_run=true nothing is written: the proposals come back, each with dry_run true and its duplicates. Propose with dry_run first. The estimate lacks meetings: book those with entries_add_batch. Writes behave like entries_add_batch (all_or_nothing). Same JSON as `odoo-work-cli entries import --json`.
+Book the working time estimated by total-recall: one entry per day and category of its worktime JSON, with project and task from the [[mapping]] of the configuration, the category text as description and the rounded hours. A category without a mapping is a validation error naming all of them: ask the user, never map by guessing. With dry_run=true nothing is written: the proposals come back, each with dry_run true and its duplicates. Propose with dry_run first. The estimate lacks meetings: book those with entries_add_batch. Writes behave like entries_add_batch (all_or_nothing). The result is an object with dry_run, entries and uncategorized; uncategorized is a warning about time of projects without a category rule in total-recall (day, project, category, hours, text, line; line null: not booked): show it to the user before writing. Same JSON as `odoo-work-cli entries import --json`.
 
 | Argument | Type | Required | Description |
 | --- | --- | --- | --- |
