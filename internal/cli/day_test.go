@@ -88,6 +88,14 @@ func TestDay_InvalidFlags(t *testing.T) {
 		{"until without since", []string{"--until", "2026-07-01"}, "--since"},
 		{"reversed", []string{"--since", "2026-07-02", "--until", "2026-07-01"}, "before"},
 		{"too long", []string{"--since", "2024-01-01", "--until", "2026-07-01"}, "366 days"},
+		{"bad week", []string{"--week", "nope"}, "invalid week"},
+		{"week with date", []string{"--week", "2026-W29", "--date", "2026-07-14"}, "--week"},
+		{"week with since", []string{"--week", "2026-W29", "--since", "2026-07-14"}, "--week"},
+		{"week with until", []string{"--week", "2026-W29", "--until", "2026-07-14"}, "--week"},
+		{"totals without range", []string{"--totals"}, "--totals needs"},
+		{"totals with date", []string{"--date", "2026-07-14", "--totals"}, "--totals needs"},
+		{"skip-empty without range", []string{"--skip-empty"}, "--skip-empty needs"},
+		{"skip-empty with date", []string{"--date", "2026-07-14", "--skip-empty"}, "--skip-empty needs"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -133,9 +141,9 @@ Timesheets:
   1:30  A very long project name that used to shift the table columns / Review
         1:30  #11  code review
 
-Attended:  7:00
-Booked:    1:30
-Unbooked:  5:30
+Attended:    7:00
+Booked:      1:30
+Unbooked:    5:30
 
 Wednesday 2026-07-15
 
@@ -145,9 +153,9 @@ Timesheets:
   0:15  Internal
         0:15  #12  no task
 
-Attended:  0:00
-Booked:    0:15
-Unbooked: -0:15
+Attended:    0:00
+Booked:      0:15
+Overbooked:  0:15
 
 Thursday 2026-07-16
 
@@ -155,9 +163,9 @@ Attendance: none
 
 Timesheets: none
 
-Attended:  0:00
-Booked:    0:00
-Unbooked:  0:00
+Attended:    0:00
+Booked:      0:00
+Unbooked:    0:00
 `
 	if string(out) != want {
 		t.Errorf("table output:\n%s\nwant:\n%s", out, want)
@@ -172,7 +180,7 @@ func TestDay_RunningPeriod(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d: %s", code, stderr)
 	}
-	for _, want := range []string{"--:--", "1:30 (running)", "Attended:  1:30"} {
+	for _, want := range []string{"--:--", "1:30 (running)", "Attended:    1:30"} {
 		if !strings.Contains(string(out), want) {
 			t.Errorf("output lacks %q:\n%s", want, out)
 		}
@@ -194,5 +202,181 @@ func TestDay_FakeBackend(t *testing.T) {
 
 	if before.UnbookedMinutes != 240 || after.UnbookedMinutes != 150 || after.BookedMinutes != 90 {
 		t.Errorf("unbooked %d → %d, booked %d", before.UnbookedMinutes, after.UnbookedMinutes, after.BookedMinutes)
+	}
+}
+
+// TestDay_RunningPeriodJSON: the running period counts until now, like the
+// totals.
+func TestDay_RunningPeriodJSON(t *testing.T) {
+	in := time.Now().Add(-90 * time.Minute)
+	fake := &odootest.Fake{Attendances: []odoo.AttendanceRecord{{ID: 1, CheckIn: in}}}
+	code, out, stderr := execute(t, fakeSetup(fake), "day", "--date", in.Format("2006-01-02"), "--json")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	outputtest.AssertObject(t, output.SchemaDay, out)
+	var got output.Day
+	if err := json.Unmarshal(out, &got); err != nil {
+		t.Fatal(err)
+	}
+	p := got.Periods[0]
+	if !p.Running || p.CheckOut != nil || p.WorkedMinutes != 90 || p.WorkedHours != got.AttendedHours {
+		t.Errorf("period %+v, attended %v", p, got.AttendedHours)
+	}
+}
+
+func TestDay_OverbookedJSON(t *testing.T) {
+	// 2026-07-14 has 4:00 attended and 1:30 booked, 07-15 only 0:15 booked.
+	var days []output.Day
+	runJSON(t, fakeSetup(populated()), 0, &days, "day", "--since", "2026-07-14", "--until", "2026-07-15", "--json")
+	if days[0].Overbooked || !days[1].Overbooked || days[1].UnbookedHours != -0.25 || days[1].UnbookedMinutes != -15 {
+		t.Errorf("days = %+v", days)
+	}
+	_, out, _ := execute(t, fakeSetup(populated()), "day", "--date", "2026-07-14", "--json")
+	if !strings.Contains(string(out), `"overbooked": false`) {
+		t.Errorf("overbooked must always be present:\n%s", out)
+	}
+}
+
+// dates returns the dates of days, space separated.
+func dates(days []output.Day) string {
+	var out []string
+	for _, d := range days {
+		out = append(out, d.Date)
+	}
+	return strings.Join(out, " ")
+}
+
+func TestDay_WeekAndSkipEmpty(t *testing.T) {
+	// 2026-W29 is 07-13 to 07-19; populated() has data on 07-14 and 07-15.
+	tests := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{name: "week is Monday to Sunday", args: []string{"--week", "2026-W29"},
+			want: "2026-07-13 2026-07-14 2026-07-15 2026-07-16 2026-07-17 2026-07-18 2026-07-19"},
+		{name: "skip-empty week", args: []string{"--week", "2026-W29", "--skip-empty"}, want: "2026-07-14 2026-07-15"},
+		{name: "skip-empty range", args: []string{"--since", "2026-07-15", "--until", "2026-07-17", "--skip-empty"}, want: "2026-07-15"},
+		{name: "everything skipped is an empty array", args: []string{"--week", "2026-W02", "--skip-empty"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			code, out, stderr := execute(t, fakeSetup(populated()), append([]string{"day", "--json"}, tt.args...)...)
+			if code != 0 {
+				t.Fatalf("exit %d: %s %s", code, out, stderr)
+			}
+			outputtest.AssertList(t, output.SchemaDay, out)
+			var got []output.Day
+			if err := json.Unmarshal(out, &got); err != nil {
+				t.Fatal(err)
+			}
+			if dates(got) != tt.want {
+				t.Errorf("dates = %q, want %q", dates(got), tt.want)
+			}
+		})
+	}
+}
+
+func TestDay_Totals(t *testing.T) {
+	tests := []struct {
+		name  string
+		args  []string
+		days  string
+		total output.DayTotals
+	}{
+		{
+			name: "range", args: []string{"--since", "2026-07-14", "--until", "2026-07-15"},
+			days: "2026-07-14 2026-07-15",
+			total: output.DayTotals{AttendedHours: 4, AttendedMinutes: 240, BookedHours: 1.75, BookedMinutes: 105,
+				UnbookedHours: 2.25, UnbookedMinutes: 135},
+		},
+		{
+			name: "skipped days do not change the total", args: []string{"--week", "2026-W29", "--skip-empty"},
+			days: "2026-07-14 2026-07-15",
+			total: output.DayTotals{AttendedHours: 4, AttendedMinutes: 240, BookedHours: 1.75, BookedMinutes: 105,
+				UnbookedHours: 2.25, UnbookedMinutes: 135},
+		},
+		{
+			name: "overbooked total", args: []string{"--since", "2026-07-15", "--until", "2026-07-15"},
+			days: "2026-07-15",
+			total: output.DayTotals{BookedHours: 0.25, BookedMinutes: 15,
+				UnbookedHours: -0.25, UnbookedMinutes: -15, Overbooked: true},
+		},
+		{name: "nothing left", args: []string{"--week", "2026-W02", "--skip-empty"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			code, out, stderr := execute(t, fakeSetup(populated()), append([]string{"day", "--totals", "--json"}, tt.args...)...)
+			if code != 0 {
+				t.Fatalf("exit %d: %s %s", code, out, stderr)
+			}
+			outputtest.AssertObject(t, output.SchemaDayTotals, out)
+			var got output.DayRange
+			if err := json.Unmarshal(out, &got); err != nil {
+				t.Fatal(err)
+			}
+			if dates(got.Days) != tt.days || got.Days == nil {
+				t.Errorf("days = %q (%v), want %q", dates(got.Days), got.Days == nil, tt.days)
+			}
+			if got.Total != tt.total {
+				t.Errorf("total = %+v, want %+v", got.Total, tt.total)
+			}
+		})
+	}
+}
+
+func TestDay_TableTotalsAndSkipEmpty(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		want []string // in this order
+		not  []string
+	}{
+		{
+			name: "total block after the days",
+			args: []string{"--week", "2026-W29", "--skip-empty", "--totals"},
+			want: []string{"Tuesday 2026-07-14", "Wednesday 2026-07-15",
+				"\n\nTotal 2026-07-13 to 2026-07-19\n\nAttended:    4:00\nBooked:      1:45\nUnbooked:    2:15\n"},
+			not: []string{"Monday 2026-07-13", "Thursday"},
+		},
+		{
+			name: "overbooked total",
+			args: []string{"--since", "2026-07-15", "--until", "2026-07-15", "--totals"},
+			want: []string{"Total 2026-07-15 to 2026-07-15\n\nAttended:    0:00\nBooked:      0:15\nOverbooked:  0:15\n"},
+			not:  []string{"Unbooked"},
+		},
+		{
+			name: "everything skipped says so",
+			args: []string{"--week", "2026-W02", "--skip-empty"},
+			want: []string{"No days with attendance or entries.\n"},
+			not:  []string{"Total", "Attended"},
+		},
+		{
+			name: "everything skipped keeps the total",
+			args: []string{"--week", "2026-W02", "--skip-empty", "--totals"},
+			want: []string{"No days with attendance or entries.\n\nTotal 2026-01-05 to 2026-01-11\n"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			code, out, stderr := execute(t, fakeSetup(populated()), append([]string{"day"}, tt.args...)...)
+			if code != 0 {
+				t.Fatalf("exit %d: %s", code, stderr)
+			}
+			rest := string(out)
+			for _, w := range tt.want {
+				i := strings.Index(rest, w)
+				if i < 0 {
+					t.Fatalf("output lacks %q (in order):\n%s", w, out)
+				}
+				rest = rest[i+len(w):]
+			}
+			for _, n := range tt.not {
+				if strings.Contains(string(out), n) {
+					t.Errorf("output contains %q:\n%s", n, out)
+				}
+			}
+		})
 	}
 }

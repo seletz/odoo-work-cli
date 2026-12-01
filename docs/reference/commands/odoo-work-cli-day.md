@@ -14,28 +14,36 @@ odoo-work-cli-day - Summarize a day: attendance, timesheets and the unbooked tim
 ## SYNOPSIS
 
 ```text
-odoo-work-cli day [--date YYYY-MM-DD | --since YYYY-MM-DD [--until YYYY-MM-DD]] [--json | --format FORMAT]
+odoo-work-cli day [--date YYYY-MM-DD] [--json | --format FORMAT]
+odoo-work-cli day --since YYYY-MM-DD [--until YYYY-MM-DD] [--totals] [--skip-empty] [--json | --format FORMAT]
+odoo-work-cli day --week YYYY-Www [--totals] [--skip-empty] [--json | --format FORMAT]
 ```
 
 ## DESCRIPTION
 
-Summarize one day (--date, default today) or every day from --since to
---until (default today, at most 366 days): the attendance periods, your
-timesheet entries grouped by project and task with subtotals, and the
-totals. Unbooked is attended minus booked time; it is negative when more is
-booked than attended. Use it to check a day before and after booking, and
-over a range to find forgotten days and double bookings.
+Summarize one day (--date, default today) or a range: every day from
+--since to --until (default today, at most 366 days), or Monday to Sunday of
+an ISO week (--week). For each day: the attendance periods, your timesheet
+entries grouped by project and task with subtotals, and the totals. Unbooked
+is attended minus booked time. When more is booked than attended, the day is
+overbooked. Use it to check a day before and after booking, and over a range
+to find forgotten days and double bookings.
+
+With a range, --skip-empty leaves out the days that have neither attendance
+periods nor entries, and --totals adds the total of all days. The total is
+net: an overbooked day offsets unbooked time of another.
 
 A record belongs to the day of its check-in, as in clock list. Today also
 shows a still-running record of an earlier day, as clock status does.
 Attended time is counted as by clock status: Odoo's worked hours of closed
 records, which exclude the lunch break of the working calendar, plus the
-time until now of a running record. The [models.timesheet] filters of the
+time until now of a running record, which is also the duration of that
+period. The [models.timesheet] filters of the
 configuration apply, as for entries: entries they hide are not counted as
 booked.
 
---date together with --since or --until, and --until without --since, are
-validation errors.
+Validation errors: more than one of --date, --since/--until and --week,
+--until without --since, and --totals or --skip-empty without a range.
 
 ## OPTIONS
 
@@ -49,10 +57,25 @@ validation errors.
 
     *string; optional*
 
+`--skip-empty`
+:   Leave out days without attendance and entries; needs --since or --week.
+
+    *flag; optional*
+
+`--totals`
+:   Add the total of the range; needs --since or --week.
+
+    *flag; optional*
+
 `--until` *YYYY-MM-DD*
 :   Last day of the range, YYYY-MM-DD; needs --since.
 
     *string; optional; default: today with --since*
+
+`--week` *YYYY-Www*
+:   ISO week to summarize as a range, YYYY-Www.
+
+    *string; optional*
 
 ## GLOBAL OPTIONS
 
@@ -85,10 +108,16 @@ One block per day, oldest first: the weekday and date; the attendance
 periods with Check In, Check Out (--:-- while running) and Duration
 ("(running)" for a running record); the timesheet entries under a line per
 project and task with its subtotal, each with hours, ID and description;
-then Attended, Booked and Unbooked, all H:MM.
+then Attended, Booked and Unbooked, all H:MM. When more is booked than
+attended, "Overbooked: H:MM" replaces the Unbooked line. With --totals a
+"Total FIRST to LAST" block of the same three lines follows. When
+--skip-empty leaves no day, "No days with attendance or entries."
 
-With --json one day object, with --since an array of day objects (also for
-a single day).
+With --json one day object; with --since or --week an array of day objects
+(also for a single day); with --totals instead an object
+{"days": [...], "total": {...}}, where days holds day objects and total the
+fields attended_, booked_ and unbooked_ hours and minutes, and overbooked
+(day_totals.schema.json).
 
 Fields of day.schema.json:
 
@@ -96,7 +125,7 @@ Fields of day.schema.json:
 :   *string (YYYY-MM-DD)*
 
 `periods`
-:   attendance records of the day, oldest first.
+:   attendance records of the day, oldest first; worked_hours of a running one counts until now.
 
     *array of object (attendance.schema.json)*
 
@@ -130,6 +159,11 @@ Fields of day.schema.json:
 :   attended_minutes minus booked_minutes.
 
     *integer*
+
+`overbooked`
+:   true when unbooked_minutes is negative.
+
+    *boolean*
 
 ## ENVIRONMENT
 
@@ -222,9 +256,9 @@ Timesheets:
   2:30  Orchard Mobile App / Support
         2:30  #4015  Crash report on login
 
-Attended:  8:00
-Booked:    8:00
-Unbooked:  0:00
+Attended:    8:00
+Booked:      8:00
+Unbooked:    0:00
 ```
 
 Several days, one block each:
@@ -245,9 +279,9 @@ Timesheets:
   3:30  Riverbank Data Migration / Data mapping
         3:30  #4013  Import dry run
 
-Attended:  8:30
-Booked:    8:00
-Unbooked:  0:30
+Attended:    8:30
+Booked:      8:00
+Unbooked:    0:30
 
 Wednesday 2026-04-08
 
@@ -264,9 +298,88 @@ Timesheets:
   2:30  Orchard Mobile App / Support
         2:30  #4015  Crash report on login
 
-Attended:  8:00
-Booked:    8:00
-Unbooked:  0:00
+Attended:    8:00
+Booked:      8:00
+Unbooked:    0:00
+```
+
+The days of a week that have data, and the week's total:
+
+```console
+$ odoo-work-cli day --week 2026-W14 --skip-empty --totals
+Monday 2026-03-30
+
+Attendance:
+  Check In         Check Out        Duration
+  08:30            16:45            8:15
+
+Timesheets:
+  1:30  Internal / Meetings
+        1:30  #4002  Sprint planning
+  4:00  Lighthouse Portal / Backend API
+        4:00  #4001  Pagination for the search endpoint
+  2:30  Orchard Mobile App / Support
+        2:30  #4003  Ticket triage
+
+Attended:    8:15
+Booked:      8:00
+Unbooked:    0:15
+
+Tuesday 2026-03-31
+
+Attendance:
+  Check In         Check Out        Duration
+  08:15            16:30            8:15
+
+Timesheets:
+  5:00  Lighthouse Portal / Frontend
+        5:00  #4004  Filter sidebar
+  3:00  Riverbank Data Migration / Data mapping
+        3:00  #4005  Map legacy customer fields
+
+Attended:    8:15
+Booked:      8:00
+Unbooked:    0:15
+
+Wednesday 2026-04-01
+
+Attendance:
+  Check In         Check Out        Duration
+  08:20            16:20            8:00
+
+Timesheets:
+  1:30  Lighthouse Portal / Code review
+        1:30  #4007  Review search endpoint
+  2:00  Orchard Mobile App / Release 2.4
+        2:00  #4006  Release notes
+  4:30  Riverbank Data Migration / Data mapping
+        4:30  #4008  Map legacy order fields
+
+Attended:    8:00
+Booked:      8:00
+Unbooked:    0:00
+
+Thursday 2026-04-02
+
+Attendance:
+  Check In         Check Out        Duration
+  08:00            15:00            7:00
+
+Timesheets:
+  1:00  Internal / Meetings
+        1:00  #4010  Retro
+  6:00  Lighthouse Portal / Backend API
+        6:00  #4009  Rate limiting
+
+Attended:    7:00
+Booked:      7:00
+Unbooked:    0:00
+
+Total 2026-03-30 to 2026-04-05
+
+Attended:   31:30
+Booked:     31:00
+Unbooked:    0:30
 ```
 
 One day as JSON, e.g. to read unbooked_hours:
@@ -376,7 +489,8 @@ $ odoo-work-cli day --date 2026-04-08 --json
   "booked_hours": 8,
   "booked_minutes": 480,
   "unbooked_hours": 0,
-  "unbooked_minutes": 0
+  "unbooked_minutes": 0,
+  "overbooked": false
 }
 ```
 

@@ -101,5 +101,6 @@
   "booked_hours": 8,
   "booked_minutes": 480,
   "unbooked_hours": 0,
-  "unbooked_minutes": 0
+  "unbooked_minutes": 0,
+  "overbooked": false
 }

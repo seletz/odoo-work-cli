@@ -31,7 +31,7 @@ Dates are `YYYY-MM-DD`, weeks are ISO weeks `YYYY-Www` (`2026-W38`). Hours are d
 - `odoo-work-cli entries [--week YYYY-Www | --date D] [--project NAME] [--task NAME] [--status S] --json`: individual timesheet entries. `--date` overrides `--week`. `--project` and `--task` are case-insensitive substrings; `--status` is the validation status (`draft`, `validated`, …). Example: `odoo-work-cli entries --date 2026-09-14 --json`.
 - `odoo-work-cli fields MODEL`: field metadata of an Odoo model (debugging only), e.g. `odoo-work-cli fields project.project`.
 
-- `odoo-work-cli day [--date D | --since D [--until D]] --json`: one day (default today) in one call: `periods` (attendance records), `groups` (timesheet entries by project and task, each with a subtotal and its `entries`), `attended_hours`, `booked_hours` and `unbooked_hours` (attended minus booked; negative when more is booked than attended), each also as `..._minutes`. Without `--since` the result is one object; with `--since` it is an array with one object per day (`--until` defaults to today, at most 366 days). Prefer it over `clock list` plus `entries --date` to check a day before and after booking. A record belongs to the day of its check-in; today also holds a running record of an earlier day. `attended_hours` is counted like `clock status` (`worked_hours`, which excludes lunch, plus the running time). Configured timesheet filters apply, as for `entries`. Example: `odoo-work-cli day --since 2026-09-14 --until 2026-09-18 --json`.
+- `odoo-work-cli day [--date D | --since D [--until D] | --week YYYY-Www] [--totals] [--skip-empty] --json`: one day (default today) in one call: `periods` (attendance records; `worked_hours` of a running one counts until now), `groups` (timesheet entries by project and task, each with a subtotal and its `entries`), `attended_hours`, `booked_hours`, `unbooked_hours` (attended minus booked), each also as `..._minutes`, and `overbooked` (`true` when more is booked than attended, `unbooked_hours` is then negative). Without a range the result is one object; with `--since` (`--until` defaults to today, at most 366 days) or `--week` (Monday to Sunday) it is an array with one object per day. With a range, `--skip-empty` leaves out days without periods and entries, and `--totals` changes the result to `{"days":[…],"total":{…}}` (schema `day_totals`): `total` has the same hours, minutes and `overbooked` over all days; it is net, so check the days too. Prefer `day` over `clock list` plus `entries --date` to check a day before and after booking. A record belongs to the day of its check-in; today also holds a running record of an earlier day. `attended_hours` is counted like `clock status` (`worked_hours`, which excludes lunch, plus the running time). Configured timesheet filters apply, as for `entries`. Example: `odoo-work-cli day --week 2026-W38 --skip-empty --totals --json`.
 
 ### Timesheet entries
 
@@ -103,10 +103,10 @@ Envelope: `{"error":{"kind":"<kind>","message":"<text>"}}`, exit code 1. Kinds:
 ### Check what is booked
 
 ```sh
-odoo-work-cli day --since 2026-09-14 --until 2026-09-20 --json
+odoo-work-cli day --week 2026-W38 --totals --json
 ```
 
-A day with `attended_minutes` 0 on a workday may be forgotten attendance; a positive `unbooked_minutes` is time still to book; a negative one is a double booking or missing attendance. Show the user, do not fix it on your own.
+A day with `attended_minutes` 0 on a workday may be forgotten attendance; a positive `unbooked_minutes` is time still to book; `overbooked: true` is a double booking or missing attendance. Show the user, do not fix it on your own.
 
 ### Backfill attendance for a day
 

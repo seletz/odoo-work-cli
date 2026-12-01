@@ -40,7 +40,8 @@ output.
 | `tasks [project-id]` | array of tasks | `task.schema.json` |
 | `entries`, `timesheets` | array of entries | `entry.schema.json` |
 | `day` | one day summary | `day.schema.json` |
-| `day --since` (`--until`) | array of day summaries, oldest first | `day.schema.json` |
+| `day --since` (`--until`) or `--week` | array of day summaries, oldest first | `day.schema.json` |
+| `day` with a range and `--totals` | `days` (that array) and their `total` | `day_totals.schema.json` |
 | `entries add` / `update ID` | the created / updated entry | `entry.schema.json` |
 | `entries delete ID` | the entry as it was before deletion | `entry.schema.json` |
 | `entries add` / `update` with `--dry-run` | the entry that would be written, plus `dry_run` and `duplicates` | `entry_dry_run.schema.json` |
@@ -99,9 +100,14 @@ $ odoo-work-cli day --date 2026-04-08 --json
 ```
 
 `periods` are [attendance](#attendance) objects and `entries` are
-[entry](#entry) objects. `attended_hours` counts a running period until now,
-although its own `worked_hours` is `0`. `unbooked_hours` is attended minus
-booked and negative when more is booked than attended.
+[entry](#entry) objects. In `day` the `worked_hours` of a running period
+count until now, so the periods add up to `attended_hours` (`clock list` and
+`clock status` report `0` for it). `unbooked_hours` is attended minus booked;
+when more is booked than attended it is negative and `overbooked` is `true`.
+
+With `--totals` the output is `{"days": [...], "total": {...}}`. `total` has
+`attended_hours`, `booked_hours`, `unbooked_hours`, the matching `..._minutes`
+and `overbooked` for all days together.
 
 ### Other objects
 

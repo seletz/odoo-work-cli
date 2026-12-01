@@ -36,6 +36,8 @@ var inputErrorCases = []inputErrorCase{
 	{"clock list bad week", []string{"clock", "list", "--week", "nope", "--json"}},
 	{"day bad date", []string{"day", "--date", "nope", "--json"}},
 	{"day until without since", []string{"day", "--until", "2026-07-01", "--json"}},
+	{"day bad week", []string{"day", "--week", "nope", "--json"}},
+	{"day totals without range", []string{"day", "--totals", "--json"}},
 	{"entries add missing required", []string{"entries", "add", "--json", "--project-id", "1"}},
 	{"entries delete no arg", []string{"entries", "delete", "--json"}},
 	{"json with format table", []string{"whoami", "--json", "--format", "table"}},

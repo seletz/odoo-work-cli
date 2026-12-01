@@ -200,3 +200,74 @@ func TestBuildAcrossDST(t *testing.T) {
 		t.Errorf("days = %q, want %q", got, want)
 	}
 }
+
+// TestBuildRunningPeriodHours: a running period carries its hours until now,
+// so the periods add up to the attended hours.
+func TestBuildRunningPeriodHours(t *testing.T) {
+	tests := []struct {
+		name    string
+		checkIn string
+		want    float64
+	}{
+		{name: "elapsed until now", checkIn: "2026-07-14 13:30", want: 1.5},
+		// Within the minute of clock skew that clock in --at allows.
+		{name: "check-in slightly in the future is zero", checkIn: "2026-07-14 15:01", want: 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			day := at(t, "2026-07-14 00:00")
+			records := []odoo.AttendanceRecord{running(t, 1, tt.checkIn)}
+			d := Build(day, day, records, nil, at(t, "2026-07-14 15:00"))[0]
+			if got := d.Periods[0].WorkedHours; math.Abs(got-tt.want) > 1e-9 {
+				t.Errorf("period worked hours = %v, want %v", got, tt.want)
+			}
+			if math.Abs(d.Attended-tt.want) > 1e-9 {
+				t.Errorf("attended = %v, want %v", d.Attended, tt.want)
+			}
+			if records[0].WorkedHours != 0 {
+				t.Errorf("Build changed the caller's record: %v", records[0].WorkedHours)
+			}
+		})
+	}
+}
+
+func TestOverbooked(t *testing.T) {
+	tests := []struct {
+		name             string
+		attended, booked float64
+		minutes          int64
+		over             bool
+	}{
+		{name: "balanced", attended: 8, booked: 8},
+		{name: "time left", attended: 8, booked: 7.5, minutes: 30},
+		{name: "overbooked", attended: 1, booked: 1.25, minutes: -15, over: true},
+		{name: "float noise is balanced", attended: 0.3, booked: 0.1 + 0.2},
+		{name: "less than half a minute is balanced", attended: 7.999, booked: 8},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := Totals{Attended: tt.attended, Booked: tt.booked}
+			if s.UnbookedMinutes() != tt.minutes || s.Overbooked() != tt.over {
+				t.Errorf("minutes %d overbooked %v, want %d %v", s.UnbookedMinutes(), s.Overbooked(), tt.minutes, tt.over)
+			}
+		})
+	}
+}
+
+func TestSumAndNonEmpty(t *testing.T) {
+	days := Build(at(t, "2026-07-13 00:00"), at(t, "2026-07-16 00:00"),
+		[]odoo.AttendanceRecord{closed(t, 1, "2026-07-13 08:00", "2026-07-13 12:00", 4)},
+		[]odoo.TimesheetEntry{{ID: 1, Date: "2026-07-13", Hours: 1}, {ID: 2, Date: "2026-07-15", Hours: 5}},
+		at(t, "2026-07-20 00:00"))
+
+	if got := Sum(days); got.Attended != 4 || got.Booked != 6 || got.Unbooked() != -2 {
+		t.Errorf("sum = %+v", got)
+	}
+	// A day with only records or only entries is not empty.
+	if got, want := periodIDs(NonEmpty(days)), "07-13:1 07-15:"; got != want {
+		t.Errorf("non-empty days = %q, want %q", got, want)
+	}
+	if len(days) != 4 {
+		t.Errorf("NonEmpty changed its argument: %d days", len(days))
+	}
+}

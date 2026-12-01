@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "day.schema.json",
-  "title": "Day summary (day; an array of these with --since/--until)",
+  "title": "Day summary (day; an array of these with --since or --week)",
   "type": "object",
   "additionalProperties": false,
-  "required": ["date", "periods", "groups", "attended_hours", "attended_minutes", "booked_hours", "booked_minutes", "unbooked_hours", "unbooked_minutes"],
+  "required": ["date", "periods", "groups", "attended_hours", "attended_minutes", "booked_hours", "booked_minutes", "unbooked_hours", "unbooked_minutes", "overbooked"],
   "properties": {
     "date": { "$ref": "defs.schema.json#/$defs/date" },
-    "periods": { "type": "array", "items": { "$ref": "attendance.schema.json" }, "description": "attendance records of the day, oldest first" },
+    "periods": { "type": "array", "items": { "$ref": "attendance.schema.json" }, "description": "attendance records of the day, oldest first; worked_hours of a running one counts until now" },
     "groups": {
       "type": "array",
       "description": "timesheet entries by project and task, each with project_id, project, task_id, task, the subtotal in hours and minutes, and entries",
@@ -31,6 +31,7 @@
     "booked_hours": { "$ref": "defs.schema.json#/$defs/hours", "description": "sum of the timesheet entries" },
     "booked_minutes": { "$ref": "defs.schema.json#/$defs/minutes" },
     "unbooked_hours": { "type": "number", "description": "attended_hours minus booked_hours; negative when more is booked than attended" },
-    "unbooked_minutes": { "type": "integer", "description": "attended_minutes minus booked_minutes" }
+    "unbooked_minutes": { "type": "integer", "description": "attended_minutes minus booked_minutes" },
+    "overbooked": { "type": "boolean", "description": "true when unbooked_minutes is negative" }
   }
 }

@@ -8,17 +8,11 @@ import "github.com/seletz/odoo-work-cli/internal/daysummary"
 // :returns: the JSON shape
 func NewDay(d daysummary.Day) Day {
 	out := Day{
-		Date:            d.Date.Format("2006-01-02"),
-		Periods:         make([]Attendance, 0, len(d.Periods)),
-		Groups:          make([]DayGroup, 0, len(d.Groups)),
-		AttendedHours:   d.Attended,
-		AttendedMinutes: minutes(d.Attended),
-		BookedHours:     d.Booked,
-		BookedMinutes:   minutes(d.Booked),
-		UnbookedHours:   d.Unbooked(),
+		Date:      d.Date.Format("2006-01-02"),
+		Periods:   make([]Attendance, 0, len(d.Periods)),
+		Groups:    make([]DayGroup, 0, len(d.Groups)),
+		DayTotals: NewDayTotals(d.Totals),
 	}
-	// Of the rounded totals, so the three minute values always add up.
-	out.UnbookedMinutes = out.AttendedMinutes - out.BookedMinutes
 	for _, p := range d.Periods {
 		out.Periods = append(out.Periods, NewAttendance(p))
 	}
@@ -31,4 +25,29 @@ func NewDay(d daysummary.Day) Day {
 		})
 	}
 	return out
+}
+
+// NewDays converts a list of days; never returns nil.
+//
+// :param ds: the days
+// :returns: the JSON shapes
+func NewDays(ds []daysummary.Day) []Day {
+	out := make([]Day, 0, len(ds))
+	for _, d := range ds {
+		out = append(out, NewDay(d))
+	}
+	return out
+}
+
+// NewDayTotals converts daysummary.Totals.
+//
+// :param t: the totals
+// :returns: the JSON shape
+func NewDayTotals(t daysummary.Totals) DayTotals {
+	return DayTotals{
+		AttendedHours: t.Attended, AttendedMinutes: minutes(t.Attended),
+		BookedHours: t.Booked, BookedMinutes: minutes(t.Booked),
+		UnbookedHours: t.Unbooked(), UnbookedMinutes: t.UnbookedMinutes(),
+		Overbooked: t.Overbooked(),
+	}
 }

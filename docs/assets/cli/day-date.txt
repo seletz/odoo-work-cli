@@ -13,6 +13,6 @@ Timesheets:
   2:30  Orchard Mobile App / Support
         2:30  #4015  Crash report on login
 
-Attended:  8:00
-Booked:    8:00
-Unbooked:  0:00
+Attended:    8:00
+Booked:      8:00
+Unbooked:    0:00

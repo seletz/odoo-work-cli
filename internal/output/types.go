@@ -293,15 +293,28 @@ func optID(id int64) *int64 {
 
 // Day is the summary of one day as printed by day.
 type Day struct {
-	Date            string       `json:"date"`
-	Periods         []Attendance `json:"periods"`
-	Groups          []DayGroup   `json:"groups"`
-	AttendedHours   float64      `json:"attended_hours"`
-	AttendedMinutes int64        `json:"attended_minutes"`
-	BookedHours     float64      `json:"booked_hours"`
-	BookedMinutes   int64        `json:"booked_minutes"`
-	UnbookedHours   float64      `json:"unbooked_hours"`
-	UnbookedMinutes int64        `json:"unbooked_minutes"`
+	Date    string       `json:"date"`
+	Periods []Attendance `json:"periods"`
+	Groups  []DayGroup   `json:"groups"`
+	DayTotals
+}
+
+// DayTotals is the attended, booked and unbooked time of a Day or of all
+// days of a DayRange.
+type DayTotals struct {
+	AttendedHours   float64 `json:"attended_hours"`
+	AttendedMinutes int64   `json:"attended_minutes"`
+	BookedHours     float64 `json:"booked_hours"`
+	BookedMinutes   int64   `json:"booked_minutes"`
+	UnbookedHours   float64 `json:"unbooked_hours"`
+	UnbookedMinutes int64   `json:"unbooked_minutes"`
+	Overbooked      bool    `json:"overbooked"`
+}
+
+// DayRange is the result of day --totals: the days and their sum.
+type DayRange struct {
+	Days  []Day     `json:"days"`
+	Total DayTotals `json:"total"`
 }
 
 // DayGroup is the entries of one project and task in a Day.
