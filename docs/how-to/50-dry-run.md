@@ -4,7 +4,8 @@ icon: lucide/eye
 ---
 # Preview a write with `--dry-run`
 
-`entries add` and `entries update` accept `--dry-run`. It runs the same
+`entries add`, `entries update` and `entries import` accept `--dry-run`; for
+many entries see [Book a day in one go](25-book-a-day.md). It runs the same
 checks as the real call and prints the entry that would be written. Nothing
 is written.
 

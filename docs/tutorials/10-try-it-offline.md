@@ -31,7 +31,8 @@ export ODOO_WORK_CLI_BACKEND=fake
 ```
 
 The fake backend discovers no config files and never calls 1Password (it reads
-only the [`[aliases]`](../reference/40-configuration.md#aliases) of a
+only the [`[aliases]`](../reference/40-configuration.md#aliases) and
+[`[[mapping]]`](../reference/40-configuration.md#mapping) tables of a
 `--config` file). Writes go
 into the state file, so what you book stays there until you download it
 again.

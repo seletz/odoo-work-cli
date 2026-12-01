@@ -1,0 +1,12 @@
+Wednesday 2026-04-08
+
+Attendance:
+  Check In         Check Out        Duration
+  08:30            12:00            3:30
+  12:30            17:00            4:30
+
+Timesheets: none
+
+Attended:    8:00
+Booked:      0:00
+Unbooked:    8:00

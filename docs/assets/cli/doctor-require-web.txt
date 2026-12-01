@@ -1,0 +1,6 @@
+{
+  "error": {
+    "kind": "config",
+    "message": "missing secrets for api, web: password (ODOO_WEB_PASSWORD, or password in [op_secrets])"
+  }
+}

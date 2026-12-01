@@ -19,14 +19,19 @@ column selected, attendance per day below the totals.*
 ## What it does
 
 - **Timesheets.** List, add, update and delete `account.analytic.line`
-  entries. `--dry-run` shows what would be written.
+  entries. `--dry-run` shows what would be written, and `day` shows what a day
+  still lacks.
+- **A day in one go.** `entries add --file` books many entries with one dry run
+  and one write; `entries import` builds them from the working time that
+  [total-recall](how-to/25-book-a-day.md#import) estimates.
 - **Attendance.** Clock in and out, also for regular employees and accounts
   with 2FA (TOTP). Backdate, fix or add records for a forgotten day.
-- **Projects and tasks.** Search Odoo's projects and tasks to find the IDs to
-  book on.
+- **Projects and tasks.** Search Odoo's projects and tasks, and book on them
+  by name, [alias](how-to/40-find-projects-and-tasks.md#aliases) or ID.
 - **A contract for machines.** `--json` output follows JSON Schemas, and
   errors come as one envelope with a stable `kind`. `llm --skill` prints a
-  guide for coding agents.
+  guide for coding agents, and `mcp` serves the commands to MCP clients.
+  `doctor` says which secrets are available before anything starts.
 - **Offline.** A built-in fake backend runs every command without Odoo,
   network or 1Password. The examples and screenshots in these docs come from
   it.
@@ -55,6 +60,7 @@ Odoo, then [book your first entry](tutorials/20-first-booking.md) and
 Recipes: [book time](how-to/20-book-time.md),
 [clock in and out](how-to/30-clock-in-out.md),
 [find projects and tasks](how-to/40-find-projects-and-tasks.md),
+[close a day](how-to/27-close-a-day.md),
 [script with JSON](how-to/60-json-output.md),
 [use it from an agent](how-to/80-agents.md) or
 [an MCP client](how-to/85-mcp.md).
