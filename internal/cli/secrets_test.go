@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/seletz/odoo-work-cli/internal/apperr"
 	"github.com/seletz/odoo-work-cli/internal/config"
@@ -148,6 +149,7 @@ func lockedReport() *config.DiscoverResult {
 		Files:  []string{"/tmp/c.toml"},
 		Config: cfg,
 		Secrets: &config.SecretReport{OP: config.OPLocked, OPMessage: "op inject: no answer within 5s",
+			Timeout: config.OPTimeoutSetting{Value: 5 * time.Second, Source: config.OPTimeoutDefault},
 			Secrets: []config.SecretStatus{
 				{Secret: config.SecretURL, Source: config.SourceEnv, Resolved: true},
 				{Secret: config.SecretDatabase, Source: config.SourceEnv, Resolved: true},

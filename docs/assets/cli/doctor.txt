@@ -1,6 +1,7 @@
 Backend:    fake
 Config:     (none)
 1Password:  unused
+OP timeout: 5s (default)
 
 Ready for api (all Odoo commands):         yes
 Ready for web (clock in/out without --at): yes

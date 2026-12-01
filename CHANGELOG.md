@@ -37,6 +37,19 @@ release. See [Releases and docs](explanation/50-releases-and-docs.md).
   errors. The result is trimmed; over 500 characters it is cut, with a
   `description_truncated` warning.
 
+## [0.10.2] - 2026-12-01
+
+### Added
+
+- **1Password timeout in the config (#140).** The new top-level key
+  `op_timeout` (e.g. `"20s"`, more than 0 and at most `5m`, checked when the
+  config loads) sets how long the CLI and the MCP server wait for `op inject`.
+  `ODOO_OP_TIMEOUT` still wins. The `secrets_locked` message names the
+  timeout used and how to raise it, and `doctor` shows it with its source
+  (`op.timeout`, `op.timeout_source`, `op.timeout_warning` in the JSON). An
+  invalid `ODOO_OP_TIMEOUT`, also one above `5m`, is now ignored with a
+  warning instead of silently.
+
 ## [0.10.1] - 2026-12-01
 
 ### Fixed

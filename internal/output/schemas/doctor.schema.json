@@ -11,10 +11,13 @@
     "op": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["state", "message"],
+      "required": ["state", "message", "timeout", "timeout_source", "timeout_warning"],
       "properties": {
         "state": { "enum": ["unused", "ok", "locked", "error", "unavailable", "disabled"] },
-        "message": { "$ref": "defs.schema.json#/$defs/optional_string" }
+        "message": { "$ref": "defs.schema.json#/$defs/optional_string" },
+        "timeout": { "type": "string" },
+        "timeout_source": { "enum": ["env", "config", "default"] },
+        "timeout_warning": { "$ref": "defs.schema.json#/$defs/optional_string" }
       }
     },
     "secrets": {

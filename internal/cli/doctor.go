@@ -30,7 +30,9 @@ where it comes from: an environment variable (env), a 1Password reference in
 [op_secrets] (op), a plain value in a config file (config), or nowhere (none).
 Values are never printed. doctor makes no Odoo call; it asks 1Password once,
 for every op:// reference not already set by an environment variable, and
-reports a locked 1Password instead of failing.
+reports a locked 1Password instead of failing. It also shows the timeout of
+that call and where it comes from: ODOO_OP_TIMEOUT (env), op_timeout in a
+config file (config), or the default of 5s (default).
 
 Two groups of secrets exist. api (url, database, username, api-key) is what
 every command that reads or writes Odoo needs: XML-RPC with the API key.
@@ -52,7 +54,7 @@ With --backend fake no secret is needed and both groups are ready.`,
 		Annotations: map[string]string{
 			manual.Group:   manual.GroupConfig,
 			manual.Secrets: "none",
-			manual.Output: `Backend, config files and the 1Password state, then a table of the
+			manual.Output: `Backend, config files, the 1Password state and timeout, then a table of the
 secrets with SECRET, ENV, SOURCE, STATUS and NEEDED FOR, and whether api
 and web are ready.
 
@@ -110,8 +112,9 @@ func doctorReport(backendFlag, cfgFile string, inspect inspectFunc) (*doctorResu
 		return nil, err
 	}
 	if backend == backendFake {
+		// No config is read: only ODOO_OP_TIMEOUT or the default.
 		return &doctorResult{Doctor: output.Doctor{
-			Backend: backendFake, ConfigFiles: []string{}, OP: output.DoctorOP{State: string(config.OPUnused)},
+			Backend: backendFake, ConfigFiles: []string{}, OP: doctorOP(config.OPUnused, "", config.ResolveOPTimeout("")),
 			Secrets: []output.DoctorSecret{}, Ready: output.DoctorReady{API: true, Web: true},
 		}}, nil
 	}
@@ -123,7 +126,7 @@ func doctorReport(backendFlag, cfgFile string, inspect inspectFunc) (*doctorResu
 	d := output.Doctor{
 		Backend:     backendOdoo,
 		ConfigFiles: append([]string{}, res.Files...),
-		OP:          output.DoctorOP{State: string(rep.OP), Message: optional(rep.OPMessage)},
+		OP:          doctorOP(rep.OP, rep.OPMessage, rep.Timeout),
 		Secrets:     []output.DoctorSecret{},
 		Ready: output.DoctorReady{
 			API: rep.Check(config.NeedAPI) == nil,
@@ -147,6 +150,15 @@ func doctorReport(backendFlag, cfgFile string, inspect inspectFunc) (*doctorResu
 	return &doctorResult{Doctor: d, check: rep.Check}, nil
 }
 
+// doctorOP is the 1Password part of the report.
+func doctorOP(state config.OPState, message string, timeout config.OPTimeoutSetting) output.DoctorOP {
+	return output.DoctorOP{
+		State: string(state), Message: optional(message),
+		Timeout: timeout.Value.String(), TimeoutSource: string(timeout.Source),
+		TimeoutWarning: optional(timeout.Warning),
+	}
+}
+
 func optional(s string) *string {
 	if s == "" {
 		return nil
@@ -167,6 +179,10 @@ func writeDoctorTable(w io.Writer, d output.Doctor) {
 	_, _ = fmt.Fprintf(w, "Backend:    %s\n", d.Backend)
 	_, _ = fmt.Fprintf(w, "Config:     %s\n", files)
 	_, _ = fmt.Fprintf(w, "1Password:  %s\n", op)
+	_, _ = fmt.Fprintf(w, "OP timeout: %s (%s)\n", d.OP.Timeout, d.OP.TimeoutSource)
+	if d.OP.TimeoutWarning != nil {
+		_, _ = fmt.Fprintf(w, "Warning:    %s\n", *d.OP.TimeoutWarning)
+	}
 	if len(d.Secrets) > 0 {
 		_, _ = fmt.Fprintln(w)
 		tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)

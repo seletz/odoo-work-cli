@@ -283,7 +283,7 @@ Fields of entry_batch_dry_run.schema.json: those of entry.schema.json, except:
 :   TOTP secret (base32 or otpauth:// URL) for accounts with two-factor authentication.
 
 `ODOO_OP_TIMEOUT`
-:   Timeout of the 1Password call that resolves [op_secrets], a Go duration; default 5s.
+:   Timeout of the 1Password call that resolves [op_secrets], a Go duration of at most 5m; overrides op_timeout from the config files; default 5s. An invalid value is ignored with a warning.
 
 `ODOO_WORK_CLI_NO_OP`
 :   If 1, true, yes or on, [op_secrets] is ignored and the 1Password CLI is never called.

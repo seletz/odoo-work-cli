@@ -33,6 +33,17 @@ layers combine and why: [Config layering](../explanation/config-layering.md).
 | `database` | database name |
 | `username` | login, usually an e-mail address |
 | `bundesland` | German federal state for public holidays in the TUI; default `Baden-Württemberg` |
+| `op_timeout` | how long the 1Password call that resolves `[op_secrets]` may take, including the approval prompt; default `5s`, see below |
+
+`op_timeout` is a Go duration such as `"20s"` or `"1m30s"`, more than 0 and at
+most `5m`; any other value is a `config` error. It applies to the CLI and the
+MCP server. The environment variable `ODOO_OP_TIMEOUT` overrides it; an
+invalid value of the variable is ignored with a warning (on stderr and in
+`doctor`). It is a top-level key, so write it above the first `[table]`:
+
+```toml
+op_timeout = "20s"
+```
 
 A `password` key outside `[op_secrets]` is rejected at load time. Secrets
 come from `[op_secrets]` or environment variables only.
@@ -94,7 +105,8 @@ XML-RPC and never needs them.
 
 `odoo-work-cli doctor` shows, per secret, whether it has a value and where it
 comes from (`env`, `op`, `config`, `none`), never the value, plus
-`ready.api` and `ready.web`. `doctor --require api|web` fails with
+`ready.api` and `ready.web`, and the effective 1Password timeout with its
+source (`env`, `config`, `default`). `doctor --require api|web` fails with
 `secrets_locked` or `config` instead, for scripts and agents.
 
 ## `[aliases]` { #aliases }
@@ -331,7 +343,7 @@ company's `company_id`. The `entries` and `timesheets` commands apply them.
 | `ODOO_WEB_PASSWORD` | the login password (web session) |
 | `ODOO_TOTP_SECRET` | TOTP secret, base32 or `otpauth://` URL |
 | `ODOO_WORK_CLI_NO_OP` | `1`: ignore `[op_secrets]`, never call `op` |
-| `ODOO_OP_TIMEOUT` | timeout of the 1Password call, a Go duration; default `5s` |
+| `ODOO_OP_TIMEOUT` | timeout of the 1Password call, a Go duration of at most `5m`; overrides `op_timeout`; default `5s` |
 | `ODOO_WORK_CLI_BACKEND` | `odoo` (default) or `fake`; `--backend` overrides it |
 | `ODOO_WORK_CLI_FAKE_STATE` | state file of the fake backend |
 | `ODOO_WORK_CLI_FAKE_FAIL_CREATE` | test aid of the fake backend: the N-th timesheet entry created in one run fails |

@@ -242,7 +242,7 @@ type OPState string
 const (
 	OPUnused      OPState = "unused"      // no op:// reference had to be resolved
 	OPOK          OPState = "ok"          // op inject resolved every reference
-	OPLocked      OPState = "locked"      // locked or no answer within ODOO_OP_TIMEOUT
+	OPLocked      OPState = "locked"      // locked or no answer within the op timeout
 	OPError       OPState = "error"       // another op failure
 	OPUnavailable OPState = "unavailable" // the op CLI is not on PATH
 	OPDisabled    OPState = "disabled"    // ODOO_WORK_CLI_NO_OP is set
@@ -277,7 +277,9 @@ func (st SecretStatus) Unreachable() bool {
 type SecretReport struct {
 	OP        OPState
 	OPMessage string
-	Secrets   []SecretStatus
+	// Timeout is the timeout of the op call, also when none was made.
+	Timeout OPTimeoutSetting
+	Secrets []SecretStatus
 }
 
 // Status returns the status of s.
@@ -321,8 +323,11 @@ func (r *SecretReport) Check(n Needs) error {
 		}
 	}
 	if len(locked) > 0 {
-		return apperr.New(apperr.KindSecretsLocked,
-			"1Password is locked or not reachable: unlock it and retry (needed: %s)", strings.Join(locked, ", "))
+		msg := fmt.Sprintf("1Password is locked or not reachable: unlock it and retry (needed: %s)", strings.Join(locked, ", "))
+		if hint := r.Timeout.Hint(); hint != "" {
+			msg += "; " + hint
+		}
+		return apperr.New(apperr.KindSecretsLocked, "%s", msg)
 	}
 	if len(noOP) > 0 {
 		// The same kind as a locked 1Password (#119): the secret is in

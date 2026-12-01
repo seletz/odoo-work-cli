@@ -24,7 +24,9 @@ where it comes from: an environment variable (env), a 1Password reference in
 [op_secrets] (op), a plain value in a config file (config), or nowhere (none).
 Values are never printed. doctor makes no Odoo call; it asks 1Password once,
 for every op:// reference not already set by an environment variable, and
-reports a locked 1Password instead of failing.
+reports a locked 1Password instead of failing. It also shows the timeout of
+that call and where it comes from: ODOO_OP_TIMEOUT (env), op_timeout in a
+config file (config), or the default of 5s (default).
 
 Two groups of secrets exist. api (url, database, username, api-key) is what
 every command that reads or writes Odoo needs: XML-RPC with the API key.
@@ -73,7 +75,7 @@ With --backend fake no secret is needed and both groups are ready.
 
 ## OUTPUT
 
-Backend, config files and the 1Password state, then a table of the
+Backend, config files, the 1Password state and timeout, then a table of the
 secrets with SECRET, ENV, SOURCE, STATUS and NEEDED FOR, and whether api
 and web are ready.
 
@@ -116,7 +118,7 @@ Fields of doctor.schema.json:
 :   TOTP secret (base32 or otpauth:// URL) for accounts with two-factor authentication.
 
 `ODOO_OP_TIMEOUT`
-:   Timeout of the 1Password call that resolves [op_secrets], a Go duration; default 5s.
+:   Timeout of the 1Password call that resolves [op_secrets], a Go duration of at most 5m; overrides op_timeout from the config files; default 5s. An invalid value is ignored with a warning.
 
 `ODOO_WORK_CLI_NO_OP`
 :   If 1, true, yes or on, [op_secrets] is ignored and the 1Password CLI is never called.
@@ -174,6 +176,7 @@ $ odoo-work-cli doctor
 Backend:    fake
 Config:     (none)
 1Password:  unused
+OP timeout: 5s (default)
 
 Ready for api (all Odoo commands):         yes
 Ready for web (clock in/out without --at): yes
@@ -188,7 +191,10 @@ $ odoo-work-cli doctor --require web --json
   "config_files": [],
   "op": {
     "state": "unused",
-    "message": null
+    "message": null,
+    "timeout": "5s",
+    "timeout_source": "default",
+    "timeout_warning": null
   },
   "secrets": [],
   "ready": {
