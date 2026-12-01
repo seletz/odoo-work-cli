@@ -36,6 +36,32 @@ release. See [Releases and docs](explanation/50-releases-and-docs.md).
   `--file`/`--entries`; a missing one is still a `validation` error, now
   without the usage text (#120).
 
+## [0.9.2] - 2026-12-01
+
+### Added
+
+- `whoami` lists the user's employee records (ID, name, company), marks the
+  one attendance commands use and the one Odoo's attendance button uses, and
+  warns when there are several or the two differ; `--json` and the `whoami`
+  MCP tool add `employees` and `warning` (#119).
+
+### Fixed
+
+- **Attendance uses the employee of the current company (#119).** Users with an
+  employee record in several companies could read one employee while Odoo's
+  attendance button acted on another: `clock out` showed a running record,
+  clocked the other employee **in** and exited 0. All attendance commands now
+  use `res.users.employee_id`, like the button. Check your attendance in Odoo
+  for records created this way.
+- **`clock in` and `clock out` never report success for a no-op (#119).** After
+  the web-session toggle the state is read back. `clock out` fails with
+  `conflict` when the record is still running (before, it printed that record
+  and exited 0), `clock in` when no record is running. The same applies to the
+  `clock_in` and `clock_out` MCP tools and the TUI.
+- A missing web password now fails `clock in` and `clock out` before anything is
+  read: `secrets_locked` when its `op://` reference could not be resolved
+  because `op` is not on PATH, else `config` (#119).
+
 ## [0.9.1] - 2026-11-10
 
 ### Fixed
