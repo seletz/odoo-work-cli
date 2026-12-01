@@ -140,7 +140,12 @@ func TestWhoAmI_Employees(t *testing.T) {
 			user := xmlRecords(xmlInt("id", 42) + xmlString("name", "Pat") +
 				xmlString("login", "test@example.com") +
 				xmlMany2One("employee_id", tt.webEmployee, "Current Company Employee"))
-			client := (&attendanceWriteMock{t: t, userResp: user, employeeResp: tt.linked}).client(t)
+			// whoami reads the newest attendance of each employee (#134).
+			var last []string
+			for range tt.want {
+				last = append(last, emptyArrayResponse)
+			}
+			client := (&attendanceWriteMock{t: t, userResp: user, employeeResp: tt.linked, attSearch: last}).client(t)
 
 			info, err := client.WhoAmI()
 			if err != nil {

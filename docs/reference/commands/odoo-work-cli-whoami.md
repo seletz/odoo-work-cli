@@ -23,11 +23,14 @@ Print the Odoo user the configured credentials belong to: ID, name,
 login, e-mail and company. Use it to check that the configuration and the
 API key work.
 
-It also lists the employee records linked to the user, with their company.
-Odoo has one per company a user is employed in. "used" marks the record
-attendance commands act on, "web" the one Odoo's attendance button acts on
-(the employee of your current company, res.users.employee_id). A warning is
-printed when there are several records or the two differ.
+It also lists the employee records linked to the user, with their company
+and their last attendance (check-in, and check-out or "running"). Odoo has
+one per company a user is employed in. "used" marks the record attendance
+commands act on, "web" the one Odoo's attendance button acts on (the
+employee of your current company, res.users.employee_id), "pinned" the one
+[attendance] in the config pins. Without a pin, a warning is printed when
+there are several records, the two differ, or another record has more
+recent attendance; with a pin, only when it matches none of the records.
 
 ## OPTIONS
 
@@ -60,9 +63,9 @@ None besides the global options.
 
 ## OUTPUT
 
-One line each for ID, Name, Login, Email and Company, then one line per employee record with ID, name, company and the marks [used, web], and a Warning line if needed.
+One line each for ID, Name, Login, Email and Company, then one line per employee record with ID, name, company and the marks [used, web, pinned], followed by a "last:" line with its newest attendance, and a Warning line if needed.
 
-With --json one user object with employees (used, web_controller) and warning.
+With --json one user object with employees (used, web_controller, pinned, last_attendance) and warning.
 
 Fields of user.schema.json:
 
@@ -172,6 +175,7 @@ Email:   alex.demo@example.invalid
 Company: Example Consulting
 Employees:
   #7  Alex Demo, Example Consulting [used, web]
+        last: 2026-04-09 08:41 (running)
 ```
 
 The same as JSON:
@@ -190,7 +194,18 @@ $ odoo-work-cli whoami --json
       "name": "Alex Demo",
       "company": "Example Consulting",
       "used": true,
-      "web_controller": true
+      "web_controller": true,
+      "pinned": false,
+      "last_attendance": {
+        "id": 4608,
+        "employee_id": 7,
+        "employee": "Alex Demo",
+        "check_in": "2026-04-09T08:41:00+02:00",
+        "check_out": null,
+        "running": true,
+        "worked_hours": 0,
+        "worked_minutes": 0
+      }
     }
   ],
   "warning": null

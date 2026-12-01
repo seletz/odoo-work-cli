@@ -27,6 +27,12 @@ any day. A time more than one minute in the future is a validation error.
 Attendance Officer access right, with you set as your own attendance
 manager.
 
+With an employee pinned in [attendance] (employee_id or company in the
+config) that is not the employee of your current company, clock in never
+uses the web session: Odoo's attendance button would act on the other
+employee. It creates the record for the pinned employee over XML-RPC at
+the current time, as --at does, with the same rights and checks.
+
 Clocking in while already clocked in is a conflict error. Without --at, a
 missing login password fails before any attendance is read or changed
 (secrets_locked when its op:// reference could not be resolved, else

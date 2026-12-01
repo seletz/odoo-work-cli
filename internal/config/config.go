@@ -112,6 +112,7 @@ type Config struct {
 	CompanyColors         map[string]string      `toml:"company_colors"` // company name → lipgloss color string
 	Aliases               Aliases                `toml:"aliases"`        // short name → "PROJECT" or "PROJECT/TASK" IDs
 	Mapping               []CategoryMapping      `toml:"mapping,omitempty"`
+	Attendance            AttendanceConfig       `toml:"attendance"` // pinned attendance employee (#134)
 }
 
 func (c *Config) OdooURL() string         { return c.URL }
@@ -193,6 +194,9 @@ func LoadFromTOML(path string) (*Config, error) {
 	if err := validateMappings(meta, cfg.Mapping); err != nil {
 		return nil, fmt.Errorf("config file %s: %w", path, err)
 	}
+	if err := cfg.Attendance.Check(); err != nil {
+		return nil, fmt.Errorf("config file %s: %w", path, err)
+	}
 	cfg.ApplyDefaults()
 	return cfg, nil
 }
@@ -221,6 +225,11 @@ func (c *Config) Merge(other *Config) {
 	}
 	if other.Bundesland != "" {
 		c.Bundesland = other.Bundesland
+	}
+	// The table is replaced as a whole: employee_id and company exclude
+	// each other, so a closer file's pin replaces the other kind too.
+	if other.Attendance.Pinned() {
+		c.Attendance = other.Attendance
 	}
 	if other.OPSecrets != nil {
 		if c.OPSecrets == nil {

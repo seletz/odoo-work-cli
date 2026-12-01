@@ -137,7 +137,7 @@ Only MCP protocol messages, one JSON-RPC 2.0 response per line on standard outpu
 
 ## SECRETS
 
-XML-RPC with the API key: url, database, username (ODOO_URL, ODOO_DATABASE, ODOO_USERNAME) and api-key (ODOO_PASSWORD). The web session of the attendance systray: the login password (password, ODOO_WEB_PASSWORD) and, for accounts with two-factor authentication, totp_secret (ODOO_TOTP_SECRET). Each comes from an environment variable, else from [op_secrets] (1Password or a plain value), else from the config file; only the secrets listed here are resolved. If one cannot be resolved the command fails before it connects: secrets_locked when 1Password is locked or the op CLI is missing, config when it is not configured. odoo-work-cli doctor shows the state of every secret.
+XML-RPC with the API key: url, database, username (ODOO_URL, ODOO_DATABASE, ODOO_USERNAME) and api-key (ODOO_PASSWORD). The web session of the attendance systray: the login password (password, ODOO_WEB_PASSWORD) and, for accounts with two-factor authentication, totp_secret (ODOO_TOTP_SECRET). With an employee pinned in [attendance], the web secrets are resolved when configured but required only when the pinned employee is the one of the web session; otherwise the record is written over XML-RPC with the API key. Each comes from an environment variable, else from [op_secrets] (1Password or a plain value), else from the config file; only the secrets listed here are resolved. If one cannot be resolved the command fails before it connects: secrets_locked when 1Password is locked or the op CLI is missing, config when it is not configured. odoo-work-cli doctor shows the state of every secret.
 
 ## FILES
 

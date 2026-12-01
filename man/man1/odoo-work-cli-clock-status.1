@@ -11,6 +11,11 @@ Show whether you are clocked in and since when, and today's attendance
 periods with their durations and the total. A running period counts up to
 now. Today is the local calendar day; a record of an earlier day that is
 still running is included.
+.PP
+The records are those of the employee attendance commands use: the one
+pinned in [attendance], else the employee of your current company. Without
+a pin, if another of your employees has more recent attendance, a warning
+on stderr names it and the [attendance] setting that pins it.
 .SH OPTIONS
 None besides the global options.
 .SH GLOBAL OPTIONS
@@ -43,7 +48,8 @@ in", then today's periods with the columns #, Check In, Check Out (\-\-:\-\-
 while running) and Duration, and the total; or "No attendance records
 today."
 .PP
-With \-\-json the clock status with today's periods.
+With \-\-json the clock status with today's periods and warning (null when
+there is nothing to report).
 .PP
 Fields of clock_status.schema.json:
 .TP
@@ -67,6 +73,9 @@ Fields of clock_status.schema.json:
 .TP
 \fBtotal_minutes\fR
 \fIinteger\fR
+.TP
+\fBwarning\fR
+\fIstring or null\fR
 .SH ENVIRONMENT
 .TP
 \fBODOO_URL\fR

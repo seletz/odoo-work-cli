@@ -18,7 +18,12 @@ func statusCMD(deps *app.Deps) *cobra.Command {
 		Long: `Show whether you are clocked in and since when, and today's attendance
 periods with their durations and the total. A running period counts up to
 now. Today is the local calendar day; a record of an earlier day that is
-still running is included.`,
+still running is included.
+
+The records are those of the employee attendance commands use: the one
+pinned in [attendance], else the employee of your current company. Without
+a pin, if another of your employees has more recent attendance, a warning
+on stderr names it and the [attendance] setting that pins it.`,
 		Example: `  odoo-work-cli clock status
 
   # As JSON, e.g. for a status bar
@@ -30,7 +35,8 @@ in", then today's periods with the columns #, Check In, Check Out (--:--
 while running) and Duration, and the total; or "No attendance records
 today."
 
-With --json the clock status with today's periods.`,
+With --json the clock status with today's periods and warning (null when
+there is nothing to report).`,
 			manual.Schemas:        "clock_status",
 			manual.StaticExamples: "true",
 			manual.SeeAlso:        "odoo-work-cli clock list, explanation/attendance-model.md",
@@ -49,9 +55,18 @@ With --json the clock status with today's periods.`,
 			if err != nil {
 				return err
 			}
+			// Best effort: a failed check must not hide the status.
+			warning, _ := client.AttendanceWarning()
 			w := cmd.OutOrStdout()
 			if format.IsMachine() {
-				return output.WriteObject(w, format, output.NewClockStatus(status, time.Now()))
+				cs := output.NewClockStatus(status, time.Now())
+				if warning != "" {
+					cs.Warning = &warning
+				}
+				return output.WriteObject(w, format, cs)
+			}
+			if warning != "" {
+				_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "Warning: "+warning)
 			}
 
 			if status.ClockedIn && status.CheckIn != nil {

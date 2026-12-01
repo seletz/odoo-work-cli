@@ -260,6 +260,7 @@ Email:   alex.demo@example.invalid
 Company: Example Consulting
 Employees:
   #7  Alex Demo, Example Consulting [used, web]
+        last: 2026-04-09 08:41 (running)
 ```
 
 The bookings of one day:

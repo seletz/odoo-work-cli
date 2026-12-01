@@ -31,6 +31,12 @@ any day. A time more than one minute in the future is a validation error.
 Attendance Officer access right, with you set as your own attendance
 manager. The check-out must be after the check-in.
 
+With an employee pinned in [attendance] (employee_id or company in the
+config) that is not the employee of your current company, clock out never
+uses the web session: Odoo's attendance button would act on the other
+employee. It closes the pinned employee's record over XML-RPC at the
+current time, as --at does, with the same rights and checks.
+
 Clocking out while not clocked in is a conflict error. Without --at, a
 missing login password fails before any attendance is read or changed
 (secrets_locked when its op:// reference could not be resolved, else
@@ -139,7 +145,7 @@ Fields of attendance.schema.json:
 
 ## SECRETS
 
-XML-RPC with the API key: url, database, username (ODOO_URL, ODOO_DATABASE, ODOO_USERNAME) and api-key (ODOO_PASSWORD). The web session of the attendance systray: the login password (password, ODOO_WEB_PASSWORD) and, for accounts with two-factor authentication, totp_secret (ODOO_TOTP_SECRET). With --at only the API key secrets are needed. Each comes from an environment variable, else from [op_secrets] (1Password or a plain value), else from the config file; only the secrets listed here are resolved. If one cannot be resolved the command fails before it connects: secrets_locked when 1Password is locked or the op CLI is missing, config when it is not configured. odoo-work-cli doctor shows the state of every secret.
+XML-RPC with the API key: url, database, username (ODOO_URL, ODOO_DATABASE, ODOO_USERNAME) and api-key (ODOO_PASSWORD). The web session of the attendance systray: the login password (password, ODOO_WEB_PASSWORD) and, for accounts with two-factor authentication, totp_secret (ODOO_TOTP_SECRET). With --at only the API key secrets are needed. With an employee pinned in [attendance], the web secrets are resolved when configured but required only when the pinned employee is the one of the web session; otherwise the record is written over XML-RPC with the API key. Each comes from an environment variable, else from [op_secrets] (1Password or a plain value), else from the config file; only the secrets listed here are resolved. If one cannot be resolved the command fails before it connects: secrets_locked when 1Password is locked or the op CLI is missing, config when it is not configured. odoo-work-cli doctor shows the state of every secret.
 
 ## FILES
 

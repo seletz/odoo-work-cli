@@ -119,6 +119,8 @@ func (m *mockClient) AttendanceStatus() (*AttendanceStatus, error) {
 	return m.attendanceStatus, m.attendanceErr
 }
 
+func (m *mockClient) AttendanceWarning() (string, error) { return "", nil }
+
 func (m *mockClient) ListAttendance(_, _ time.Time) ([]AttendanceRecord, error) {
 	return m.attendanceRecords, m.attendanceListErr
 }

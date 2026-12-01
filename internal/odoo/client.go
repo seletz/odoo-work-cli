@@ -12,6 +12,11 @@ type UserEmployee struct {
 	// WebController marks res.users.employee_id, the record Odoo's
 	// attendance button (the systray controller) acts on.
 	WebController bool
+	// Pinned marks the record [attendance] in the config pins (#134).
+	Pinned bool
+	// LastAttendance is the newest attendance record of the employee
+	// (whoami), nil when there is none or it could not be read.
+	LastAttendance *AttendanceRecord
 }
 
 // UserInfo holds identity information for the current Odoo user.
@@ -25,6 +30,8 @@ type UserInfo struct {
 	Employees []UserEmployee `json:"-"`
 	// EmployeeError says why Employees could not be read.
 	EmployeeError string `json:"-"`
+	// PinError says why the [attendance] pin matches no employee.
+	PinError string `json:"-"`
 }
 
 // ProjectInfo holds summary information for an Odoo project.
@@ -170,4 +177,8 @@ type Client interface {
 	// ListAttendance returns attendance records with check_in in [from, to),
 	// plus any still-open records that started before the range.
 	ListAttendance(from, to time.Time) ([]AttendanceRecord, error)
+	// AttendanceWarning reports another employee of the user with more
+	// recent attendance than the one attendance commands use, when no
+	// employee is pinned; "" when there is nothing to report.
+	AttendanceWarning() (string, error)
 }

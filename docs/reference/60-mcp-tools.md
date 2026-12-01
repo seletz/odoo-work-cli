@@ -47,7 +47,7 @@ for the next page.
 
 Current Odoo user
 
-The Odoo user the server acts as: id, name, login, email, company, and its employee records (used: attendance acts on it; web_controller: Odoo's attendance button does) with a warning when they are ambiguous. Same JSON as `odoo-work-cli whoami --json`.
+The Odoo user the server acts as: id, name, login, email, company, and its employee records (used: attendance acts on it; web_controller: Odoo's attendance button does; pinned: [attendance] in the config pins it; last_attendance: its newest record) with a warning when they are ambiguous. Same JSON as `odoo-work-cli whoami --json`.
 
 No arguments.
 
@@ -115,7 +115,7 @@ All timesheet entries of one ISO week (default: the current one). Same JSON as `
 
 Attendance status
 
-Whether the user is clocked in, since when, and today's attendance periods and total. Same JSON as `odoo-work-cli clock status --json`.
+Whether the user is clocked in, since when, and today's attendance periods and total; warning names another employee of the user with more recent attendance and the [attendance] setting that pins it. Same JSON as `odoo-work-cli clock status --json`.
 
 No arguments.
 

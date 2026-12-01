@@ -30,6 +30,12 @@ any day. A time more than one minute in the future is a validation error.
 Attendance Officer access right, with you set as your own attendance
 manager. The check-out must be after the check-in.
 
+With an employee pinned in [attendance] (employee_id or company in the
+config) that is not the employee of your current company, clock out never
+uses the web session: Odoo's attendance button would act on the other
+employee. It closes the pinned employee's record over XML-RPC at the
+current time, as --at does, with the same rights and checks.
+
 Clocking out while not clocked in is a conflict error. Without --at, a
 missing login password fails before any attendance is read or changed
 (secrets_locked when its op:// reference could not be resolved, else
