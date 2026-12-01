@@ -265,7 +265,7 @@ func TestEntriesAddBatch_WriteTable(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d: %s %s", code, out, stderr)
 	}
-	want := "Created entry 99 (line 1)\nCreated entry 100 (line 2)\nCreated 2 entries (2:00)\n"
+	want := "Warning: 2026-07-14: already booked 1:30, this adds 2:00\nCreated entry 99 (line 1)\nCreated entry 100 (line 2)\nCreated 2 entries (2:00)\n"
 	if string(out) != want {
 		t.Errorf("output =\n%s\nwant\n%s", out, want)
 	}

@@ -8,6 +8,18 @@ release. See [Releases and docs](explanation/50-releases-and-docs.md).
 
 ## [Unreleased]
 
+### Added
+
+- **Warning for days that are already booked, and `--if-unbooked` (#136).**
+  `entries add --file`/`--entries` and `entries import` warn, in a dry run and
+  before a write, about every day that already has entries ("already booked
+  10:30, this adds 9:30"), also when no description matches. The JSON of a dry
+  run and of `entries import` has `warnings`, and `days[]` has
+  `already_booked`; the write of `entries add --file` prints the warning on
+  standard error. With `--if-unbooked` (MCP: `if_unbooked`) the lines of such
+  days are not written, the other days are booked, and the command fails with a
+  `validation` error naming the refused days and the created entries.
+
 ## [0.10.1] - 2026-12-01
 
 ### Fixed

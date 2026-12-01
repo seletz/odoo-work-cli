@@ -63,6 +63,37 @@ Here line 2 repeats the weekly sync that is already booked, and the day would
 end up one hour over the attendance: drop line 2 and the day is booked
 exactly (0:00 left unbooked).
 
+## Days that are already booked { #already-booked }
+
+A dry run and a write warn about every day that already has entries, whatever
+they say:
+
+```text
+Warning: 2026-04-07: already booked 8:00, this adds 1:30
+```
+
+Look at it even when no duplicate is listed: a duplicate needs the same
+description, so a day imported a second time with other texts shows none. The
+write warns before its first entry. With `--json` the dry run has
+`days[].already_booked` and one entry in `warnings`
+(`"kind": "already_booked"`); the write of `entries add --file` prints the
+warning on standard error, because its output is the list of entries.
+
+With `--if-unbooked`, only days without entries are booked:
+
+```sh
+odoo-work-cli entries add --file week.jsonl --if-unbooked
+```
+
+The lines of days that have entries are not written. The others are booked,
+and the command then fails with a `validation` error that names the refused
+days; its `details` has one object per refused line and one per created line
+(`entry_id`). So after this error, do not run the file again without reading
+it. With `--dry-run` the command fails the same way, writes nothing and says
+which lines a write would book. A line that is [wrong](#when-a-line-is-wrong)
+still stops the whole file. `--all-or-nothing` concerns failed writes only: a
+refused day does not undo the others. `entries import` takes the same flag.
+
 ## Book
 
 ```console
@@ -199,9 +230,10 @@ $ odoo-work-cli entries import --worktime worktime.json --dry-run
 From here the import is a batch like any other: the same checks, dry run with
 possible duplicates, `--all-or-nothing` and JSON output as above. Line numbers
 count the entries of the import. Importing a day twice books it twice, so read
-the duplicate warnings of the dry run. With `--json` the result is an
-[object](../reference/20-json-output.md#entry_import) with `entries`, `days`
-and `uncategorized`.
+the [already-booked](#already-booked) and duplicate warnings of the dry run, or
+import with `--if-unbooked`. With `--json` the result is an
+[object](../reference/20-json-output.md#entry_import) with `entries`, `days`,
+`warnings` and `uncategorized`.
 
 ### Uncategorized time { #uncategorized }
 

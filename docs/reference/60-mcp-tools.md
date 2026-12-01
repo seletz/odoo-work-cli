@@ -174,6 +174,7 @@ Create several timesheet entries in one call, e.g. a whole day, and return them 
 | --- | --- | --- | --- |
 | `entries` | array | yes | the entries, one object per entry: date, project (name, alias or ID) or project_id, task or task_id (optional), hours, description |
 | `all_or_nothing` | boolean | no | when a write fails, delete the entries this call created |
+| `if_unbooked` | boolean | no | book only days without entries: lines of days that already have entries are not written and the call fails (validation) naming those days; with dry_run it fails the same way |
 | `dry_run` | boolean | no | resolve and validate, print the entry that would be written and its duplicates, write nothing |
 
 ## `entries_import`
@@ -187,6 +188,7 @@ Book the working time estimated by total-recall: one entry per day and category 
 | `worktime` | string | yes | path of a file with the output of `total-recall stats --worktime --json` (not "-") |
 | `date` | string | no | import only this day of the file, YYYY-MM-DD (default: every day in it) |
 | `all_or_nothing` | boolean | no | when a write fails, delete the entries this call created |
+| `if_unbooked` | boolean | no | book only days without entries: lines of days that already have entries are not written and the call fails (validation) naming those days; with dry_run it fails the same way |
 | `dry_run` | boolean | no | resolve and validate, print the entry that would be written and its duplicates, write nothing |
 
 ## `entries_update`

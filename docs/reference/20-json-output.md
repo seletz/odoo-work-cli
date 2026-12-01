@@ -46,7 +46,7 @@ output.
 | `entries delete ID` | the entry as it was before deletion | `entry.schema.json` |
 | `entries add` / `update` with `--dry-run` | the entry that would be written, plus `dry_run` and `duplicates` | `entry_dry_run.schema.json` |
 | `entries add --file` / `--entries` | array of the created entries, one per input line, in input order | `entry.schema.json` |
-| `entries add --file` with `--dry-run` | `entries` (proposals with `line`; duplicates are entries or `{"line": N}`) and `days` (batch, booked, attended and unbooked hours per day) | `entry_batch_dry_run.schema.json` |
+| `entries add --file` with `--dry-run` | `entries` (proposals with `line`; duplicates are entries or `{"line": N}`) `days` (batch, booked, attended and unbooked hours per day, and `already_booked`) and `warnings` | `entry_batch_dry_run.schema.json` |
 | `entries import` (also with `--dry-run`) | one object, see [entry_import](#entry_import) | `entry_import.schema.json` |
 | `whoami` | the current user | `user.schema.json` |
 | `doctor` | the secrets report (never values) | `doctor.schema.json` |
@@ -87,6 +87,7 @@ $ odoo-work-cli entries --date 2026-04-09 --json
 | `dry_run` | `true`: nothing was written |
 | `entries` | the created entries ([entry](#entry)), or the proposals of a batch dry run (`line`, duplicates are entries or `{"line": N}`), in report order |
 | `days` | with `dry_run` the summary per day of a batch dry run; `[]` after a write |
+| `warnings` | `[]`, or one `{"kind", "date", "line", "message"}` per [warning](../how-to/25-book-a-day.md#already-booked), with `dry_run` and after a write |
 | `uncategorized` | `[]`, or a [warning](../how-to/25-book-a-day.md#uncategorized) per time of a project without a category rule in total-recall |
 
 Each object of `uncategorized` has `day` (`null` when no day of the report

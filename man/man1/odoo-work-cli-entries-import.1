@@ -4,7 +4,7 @@
 odoo\-work\-cli\-entries\-import \- Book the working time estimated by total\-recall
 .SH SYNOPSIS
 .SY "odoo\-work\-cli entries import"
-\-\-worktime FILE [\-\-all\-or\-nothing] [\-\-date\ YYYY\-MM\-DD] [\-\-dry\-run] [\-\-emit\-batch] [\-\-json\ |\ \-\-format\ FORMAT]
+\-\-worktime FILE [\-\-all\-or\-nothing] [\-\-date\ YYYY\-MM\-DD] [\-\-dry\-run] [\-\-emit\-batch] [\-\-if\-unbooked] [\-\-json\ |\ \-\-format\ FORMAT]
 .YS
 .SH DESCRIPTION
 Book the working time of a day, or of several, from the JSON of
@@ -26,7 +26,9 @@ goes through every check before the first write and all invalid lines are
 reported together, \-\-dry\-run prints the proposals with their possible
 duplicates (in Odoo and among the lines) and a summary per day, and with
 \-\-all\-or\-nothing a failed write deletes the entries of the run again.
-Importing a day twice books it twice; look at the duplicates of a dry run.
+Importing a day twice books it twice, and other descriptions give no
+duplicates: look at the warnings about days that are already booked, or use
+\-\-if\-unbooked, as for entries add \-\-file.
 .PP
 The estimate is a lower bound: meetings and work without an agent are not
 in it. \-\-emit\-batch prints the batch as JSON Lines instead of booking it,
@@ -62,6 +64,11 @@ Validate and print the entry that would be written, without writing it.
 .TP
 \fB\-\-emit\-batch\fR
 Print the batch as JSON Lines for entries add \-\-file; nothing is booked and Odoo is not asked.
+.br
+\fIflag; optional\fR
+.TP
+\fB\-\-if\-unbooked\fR
+Book only days without entries; lines of the other days are not written and fail the run.
 .br
 \fIflag; optional\fR
 .TP
@@ -103,7 +110,8 @@ With \-\-json one object (entry_import.schema.json): dry_run; entries, the
 created entries, or with \-\-dry\-run the proposals with their line; days, the
 summary per day of a dry run ([] after a write); and uncategorized, [] or
 one object per uncategorized time with day, project, category, hours, text
-and line (null: not booked).
+and line (null: not booked); and warnings, [] or one object per warning
+(kind, date, line, message), also after a write.
 .PP
 With \-\-emit\-batch one JSON object per entry (JSON Lines), the input of
 entries add \-\-file, and the warnings on standard error; it cannot be
@@ -126,6 +134,11 @@ The created entries (entry), or with dry_run the proposals of a batch dry run, o
 With dry_run the summary per day, as of a batch dry run; [] after a write.
 .br
 \fIobject (entry_batch_dry_run.schema.json#/properties/days)\fR
+.TP
+\fBwarnings\fR
+Warnings as of a batch dry run, also after a write; [] when there is nothing.
+.br
+\fIobject (entry_batch_dry_run.schema.json#/properties/warnings)\fR
 .TP
 \fBuncategorized\fR
 A warning, not an error: time of projects without a category rule in total\-recall; [] when there is none.

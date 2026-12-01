@@ -24,6 +24,7 @@ type importOps struct {
 	dryRun       bool
 	emitBatch    bool
 	allOrNothing bool
+	ifUnbooked   bool
 }
 
 func importCmd(deps *app.Deps) *cobra.Command {
@@ -50,7 +51,9 @@ goes through every check before the first write and all invalid lines are
 reported together, --dry-run prints the proposals with their possible
 duplicates (in Odoo and among the lines) and a summary per day, and with
 --all-or-nothing a failed write deletes the entries of the run again.
-Importing a day twice books it twice; look at the duplicates of a dry run.
+Importing a day twice books it twice, and other descriptions give no
+duplicates: look at the warnings about days that are already booked, or use
+--if-unbooked, as for entries add --file.
 
 The estimate is a lower bound: meetings and work without an agent are not
 in it. --emit-batch prints the batch as JSON Lines instead of booking it,
@@ -89,7 +92,8 @@ With --json one object (entry_import.schema.json): dry_run; entries, the
 created entries, or with --dry-run the proposals with their line; days, the
 summary per day of a dry run ([] after a write); and uncategorized, [] or
 one object per uncategorized time with day, project, category, hours, text
-and line (null: not booked).
+and line (null: not booked); and warnings, [] or one object per warning
+(kind, date, line, message), also after a write.
 
 With --emit-batch one JSON object per entry (JSON Lines), the input of
 entries add --file, and the warnings on standard error; it cannot be
@@ -126,8 +130,8 @@ are the lines of this batch.`,
 				warnUncategorized(cmd.OutOrStdout(), loose)
 			}
 			in := booking.Batch{Lines: lines, Total: len(lines)}
-			return bookLines(cmd.OutOrStdout(), format, depsSource(deps), in, ops.dryRun, ops.allOrNothing,
-				importResultWriter(loose))
+			opts := bookOpts{dryRun: ops.dryRun, allOrNothing: ops.allOrNothing, ifUnbooked: ops.ifUnbooked}
+			return bookLines(cmd.OutOrStdout(), format, depsSource(deps), in, opts, importResultWriter(loose))
 		},
 	}
 
@@ -137,6 +141,7 @@ are the lines of this batch.`,
 	cmd.Flags().BoolVar(&ops.dryRun, "dry-run", false, dryRunFlagUsage)
 	cmd.Flags().BoolVar(&ops.emitBatch, "emit-batch", false, "print the batch as JSON Lines for entries add --file; nothing is booked and Odoo is not asked")
 	cmd.Flags().BoolVar(&ops.allOrNothing, "all-or-nothing", false, "when a write fails, delete the entries this run created")
+	cmd.Flags().BoolVar(&ops.ifUnbooked, "if-unbooked", false, ifUnbookedFlagUsage)
 	if err := cmd.MarkFlagRequired("worktime"); err != nil {
 		panic(err)
 	}
@@ -148,9 +153,11 @@ are the lines of this batch.`,
 // with the uncategorized time of the report.
 func importResultWriter(loose []worktime.Uncategorized) resultWriter {
 	return func(w io.Writer, format output.Format, r batchResult) error {
-		out := output.EntryImport{Entries: []any{}, Days: []output.BatchDay{}, Uncategorized: uncategorizedOutput(loose)}
+		out := output.EntryImport{Entries: []any{}, Days: []output.BatchDay{}, Uncategorized: uncategorizedOutput(loose),
+			Warnings: append([]output.Warning{}, r.warnings...)}
 		if r.dryRun != nil {
 			out.DryRun, out.Days = true, r.dryRun.Days
+			out.Warnings = r.dryRun.Warnings
 			for _, e := range r.dryRun.Entries {
 				out.Entries = append(out.Entries, e)
 			}
@@ -167,7 +174,7 @@ func checkImportFlags(cmd *cobra.Command, ops *importOps) error {
 	if !ops.emitBatch {
 		return nil
 	}
-	for _, f := range []string{"dry-run", "all-or-nothing", "json", "format"} {
+	for _, f := range []string{"dry-run", "all-or-nothing", "if-unbooked", "json", "format"} {
 		if cmd.Flags().Changed(f) {
 			return apperr.New(apperr.KindValidation, "--emit-batch cannot be used with --%s", f)
 		}

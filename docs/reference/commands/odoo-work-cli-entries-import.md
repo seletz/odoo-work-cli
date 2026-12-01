@@ -14,7 +14,7 @@ odoo-work-cli-entries-import - Book the working time estimated by total-recall
 ## SYNOPSIS
 
 ```text
-odoo-work-cli entries import --worktime FILE [--all-or-nothing] [--date YYYY-MM-DD] [--dry-run] [--emit-batch] [--json | --format FORMAT]
+odoo-work-cli entries import --worktime FILE [--all-or-nothing] [--date YYYY-MM-DD] [--dry-run] [--emit-batch] [--if-unbooked] [--json | --format FORMAT]
 ```
 
 ## DESCRIPTION
@@ -38,7 +38,9 @@ goes through every check before the first write and all invalid lines are
 reported together, --dry-run prints the proposals with their possible
 duplicates (in Odoo and among the lines) and a summary per day, and with
 --all-or-nothing a failed write deletes the entries of the run again.
-Importing a day twice books it twice; look at the duplicates of a dry run.
+Importing a day twice books it twice, and other descriptions give no
+duplicates: look at the warnings about days that are already booked, or use
+--if-unbooked, as for entries add --file.
 
 The estimate is a lower bound: meetings and work without an agent are not
 in it. --emit-batch prints the batch as JSON Lines instead of booking it,
@@ -75,6 +77,11 @@ only from the file named with --config, like [aliases].
 
 `--emit-batch`
 :   Print the batch as JSON Lines for entries add --file; nothing is booked and Odoo is not asked.
+
+    *flag; optional*
+
+`--if-unbooked`
+:   Book only days without entries; lines of the other days are not written and fail the run.
 
     *flag; optional*
 
@@ -119,7 +126,8 @@ With --json one object (entry_import.schema.json): dry_run; entries, the
 created entries, or with --dry-run the proposals with their line; days, the
 summary per day of a dry run ([] after a write); and uncategorized, [] or
 one object per uncategorized time with day, project, category, hours, text
-and line (null: not booked).
+and line (null: not booked); and warnings, [] or one object per warning
+(kind, date, line, message), also after a write.
 
 With --emit-batch one JSON object per entry (JSON Lines), the input of
 entries add --file, and the warnings on standard error; it cannot be
@@ -142,6 +150,11 @@ Fields of entry_import.schema.json:
 :   With dry_run the summary per day, as of a batch dry run; [] after a write.
 
     *object (entry_batch_dry_run.schema.json#/properties/days)*
+
+`warnings`
+:   Warnings as of a batch dry run, also after a write; [] when there is nothing.
+
+    *object (entry_batch_dry_run.schema.json#/properties/warnings)*
 
 `uncategorized`
 :   A warning, not an error: time of projects without a category rule in total-recall; [] when there is none.

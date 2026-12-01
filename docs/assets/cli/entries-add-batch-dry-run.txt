@@ -1,3 +1,4 @@
+Warning: 2026-04-07: already booked 8:00, this adds 1:30
 Dry run: would create 2 entries (1:30); nothing was written.
 Line 1: 2026-04-07  0:30  Lighthouse Portal (1) / Code review (13)  Review fuzzy matching
 Line 2: 2026-04-07  1:00  Internal (3), by exact name / Meetings (31), by exact name  Weekly sync

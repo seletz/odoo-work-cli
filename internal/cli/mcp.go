@@ -51,6 +51,7 @@ var (
 	pTaskRef    = mcp.Param{Name: "task", Type: "string", Number: true, Description: "the task by ID, configured alias or a part of its name, matched within the project; instead of task_id"}
 	pDry        = mcp.Param{Name: "dry_run", Type: "boolean", Description: "resolve and validate, print the entry that would be written and its duplicates, write nothing"}
 	pAt         = mcp.Param{Name: "at", Type: "string", Description: "a past time (HH:MM or YYYY-MM-DD HH:MM) instead of now; needs attendance officer rights"}
+	pIfUnbooked = mcp.Param{Name: "if_unbooked", Type: "boolean", Description: "book only days without entries: lines of days that already have entries are not written and the call fails (validation) naming those days; with dry_run it fails the same way"}
 )
 
 // mcpTools is the tool interface of `odoo-work-cli mcp`: each tool is one
@@ -133,6 +134,7 @@ func mcpTools() []mcp.Tool {
 				{Name: "entries", Type: "array", Required: true, Items: batchLineSchema,
 					Description: "the entries, one object per entry: date, project (name, alias or ID) or project_id, task or task_id (optional), hours, description"},
 				{Name: "all_or_nothing", Type: "boolean", Description: "when a write fails, delete the entries this call created"},
+				pIfUnbooked,
 				pDry}}),
 		write(mcp.Tool{Name: "entries_import", Title: "Book the working time of total-recall", Command: []string{"entries", "import"}, Destructive: true,
 			Description: "Book the working time estimated by total-recall: one entry per day and category of its worktime JSON, with project and task from the [[mapping]] of the configuration (by ID, or by name or alias, resolved like entries_add_batch: a mapping that matches no or several projects or tasks fails per line), the category text as description and the rounded hours. " +
@@ -142,6 +144,7 @@ func mcpTools() []mcp.Tool {
 				{Name: "worktime", Type: "string", Required: true, Description: "path of a file with the output of `total-recall stats --worktime --json` (not \"-\")"},
 				{Name: "date", Type: "string", Description: "import only this day of the file, YYYY-MM-DD (default: every day in it)"},
 				{Name: "all_or_nothing", Type: "boolean", Description: "when a write fails, delete the entries this call created"},
+				pIfUnbooked,
 				pDry}}),
 		write(mcp.Tool{Name: "entries_update", Title: "Change a timesheet entry", Command: []string{"entries", "update"}, Destructive: true, Idempotent: true,
 			Description: "Overwrite the given fields of a timesheet entry and return it; fields not given stay. With dry_run=true nothing is written: the merged entry comes back with dry_run true. Same JSON as `odoo-work-cli entries update --json`.",
