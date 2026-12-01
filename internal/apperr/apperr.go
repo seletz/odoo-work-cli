@@ -32,6 +32,31 @@ type Error struct {
 	Msg string
 	// Err is the optional underlying error.
 	Err error
+	// Candidates are the records a KindAmbiguous error chose between.
+	Candidates []Candidate
+}
+
+// Candidate is a record an ambiguous name matched. It is part of the JSON
+// error envelope.
+type Candidate struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+// CandidatesOf returns the candidates of the first error in err's chain
+// that has any.
+//
+// :param err: the error
+// :returns: the candidates, nil if there are none
+func CandidatesOf(err error) []Candidate {
+	var e *Error
+	for errors.As(err, &e) {
+		if len(e.Candidates) > 0 {
+			return e.Candidates
+		}
+		err = e.Err
+	}
+	return nil
 }
 
 // Error returns the message, followed by the wrapped error if both exist.

@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -846,5 +847,59 @@ func TestMerge_FiltersSameFieldOverride(t *testing.T) {
 	}
 	if companyFilter.Value != "Company B" {
 		t.Errorf("company filter Value = %q, want %q", companyFilter.Value, "Company B")
+	}
+}
+
+func TestLoadFromTOML_Aliases(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "c.toml")
+	if err := os.WriteFile(path, []byte("[aliases]\ngo4 = \"69\"\ninfomeeting = \"69/928\"\nbare = 7\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := LoadFromTOML(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Aliases{"go4": "69", "infomeeting": "69/928", "bare": "7"}
+	if !reflect.DeepEqual(cfg.Aliases, want) {
+		t.Errorf("aliases = %v, want %v", cfg.Aliases, want)
+	}
+}
+
+func TestLoadFromTOML_AliasWrongType(t *testing.T) {
+	for _, body := range []string{"[aliases]\nx = true\n", "[aliases]\nx = 1.5\n", "aliases = 3\n"} {
+		path := filepath.Join(t.TempDir(), "c.toml")
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := LoadFromTOML(path); err == nil {
+			t.Errorf("%q: no error", body)
+		}
+	}
+}
+
+func TestMerge_Aliases(t *testing.T) {
+	base := &Config{Aliases: Aliases{"a": "1", "b": "2"}}
+	base.Merge(&Config{Aliases: Aliases{"b": "3", "c": "4/5"}})
+	base.Merge(&Config{})
+	want := Aliases{"a": "1", "b": "3", "c": "4/5"}
+	if !reflect.DeepEqual(base.Aliases, want) {
+		t.Errorf("aliases = %v, want %v", base.Aliases, want)
+	}
+	empty := &Config{}
+	empty.Merge(&Config{Aliases: Aliases{"a": "1"}})
+	if empty.Aliases["a"] != "1" {
+		t.Errorf("aliases = %v", empty.Aliases)
+	}
+}
+
+func TestValidate_Aliases(t *testing.T) {
+	valid := Config{URL: "u", Database: "d", Username: "n", Password: "p", Aliases: Aliases{"go4": "69"}}
+	if err := valid.Validate(); err != nil {
+		t.Fatalf("valid aliases: %v", err)
+	}
+	valid.Aliases = Aliases{"go4": "sixty-nine"}
+	err := valid.Validate()
+	if err == nil || !strings.Contains(err.Error(), `[aliases]`) || !strings.Contains(err.Error(), `"go4"`) {
+		t.Errorf("err = %v", err)
 	}
 }

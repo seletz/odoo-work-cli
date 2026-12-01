@@ -11,12 +11,19 @@ TUI the same works with ++a++, ++e++ and ++d++ in the detail view; see the
 ## Add an entry
 
 ```sh
+odoo-work-cli entries add --project lighthouse --task review --hours 2:30 \
+  --description "Code review"
 odoo-work-cli entries add --project-id 42 --task-id 10 --hours 2:30 \
   --description "Code review"
 ```
 
-- `--project-id`, `--hours` and `--description` are required.
-- `--task-id` is optional. The task must belong to the project.
+- A project (`--project` or `--project-id`), `--hours` and `--description`
+  are required.
+- The task (`--task` or `--task-id`) is optional. It must belong to the
+  project.
+- `--project` and `--task` take a part of the name, an
+  [alias](40-find-projects-and-tasks.md#aliases) or an ID; see
+  [names instead of IDs](40-find-projects-and-tasks.md#names).
 - `--date YYYY-MM-DD` books on another day; the default is today.
 - Hours are `H:MM` (`2:30`) or decimal (`2.5`).
 
@@ -38,7 +45,9 @@ $ odoo-work-cli timesheets --week 2026-W15
 --8<-- "docs/assets/cli/timesheets.txt"
 ```
 
-`--project` and `--task` match a part of the name, ignoring case. `--status`
+`--project` and `--task` match a part of the name, ignoring case, and keep all
+that match. A number is an ID, and an
+[alias](40-find-projects-and-tasks.md#aliases) stands for its IDs. `--status`
 is Odoo's validation status (`draft`, `validated`).
 
 ## Change an entry
@@ -50,7 +59,7 @@ odoo-work-cli entries update 4019 --hours 1:15
 odoo-work-cli entries update 4019 --description "Customer call (pricing)" --date 2026-04-08
 ```
 
-`update` also takes `--project-id` and `--task-id`. Preview with `--dry-run`:
+`update` also takes `--project` / `--project-id` and `--task` / `--task-id`. Preview with `--dry-run`:
 it shows the entry with your changes merged in.
 
 ## Delete an entry

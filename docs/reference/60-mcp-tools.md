@@ -68,6 +68,7 @@ Tasks with id, name, project_id, project, stage; of one project with project_id.
 | --- | --- | --- | --- |
 | `cursor` | string | no | next.cursor from the second content block of the previous page of the same call; omit for the first page |
 | `project_id` | integer | no | only tasks of this project |
+| `project` | number or string | no | the project by ID, configured alias or a part of its name (one match); instead of project_id |
 | `search` | string | no | only tasks whose name contains this text (case-insensitive) |
 
 ## `entries`
@@ -81,8 +82,8 @@ The user's timesheet entries of one week (default: the current one) or one date,
 | `cursor` | string | no | next.cursor from the second content block of the previous page of the same call; omit for the first page |
 | `week` | string | no | ISO week, e.g. 2026-W10 (default: the current week) |
 | `date` | string | no | one day, YYYY-MM-DD (overrides week) |
-| `project` | string | no | only entries whose project name contains this text (case-insensitive) |
-| `task` | string | no | only entries whose task name contains this text (case-insensitive) |
+| `project` | number or string | no | only entries whose project name contains this text (case-insensitive); a number is a project ID, a configured alias stands for its IDs |
+| `task` | number or string | no | only entries whose task name contains this text (case-insensitive); a number is a task ID, a configured alias stands for its task |
 | `status` | string | no | only entries with this validation status, e.g. draft or validated |
 
 ## `timesheets`
@@ -120,12 +121,14 @@ Attendance records of one day (default today) or one ISO week, with id, check_in
 
 Book a timesheet entry
 
-Create a timesheet entry and return it. With dry_run=true nothing is written: the entry that would be created comes back with dry_run true and the duplicates (same day, project, task and description). Propose with dry_run first. Same JSON as `odoo-work-cli entries add --json`.
+Create a timesheet entry and return it. Name the project (project or project_id) and, optionally, its task (task or task_id). With dry_run=true nothing is written: the entry that would be created comes back with dry_run true and the duplicates (same day, project, task and description). Propose with dry_run first. Same JSON as `odoo-work-cli entries add --json`.
 
 | Argument | Type | Required | Description |
 | --- | --- | --- | --- |
-| `project_id` | integer | yes | project ID (from projects) |
+| `project_id` | integer | no | project ID (from projects) |
+| `project` | number or string | no | the project by ID, configured alias or a part of its name (one match); instead of project_id |
 | `task_id` | integer | no | task ID of that project (from tasks) |
+| `task` | number or string | no | the task by ID, configured alias or a part of its name, matched within the project; instead of task_id |
 | `date` | string | no | YYYY-MM-DD (default today) |
 | `hours` | number or string | yes | hours worked: a number (2.5) or H:MM ("2:30") |
 | `description` | string | yes | what was done |
@@ -141,7 +144,9 @@ Overwrite the given fields of a timesheet entry and return it; fields not given 
 | --- | --- | --- | --- |
 | `id` | integer | yes | entry ID (from entries) |
 | `project_id` | integer | no | new project ID |
+| `project` | number or string | no | the project by ID, configured alias or a part of its name (one match); instead of project_id |
 | `task_id` | integer | no | new task ID |
+| `task` | number or string | no | the task by ID, configured alias or a part of its name, matched within the project; instead of task_id |
 | `date` | string | no | new date, YYYY-MM-DD |
 | `hours` | number or string | no | hours worked: a number (2.5) or H:MM ("2:30") |
 | `description` | string | no | new description |

@@ -14,20 +14,29 @@ odoo-work-cli-tasks - List Odoo tasks
 ## SYNOPSIS
 
 ```text
-odoo-work-cli tasks [--search TEXT] [--json | --format FORMAT] [PROJECT-ID]
+odoo-work-cli tasks [--project NAME|ID] [--search TEXT] [--json | --format FORMAT] [PROJECT]
 ```
 
 ## DESCRIPTION
 
-List the Odoo tasks visible to you: those of the project PROJECT-ID, or
-of all projects without it. The [models.task] filters of the
+List the Odoo tasks visible to you: those of the project PROJECT, or
+of all projects without it. PROJECT can also be given as --project. The [models.task] filters of the
 configuration restrict the list.
 
+PROJECT is a NAME or an ID, resolved as for entries add: a number is an
+ID, else an [aliases] name of the configuration, else the one project
+whose name is or contains the text, ignoring case (not_found or ambiguous
+otherwise).
+
 --search TEXT keeps the tasks whose name contains TEXT, ignoring case. The
-ID column is what entries add --task-id takes. A PROJECT-ID that is not an
-integer is a validation error.
+ID column is what entries add --task takes.
 
 ## OPTIONS
+
+`--project` *NAME|ID*
+:   Only tasks of this project, NAME|ID; the same as the PROJECT argument.
+
+    *string; optional*
 
 `--search` *TEXT*
 :   Only tasks whose name contains TEXT (case-insensitive).
@@ -144,6 +153,12 @@ Error kinds this command can fail with:
 `auth`
 :   Authentication failed: wrong API key or login password, TOTP rejected.
 
+`not_found`
+:   The record does not exist or is not visible.
+
+`ambiguous`
+:   A project or task name matches several records; the JSON error lists them as candidates.
+
 `validation`
 :   Invalid input: unknown flag, bad argument, malformed date, time or hours, a time in the future, an unknown project.
 
@@ -170,6 +185,13 @@ ID       Name                                     Project                       
 11       Backend API                              Lighthouse Portal              In Progress
 12       Frontend                                 Lighthouse Portal              In Progress
 13       Code review                              Lighthouse Portal              In Progress
+```
+
+The tasks of the one project named like "beta":
+
+```console
+$ odoo-work-cli tasks --project beta
+Error: no project matches "beta"
 ```
 
 Tasks named like "review" in any project, as JSON:

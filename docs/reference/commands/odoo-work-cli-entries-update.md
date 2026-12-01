@@ -14,7 +14,7 @@ odoo-work-cli-entries-update - Update an existing timesheet entry
 ## SYNOPSIS
 
 ```text
-odoo-work-cli entries update [--date YYYY-MM-DD] [--description TEXT] [--dry-run] [--hours H] [--project-id ID] [--task-id ID] [--json | --format FORMAT] ID
+odoo-work-cli entries update [--date YYYY-MM-DD] [--description TEXT] [--dry-run] [--hours H] [--project NAME|ID] [--project-id ID] [--task NAME|ID] [--task-id ID] [--json | --format FORMAT] ID
 ```
 
 ## DESCRIPTION
@@ -23,6 +23,10 @@ Change the timesheet entry ID. Only the fields whose flags are given are
 written; at least one flag is required. --description must not be empty.
 The entry is read first, so an unknown ID fails with not_found before
 anything is written. Odoo may refuse changes to validated entries (access_denied).
+
+--project and --task take a NAME or an ID, resolved as for entries add. A
+task name is matched within the new project, or else within the entry's
+project.
 
 With --dry-run the flags are merged into the entry, the result is
 validated (project and task are resolved) and printed; nothing is
@@ -51,10 +55,20 @@ description are reported as possible duplicates.
 
     *string; optional*
 
+`--project` *NAME|ID*
+:   Project to book on: NAME|ID, a part of the name or an alias.
+
+    *string; optional*
+
 `--project-id` *ID*
 :   New project ID.
 
     *integer; optional*
+
+`--task` *NAME|ID*
+:   Task of the project: NAME|ID, a part of the name or an alias.
+
+    *string; optional*
 
 `--task-id` *ID*
 :   New task ID.
@@ -209,6 +223,9 @@ Error kinds this command can fail with:
 `not_found`
 :   The record does not exist or is not visible.
 
+`ambiguous`
+:   A project or task name matches several records; the JSON error lists them as candidates.
+
 `validation`
 :   Invalid input: unknown flag, bad argument, malformed date, time or hours, a time in the future, an unknown project.
 
@@ -237,6 +254,13 @@ Dry run: would update this entry; nothing was written.
   Task:        Code review (13)
   Hours:       2:00
   Description: Review fuzzy matching
+```
+
+Move an entry to a task by name:
+
+```console
+$ odoo-work-cli entries update 4018 --task design --dry-run
+Error: no task of project 1 matches "design"
 ```
 
 Change the description:

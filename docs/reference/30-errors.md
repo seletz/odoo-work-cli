@@ -27,6 +27,13 @@ $ odoo-work-cli entries add --project-id 1 --hours abc --description x --json
 `kind` is stable and meant for branching. `message` is for humans and may
 change. Schema: `error.schema.json`.
 
+An `ambiguous` error also has `candidates`, the records the name matched, as
+`id` and `name` (the first 25; the message says how many there are):
+
+```json
+{"error":{"kind":"ambiguous","message":"project \"demo\" is ambiguous: 2 matches: 1 Demo Project Alpha, 2 Demo Project Beta","candidates":[{"id":1,"name":"Demo Project Alpha"},{"id":2,"name":"Demo Project Beta"}]}}
+```
+
 Without JSON output, the error goes to stderr as `Error: …`; usage errors add
 the command's usage.
 
@@ -37,6 +44,7 @@ the command's usage.
 | `auth` | Authentication failed: wrong API key or login password, TOTP rejected | Fix the credentials; do not retry |
 | `access_denied` | Authenticated, but Odoo's access rules forbid it (e.g. `clock edit` without Attendance Officer rights) | Ask an administrator; see [Permissions](../how-to/30-clock-in-out.md#permissions) |
 | `not_found` | The record does not exist or is not visible (entry, attendance record, employee) | Look the ID up again |
+| `ambiguous` | A project or task name matches several records; `candidates` lists them | Pick one and pass its ID (or a longer name); ask the user when unsure |
 | `validation` | Invalid input: unknown flag, bad argument, malformed date, time or hours, a time in the future, an unknown project, a value Odoo rejects | Fix the input; the message says what |
 | `conflict` | Contradicts the current state: `clock in` while clocked in, `clock out` while not, `clock edit --create-only` on a day with a record, `clock add` overlapping a record | Re-read the state (`clock list`, `clock status`) and decide |
 | `network` | Odoo cannot be reached: DNS, connection refused, timeout, TLS | Retry once, then check the URL and network |

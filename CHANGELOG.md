@@ -8,6 +8,28 @@ release. See [Releases and docs](explanation/50-releases-and-docs.md).
 
 ## [Unreleased]
 
+### Added
+
+- **Book by name (#123).** `entries add` and `entries update` take
+  `--project NAME|ID` and `--task NAME|ID`, and `tasks` takes
+  `--project NAME|ID` (the same as its argument). A number is an ID;
+  otherwise the text is the exact name, or a unique part of the name,
+  ignoring case. A task is matched within its project. The MCP tools
+  `entries_add`, `entries_update` and `tasks` have the matching `project`
+  and `task` arguments.
+- **Error kind `ambiguous` (#123).** A name that matches several projects or
+  tasks fails without writing; `error.candidates` lists them (`id`, `name`).
+- **Config aliases (#123).** An `[aliases]` table names booking targets
+  (`standup = "3/31"`); aliases apply before names are matched.
+
+### Changed
+
+- The argument of `tasks` also accepts a name or alias; text that matches no
+  project is now `not_found` instead of a `validation` error (#123).
+- `entries --project` and `--task`: a number now selects that ID, and an
+  alias its IDs; other text still filters by name. Before, a number matched
+  names containing it (#123).
+
 ## [0.9.1] - 2026-11-10
 
 ### Fixed

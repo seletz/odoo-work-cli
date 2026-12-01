@@ -14,14 +14,22 @@ odoo-work-cli-entries-add - Create a new timesheet entry
 ## SYNOPSIS
 
 ```text
-odoo-work-cli entries add --description TEXT --hours H --project-id ID [--date YYYY-MM-DD] [--dry-run] [--task-id ID] [--json | --format FORMAT]
+odoo-work-cli entries add --description TEXT --hours H [--date YYYY-MM-DD] [--dry-run] [--project NAME|ID] [--project-id ID] [--task NAME|ID] [--task-id ID] [--json | --format FORMAT]
 ```
 
 ## DESCRIPTION
 
 Create a timesheet entry of --hours on the day --date (default today)
-with the description --description, on the project --project-id and,
-optionally, its task --task-id.
+with the description --description, on a project and, optionally, one of
+its tasks. Name them with --project and --task, or give IDs with
+--project-id and --task-id.
+
+--project and --task take a NAME or an ID. A number is an ID. Otherwise an
+[aliases] name of the configuration applies ("PROJECT" or "PROJECT/TASK"),
+and else the text is matched against the names, ignoring case: the one
+named exactly so, else the one whose name contains it. Tasks are matched
+within the project. No match fails with not_found; several fail with
+ambiguous and are listed as candidates. Nothing is written then.
 
 --hours takes decimal hours (2.5) or H:MM (2:30) and must be greater than
 zero. The input is checked before any connection is made.
@@ -54,10 +62,20 @@ description are reported as possible duplicates.
 
     *string; required*
 
+`--project` *NAME|ID*
+:   Project to book on: NAME|ID, a part of the name or an alias.
+
+    *string; optional*
+
 `--project-id` *ID*
 :   ID of the project to book on (see projects).
 
-    *integer; required*
+    *integer; optional*
+
+`--task` *NAME|ID*
+:   Task of the project: NAME|ID, a part of the name or an alias.
+
+    *string; optional*
 
 `--task-id` *ID*
 :   ID of the task to book on (see tasks); must belong to the project.
@@ -206,6 +224,12 @@ Error kinds this command can fail with:
 `auth`
 :   Authentication failed: wrong API key or login password, TOTP rejected.
 
+`not_found`
+:   The record does not exist or is not visible.
+
+`ambiguous`
+:   A project or task name matches several records; the JSON error lists them as candidates.
+
 `validation`
 :   Invalid input: unknown flag, bad argument, malformed date, time or hours, a time in the future, an unknown project.
 
@@ -234,6 +258,13 @@ Dry run: would create this entry; nothing was written.
   Hours:       1:30
   Description: Review fuzzy matching
 Warning: possible duplicate of entry 4018 (same day, project, task and description)
+```
+
+The same with names instead of IDs:
+
+```console
+$ odoo-work-cli entries add --project alpha --task implementation --date 2026-04-09 --hours 1:30 --description "Review fuzzy matching" --dry-run
+Error: no project matches "alpha"
 ```
 
 Book 45 minutes:

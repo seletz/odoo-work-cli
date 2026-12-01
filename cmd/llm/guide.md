@@ -11,7 +11,7 @@ description: Read and write Odoo 17 timesheets (project/task bookings) and atten
 
 - **Always pass `--json`** and parse stdout only. Table output is for humans.
 - Exit code is `0` on success and `1` on any error. With `--json` (or `--format json|jsonl`) an error is printed on **stdout** as `{"error":{"kind":"…","message":"…"}}`, and nothing goes to stderr. Branch on `kind`, not on the message.
-- Look IDs up, never guess them: project and task IDs via `projects` / `tasks`, entry IDs via `entries`, attendance IDs via `clock list`.
+- Look IDs up, never guess them (projects and tasks may also be [named](#names-instead-of-ids)): project and task IDs via `projects` / `tasks`, entry IDs via `entries`, attendance IDs via `clock list`.
 - Check state before you write (`clock list`, `entries --date`), and show the user what you are about to change when it overwrites something.
 - Never retry a failing write in a loop. Read the error kind (see below) and decide.
 - Do not use the `tui` command: it is interactive.
@@ -26,17 +26,26 @@ Dates are `YYYY-MM-DD`, weeks are ISO weeks `YYYY-Www` (`2026-W38`). Hours are d
 
 - `odoo-work-cli whoami --json`: the current user.
 - `odoo-work-cli projects [--search TEXT] --json`: projects with their IDs. `--search` is a case-insensitive substring match on the project name or the customer, done by Odoo. Prefer it over fetching all projects and filtering yourself. No match gives `[]`. Example: `odoo-work-cli projects --search 2026-0042 --json`.
-- `odoo-work-cli tasks [project-id] [--search TEXT] --json`: tasks, optionally of one project. `--search` is a case-insensitive substring match on the task name, combined with the project ID. Examples: `odoo-work-cli tasks 42 --json`, `odoo-work-cli tasks 42 --search review --json`.
+- `odoo-work-cli tasks [PROJECT] [--search TEXT] --json`: tasks, optionally of one project, given as argument or `--project` (ID or name). `--search` is a case-insensitive substring match on the task name, combined with the project ID. Examples: `odoo-work-cli tasks 42 --json`, `odoo-work-cli tasks 42 --search review --json`.
 - `odoo-work-cli timesheets [--week YYYY-Www] --json`: weekly summary (default: current week).
-- `odoo-work-cli entries [--week YYYY-Www | --date D] [--project NAME] [--task NAME] [--status S] --json`: individual timesheet entries. `--date` overrides `--week`. `--project` and `--task` are case-insensitive substrings; `--status` is the validation status (`draft`, `validated`, …). Example: `odoo-work-cli entries --date 2026-09-14 --json`.
+- `odoo-work-cli entries [--week YYYY-Www | --date D] [--project NAME] [--task NAME] [--status S] --json`: individual timesheet entries. `--date` overrides `--week`. `--project` and `--task` are case-insensitive substrings (a number is an ID, an alias stands for its IDs); `--status` is the validation status (`draft`, `validated`, …). Example: `odoo-work-cli entries --date 2026-09-14 --json`.
 - `odoo-work-cli fields MODEL`: field metadata of an Odoo model (debugging only), e.g. `odoo-work-cli fields project.project`.
 
 ### Timesheet entries
 
-- `odoo-work-cli entries add --project-id N --hours H --description "…" [--task-id N] [--date D] --json`: create an entry. `--project-id`, `--hours` and `--description` are required; `--date` defaults to today. Example: `odoo-work-cli entries add --project-id 42 --task-id 10 --date 2026-09-14 --hours 2:30 --description "Code review" --json`. Add `--dry-run` to show the proposal without writing it (see below).
-- `odoo-work-cli entries update ID [--hours H] [--description "…"] [--date D] [--project-id N] [--task-id N] --json`: change an entry; only the flags you set are sent. Example: `odoo-work-cli entries update 100 --hours 1:15 --json`. `--dry-run` shows the merged result without writing.
+- `odoo-work-cli entries add --project P [--task T] --hours H --description "…" [--date D] --json`: create an entry. `--project` (or `--project-id N`; `--task-id N` for the task), `--hours` and `--description` are required; `--date` defaults to today. Example: `odoo-work-cli entries add --project-id 42 --task-id 10 --date 2026-09-14 --hours 2:30 --description "Code review" --json`. Add `--dry-run` to show the proposal without writing it (see below).
+- `odoo-work-cli entries update ID [--hours H] [--description "…"] [--date D] [--project P | --project-id N] [--task T | --task-id N] --json`: change an entry; only the flags you set are sent. Example: `odoo-work-cli entries update 100 --hours 1:15 --json`. `--dry-run` shows the merged result without writing.
 - `--dry-run` (on `entries add` and `entries update`): runs the full validation, resolves project and task (an unknown ID gives the same error kind as the real call), and checks that the task belongs to the project (`validation` otherwise) and prints the entry that would be written; **nothing is written**. With `--json` it is the `entry` object plus `"dry_run": true` and `duplicates` (entries of the same day with the same project, task and description; `[]` if none); `id` is `null` for `add`. `employee`, `status` and `company` are only known after Odoo stored the entry and may be `null`.
 - `odoo-work-cli entries delete ID --json`: delete an entry. Prints the entry as it was before deletion. A wrong ID gives `not_found` before anything is written.
+
+### Names instead of IDs
+
+`--project` and `--task` of `entries add` and `entries update`, and `--project` (or the argument) of `tasks`, take an ID or a name. A number is an ID. Else a configured alias applies (the user's `[aliases]` table, e.g. a short name for a project and task; see `config --merged`). Else the text is matched against the names, ignoring case: the one record named exactly so, else the one whose name contains it. Tasks are matched within the project (for `update` without `--project`: the entry's project). Nothing is written when this fails:
+
+- no match: `not_found`;
+- several: `ambiguous`; the error has `candidates` (`id`, `name`). Ask the user which one is meant and pass its ID.
+
+A name may match a different record later (a new project appears), so confirm the resolved `project` and `task` of the `--dry-run` output with the user.
 
 ### Attendance
 
@@ -124,6 +133,8 @@ On `conflict` nothing was written: show the user the record named in the message
 
 ### Book timesheet entries
 
+If the user named the project and task (or uses an alias), skip steps 1 and 2 and pass `--project` and `--task` in step 4.
+
 1. Find the project: `odoo-work-cli projects --search TEXT --json` (TEXT is part of the project name or customer, e.g. an order number), pick the `id`. Do not fetch all projects.
 2. Find the task: `odoo-work-cli tasks PROJECT_ID --json`, or narrow it with `--search TEXT`, pick the `id` (optional).
 3. Check for what is already booked that day: `odoo-work-cli entries --date 2026-09-14 --json`, to avoid duplicates.
@@ -137,7 +148,7 @@ Ask the user when the project or task is ambiguous; do not pick one.
 
 If your host connects to MCP servers, you can use the same commands as MCP tools instead of shell calls.
 
-- `odoo-work-cli mcp`: an MCP server on stdin/stdout, started by the MCP client. Each tool is one command, run with `--json`: same fields, same error kinds. Read tools: `whoami`, `projects`, `tasks`, `entries`, `timesheets`, `clock_status`, `clock_list`. Write tools: `entries_add`, `entries_update`, `entries_delete`, `clock_in`, `clock_out`, `clock_add`, `clock_edit`. Arguments are named like the flags with `_` for `-` (`project_id`, `dry_run`, `create_only`); IDs are integers, `hours` is a number or `"H:MM"`.
+- `odoo-work-cli mcp`: an MCP server on stdin/stdout, started by the MCP client. Each tool is one command, run with `--json`: same fields, same error kinds. Read tools: `whoami`, `projects`, `tasks`, `entries`, `timesheets`, `clock_status`, `clock_list`. Write tools: `entries_add`, `entries_update`, `entries_delete`, `clock_in`, `clock_out`, `clock_add`, `clock_edit`. Arguments are named like the flags with `_` for `-` (`project_id`, `dry_run`, `create_only`); IDs are integers (`project` and `task` also take names), `hours` is a number or `"H:MM"`.
 - `--read-only` serves only the read tools.
 - A failed call is a tool result with `isError: true` and the error envelope above, never a protocol error. Results over 32 KiB come in pages (`cursor`).
 - Config and secrets load on the first tool call; a locked 1Password gives `secrets_locked` for that call, and the next call tries again. Once resolved, the secrets are kept for the life of the server; an `auth` error discards them and the next call resolves again.
