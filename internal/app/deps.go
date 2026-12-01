@@ -19,6 +19,9 @@ type Deps struct {
 	// Loader, when set, is called at most once on the first RequireConfig
 	// or RequireClient call. Its error is cached.
 	Loader Loader
+	// FileConfig reads the config files only: no secrets, no environment,
+	// no connection. For settings a command needs before it connects.
+	FileConfig func() (*config.Config, error)
 
 	loaded  bool
 	loadErr error

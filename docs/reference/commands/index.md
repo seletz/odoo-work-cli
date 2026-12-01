@@ -56,6 +56,9 @@ with made-up data; nothing leaves the machine.
 [`odoo-work-cli entries delete`](odoo-work-cli-entries-delete.md)
 :   Delete a timesheet entry.
 
+[`odoo-work-cli entries import`](odoo-work-cli-entries-import.md)
+:   Book the working time estimated by total-recall.
+
 [`odoo-work-cli entries update`](odoo-work-cli-entries-update.md)
 :   Update an existing timesheet entry.
 

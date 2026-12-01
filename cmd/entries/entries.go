@@ -53,7 +53,7 @@ filters by both). --status keeps the entries with exactly that
 validation status (draft or validated). The filters combine. The
 [models.timesheet] filters of the configuration apply as well.
 
-The subcommands add, update and delete write entries.`,
+The subcommands add, import, update and delete write entries.`,
 		Example: `  # The entries of one day
   odoo-work-cli entries --date 2026-04-08
 
@@ -66,7 +66,7 @@ The subcommands add, update and delete write entries.`,
 			manual.Secrets: "api",
 			manual.Group:   manual.GroupTimesheets,
 			manual.Synopsis: `odoo-work-cli entries [--week YYYY-Www | --date YYYY-MM-DD] [--project TEXT|ID] [--task TEXT|ID] [--status STATUS] [--json | --format FORMAT]
-odoo-work-cli entries add|update|delete [OPTIONS]`,
+odoo-work-cli entries add|import|update|delete [OPTIONS]`,
 			manual.Output: `A "Week: FROM to TO" or "Date: DAY" line, then the columns ID, Date,
 ProjID, Project, TaskID, Task, Hours (H:MM), Status and Description, then
 the total and the number of entries.
@@ -148,6 +148,7 @@ With --json the output is an array of entries, [] if none match.`,
 
 	// Set Subcommands
 	cmd.AddCommand(addCmd(deps))
+	cmd.AddCommand(importCmd(deps))
 	cmd.AddCommand(updateCmd(deps))
 	cmd.AddCommand(deleteCmd(deps))
 

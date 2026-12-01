@@ -26,8 +26,9 @@ then a `config` error that names its variable, for example
 
 `ODOO_WORK_CLI_BACKEND=fake` (or `--backend fake`) runs every command against
 a built-in fake Odoo: no network, no config discovery, no 1Password. Its data
-is made up. The one thing it takes from a configuration is the
-[`[aliases]`](../reference/40-configuration.md#aliases) table of a file you
+is made up. The only things it takes from a configuration are the
+[`[aliases]`](../reference/40-configuration.md#aliases) and
+[`[[mapping]]`](../reference/40-configuration.md#mapping) tables of a file you
 name with `--config`.
 
 ```sh

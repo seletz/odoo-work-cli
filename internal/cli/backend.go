@@ -65,7 +65,8 @@ func loaderFor(flag, cfgFile string, needs config.Needs, setup setupFunc) func()
 }
 
 // fakeBackendSetup opens the fake backend with a default config. From the
-// --config file, if given, it takes the [aliases] table and nothing else.
+// --config file, if given, it takes the [aliases] table and nothing else
+// ([[mapping]] comes through Deps.FileConfig).
 func fakeBackendSetup(cfgFile string) (*config.Config, odoo.Client, error) {
 	aliases, err := fakeAliases(cfgFile)
 	if err != nil {

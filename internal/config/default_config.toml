@@ -56,6 +56,13 @@ weekly_high = 40.0 # above this: red
 # [company_colors]
 # "My Company" = "#ff8800"
 
+# Where `entries import` books the categories of total-recall: one table per
+# category; task_id is optional.
+# [[mapping]]
+# category = "Category A"
+# project_id = 131
+# task_id = 982
+
 # Per-model extra fields and default filters.
 # [models.timesheet]
 # extra_fields = [

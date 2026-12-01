@@ -7,7 +7,7 @@ odoo\-work\-cli\-entries \- List individual timesheet entries with full detail
 [\-\-week\ YYYY\-Www\ |\ \-\-date\ YYYY\-MM\-DD] [\-\-project\ TEXT|ID] [\-\-task\ TEXT|ID] [\-\-status\ STATUS] [\-\-json\ |\ \-\-format\ FORMAT]
 .YS
 .SY "odoo\-work\-cli entries"
-add|update|delete [OPTIONS]
+add|import|update|delete [OPTIONS]
 .YS
 .SH DESCRIPTION
 List your timesheet entries of an ISO week (\-\-week, default the current
@@ -21,7 +21,7 @@ filters by both). \-\-status keeps the entries with exactly that
 validation status (draft or validated). The filters combine. The
 [models.timesheet] filters of the configuration apply as well.
 .PP
-The subcommands add, update and delete write entries.
+The subcommands add, import, update and delete write entries.
 .PP
 Subcommands:
 .TP
@@ -30,6 +30,9 @@ Create a new timesheet entry.
 .TP
 \fBodoo\-work\-cli\-entries\-delete\fR(1)
 Delete a timesheet entry.
+.TP
+\fBodoo\-work\-cli\-entries\-import\fR(1)
+Book the working time estimated by total\-recall.
 .TP
 \fBodoo\-work\-cli\-entries\-update\fR(1)
 Update an existing timesheet entry.
@@ -290,6 +293,7 @@ $ odoo\-work\-cli entries \-\-week 2026\-W15 \-\-project portal \-\-status draft
 \fBodoo\-work\-cli\fR(1),
 \fBodoo\-work\-cli\-entries\-add\fR(1),
 \fBodoo\-work\-cli\-entries\-delete\fR(1),
+\fBodoo\-work\-cli\-entries\-import\fR(1),
 \fBodoo\-work\-cli\-entries\-update\fR(1),
 \fBodoo\-work\-cli\-timesheets\fR(1)
 .PP

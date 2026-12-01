@@ -43,6 +43,8 @@ type inspectFunc func(cfgFile string) (*config.DiscoverResult, error)
 type hooks struct {
 	setup   setupFunc
 	inspect inspectFunc
+	// stdin is what commands read for "-"; nil is the standard input.
+	stdin io.Reader
 }
 
 var registerClassifiers sync.Once
@@ -105,6 +107,7 @@ func runHooks(args []string, stdout, stderr io.Writer, h hooks) (int, error) {
 
 	rootCmd, started := newRootCmd(h)
 	rootCmd.SetArgs(args)
+	rootCmd.SetIn(h.stdin)
 	rootCmd.SetOut(stdout)
 	rootCmd.SetErr(stderr)
 	// cobra never prints errors itself: run() renders every error in one
@@ -218,6 +221,7 @@ with made-up data; nothing leaves the machine.`,
 				// RequireClient, after the command validated its input,
 				// and only the secrets the command declares (#124).
 				deps.Loader = loaderFor(backend, cfgFile, needs, h.setup)
+				deps.FileConfig = fileConfigLoader(backend, cfgFile)
 			}
 			return nil
 		},
@@ -362,6 +366,26 @@ func kinded(res *config.DiscoverResult, err error) (*config.DiscoverResult, erro
 		return nil, err
 	}
 	return res, nil
+}
+
+// fileConfigLoader reads the config files only, for settings that are
+// needed without secrets or a connection ([[mapping]]). As for [aliases],
+// the fake backend discovers no files: it reads the --config file only.
+func fileConfigLoader(flag, cfgFile string) func() (*config.Config, error) {
+	return func() (*config.Config, error) {
+		backend, err := resolveBackend(flag)
+		if err != nil {
+			return nil, err
+		}
+		if backend == backendFake && cfgFile == "" {
+			return &config.Config{}, nil
+		}
+		result, err := config.LoadFiles(cfgFile)
+		if err != nil {
+			return nil, apperr.Wrap(apperr.KindConfig, err)
+		}
+		return result.Config, nil
+	}
 }
 
 // newClient creates a new Odoo client from the merged config.

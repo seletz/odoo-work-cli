@@ -1,0 +1,94 @@
+{
+  "since": "2026-04-09T02:00:00.000Z",
+  "until": "2026-04-12T02:00:00.000Z",
+  "timezone": "Europe/Berlin",
+  "day_start": "04:00",
+  "max_gap_seconds": 1200,
+  "min_credit_seconds": 180,
+  "grid_seconds": 900,
+  "rounding": "up",
+  "rounding_scope": "category",
+  "summary_max_chars": 200,
+  "holiday_region": "Baden-Württemberg",
+  "days": [
+    {
+      "day": "2026-04-09",
+      "weekday": "Thu",
+      "weekend": false,
+      "holiday": null,
+      "raw_seconds": 10378,
+      "rounded_seconds": 11700,
+      "categories": [
+        {
+          "category": "Category A",
+          "raw_seconds": 5955,
+          "rounded_seconds": 6300,
+          "projects": [
+            {"project": "project-one", "key": "project-one", "remote": "git@example.com:org/project-one.git", "raw_seconds": 5955, "rounded_seconds": 6300, "refs": ["#31"]}
+          ],
+          "sessions": [
+            {"id": "00000000-0000-0000-0000-000000000001", "title": "Fix the importer", "raw_seconds": 5955, "refs": ["#31"]}
+          ],
+          "refs": ["#31"],
+          "text": "project-one: Fix the importer (#31)"
+        },
+        {
+          "category": "Category B",
+          "raw_seconds": 4423,
+          "rounded_seconds": 5400,
+          "projects": [
+            {"project": "Category B", "key": "category-b", "remote": "", "raw_seconds": 4423, "rounded_seconds": 5400, "refs": []}
+          ],
+          "sessions": [],
+          "refs": [],
+          "text": "project-two: Review & <docs>"
+        },
+        {
+          "category": "Category Zero",
+          "raw_seconds": 0,
+          "rounded_seconds": 0,
+          "projects": [],
+          "sessions": [],
+          "refs": [],
+          "text": "project-three"
+        }
+      ]
+    },
+    {
+      "day": "2026-04-10",
+      "weekday": "Fri",
+      "weekend": false,
+      "holiday": null,
+      "raw_seconds": 2700,
+      "rounded_seconds": 2700,
+      "categories": [
+        {
+          "category": "Category A",
+          "raw_seconds": 2700,
+          "rounded_seconds": 2700,
+          "projects": [],
+          "sessions": [],
+          "refs": [],
+          "text": "project-one: Release preparation"
+        }
+      ]
+    },
+    {
+      "day": "2026-04-11",
+      "weekday": "Sat",
+      "weekend": true,
+      "holiday": null,
+      "raw_seconds": 0,
+      "rounded_seconds": 0,
+      "categories": []
+    }
+  ],
+  "categories": [
+    {"category": "Category A", "raw_seconds": 8655, "rounded_seconds": 9000, "days": 2},
+    {"category": "Category B", "raw_seconds": 4423, "rounded_seconds": 5400, "days": 1}
+  ],
+  "uncategorized": [
+    {"project": "Category B", "key": "category-b", "remote": "", "raw_seconds": 4423}
+  ],
+  "total": {"raw_seconds": 13078, "rounded_seconds": 14400, "days": 2}
+}

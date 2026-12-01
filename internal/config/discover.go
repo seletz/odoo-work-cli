@@ -61,6 +61,24 @@ type DiscoverResult struct {
 	Secrets *SecretReport // where each secret came from; never the values
 }
 
+// LoadFiles discovers and merges the config files only: environment
+// variables are not read and 1Password is never called. It serves the
+// settings that are no secrets, before (or without) a connection.
+//
+// If configFlag is non-empty, only that file is loaded (skip discovery).
+// Otherwise: load global config (if exists), then walk files (root-most to
+// cwd).
+//
+// :param configFlag: the --config value, or empty
+// :returns: the merged files, or the error of the first bad one
+func LoadFiles(configFlag string) (*DiscoverResult, error) {
+	result := &DiscoverResult{Config: &Config{}}
+	if err := loadFiles(configFlag, result); err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
 // Discover loads configuration using file discovery and environment
 // variables and resolves every secret (DiscoverFor with api and web).
 //

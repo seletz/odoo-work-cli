@@ -15,7 +15,7 @@ odoo-work-cli-entries - List individual timesheet entries with full detail
 
 ```text
 odoo-work-cli entries [--week YYYY-Www | --date YYYY-MM-DD] [--project TEXT|ID] [--task TEXT|ID] [--status STATUS] [--json | --format FORMAT]
-odoo-work-cli entries add|update|delete [OPTIONS]
+odoo-work-cli entries add|import|update|delete [OPTIONS]
 ```
 
 ## DESCRIPTION
@@ -31,7 +31,7 @@ filters by both). --status keeps the entries with exactly that
 validation status (draft or validated). The filters combine. The
 [models.timesheet] filters of the configuration apply as well.
 
-The subcommands add, update and delete write entries.
+The subcommands add, import, update and delete write entries.
 
 Subcommands:
 
@@ -40,6 +40,9 @@ Subcommands:
 
 [`odoo-work-cli entries delete`](odoo-work-cli-entries-delete.md)
 :   Delete a timesheet entry.
+
+[`odoo-work-cli entries import`](odoo-work-cli-entries-import.md)
+:   Book the working time estimated by total-recall.
 
 [`odoo-work-cli entries update`](odoo-work-cli-entries-update.md)
 :   Update an existing timesheet entry.
@@ -308,6 +311,7 @@ $ odoo-work-cli entries --week 2026-W15 --project portal --status draft --json
 - [`odoo-work-cli`](index.md)
 - [`odoo-work-cli entries add`](odoo-work-cli-entries-add.md)
 - [`odoo-work-cli entries delete`](odoo-work-cli-entries-delete.md)
+- [`odoo-work-cli entries import`](odoo-work-cli-entries-import.md)
 - [`odoo-work-cli entries update`](odoo-work-cli-entries-update.md)
 - [`odoo-work-cli timesheets`](odoo-work-cli-timesheets.md)
 - [Book time](../../how-to/20-book-time.md)

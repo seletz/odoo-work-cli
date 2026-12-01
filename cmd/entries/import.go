@@ -1,0 +1,252 @@
+package entries
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+
+	"github.com/seletz/odoo-work-cli/internal/app"
+	"github.com/seletz/odoo-work-cli/internal/apperr"
+	"github.com/seletz/odoo-work-cli/internal/booking"
+	"github.com/seletz/odoo-work-cli/internal/manual"
+	"github.com/seletz/odoo-work-cli/internal/output"
+	"github.com/seletz/odoo-work-cli/internal/tui"
+	"github.com/seletz/odoo-work-cli/internal/worktime"
+	"github.com/spf13/cobra"
+)
+
+type importOps struct {
+	worktime     string
+	date         string
+	dryRun       bool
+	emitBatch    bool
+	allOrNothing bool
+}
+
+func importCmd(deps *app.Deps) *cobra.Command {
+	ops := &importOps{}
+	cmd := &cobra.Command{
+		Use:   "import",
+		Short: "Book the working time estimated by total-recall",
+		Long: `Book the working time of a day, or of several, from the JSON of
+"total-recall stats --worktime --json". --worktime FILE reads it from a
+file, --worktime - from standard input. --date takes one day out of a
+report that covers several.
+
+Every category of a day becomes one entry: the [[mapping]] table of the
+configuration with exactly that category name gives the project and
+optionally the task, the booking text of the category is the description,
+and the rounded time is booked as it is. Categories without time are
+skipped. A category with time but without a mapping is never guessed: all
+unmapped categories are listed in one validation error, and nothing is
+written.
+
+The entries are then booked like a batch of entries add --file: every line
+goes through every check before the first write and all invalid lines are
+reported together, --dry-run prints the proposals with their possible
+duplicates (in Odoo and among the lines) and a summary per day, and with
+--all-or-nothing a failed write deletes the entries of the run again.
+Importing a day twice books it twice; look at the duplicates of a dry run.
+
+The estimate is a lower bound: meetings and work without an agent are not
+in it. --emit-batch prints the batch as JSON Lines instead of booking it,
+without a connection to Odoo; edit it, add the missing lines and book it
+with entries add --file.
+
+total-recall lists projects without a category rule of its own as
+"uncategorized": each is its own category, named like the project. Such
+time is mapped and booked like any other, and every import warns about it,
+before anything is written, with the day, hours and booking text and the
+line that books it; time that no line books is marked NOT booked. It is a
+warning, not an error.
+
+The mapping, the input and the flags are checked before any connection is
+made. The mapping is read from the configuration files; with --backend fake
+only from the file named with --config, like [aliases].`,
+		Example: `  # Preview today's time; nothing is written
+  total-recall stats --worktime --range today --json > worktime.json
+  odoo-work-cli entries import --worktime worktime.json --dry-run
+
+  # Book one day of a report read from standard input
+  total-recall stats --worktime --range this-week --json | odoo-work-cli entries import --worktime - --date 2026-04-09
+
+  # Print the batch, add the meetings, then book everything
+  odoo-work-cli entries import --worktime worktime.json --emit-batch > day.jsonl
+  odoo-work-cli entries add --file day.jsonl`,
+		Annotations: map[string]string{
+			manual.Secrets:        "api",
+			manual.StaticExamples: "true",
+			manual.Output: `As entries add --file: "Created entry ID (line N)" per line and the
+total; with --dry-run a "Dry run: would create N entries" line, one line
+per entry with its duplicates, and the "Per day" table. First of all, one "Warning:
+uncategorized in total-recall" line per uncategorized time.
+
+With --json one object (entry_import.schema.json): dry_run; entries, the
+created entries, or with --dry-run the proposals with their line; days, the
+summary per day of a dry run ([] after a write); and uncategorized, [] or
+one object per uncategorized time with day, project, category, hours, text
+and line (null: not booked).
+
+With --emit-batch one JSON object per entry (JSON Lines), the input of
+entries add --file, and the warnings on standard error; it cannot be
+combined with --json or --format. The line numbers in output and errors
+are the lines of this batch.`,
+			manual.Schemas: "entry_import",
+			manual.Env:     strings.Join(append(manual.OdooEnv(), manual.FakeFailCreateEnv), ", "),
+			manual.Files:   manual.FileGlobalConfig + ", " + manual.FileLocalConfig,
+			manual.SeeAlso: "odoo-work-cli entries add, how-to/25-book-a-day.md, reference/40-configuration.md",
+		},
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			format, err := output.FormatOf(cmd)
+			if err != nil {
+				return err
+			}
+			if err := checkImportFlags(cmd, ops); err != nil {
+				return err
+			}
+			lines, loose, err := importLines(cmd.InOrStdin(), deps, ops)
+			if err != nil {
+				return err
+			}
+			if ops.emitBatch {
+				if _, err := booking.Validate(lines); err != nil {
+					return err
+				}
+				// Standard output is the batch and nothing else.
+				warnUncategorized(cmd.ErrOrStderr(), loose)
+				return writeBatch(cmd.OutOrStdout(), lines)
+			}
+			if !format.IsMachine() {
+				// Before anything else, so it is seen before the write.
+				warnUncategorized(cmd.OutOrStdout(), loose)
+			}
+			in := booking.Batch{Lines: lines, Total: len(lines)}
+			return bookLines(cmd.OutOrStdout(), format, deps.RequireClient, in, ops.dryRun, ops.allOrNothing,
+				importResultWriter(loose))
+		},
+	}
+
+	cmd.Flags().StringVar(&ops.worktime, "worktime", "", "the worktime JSON of total-recall, read from `FILE` (- is stdin)")
+	cmd.Flags().StringVar(&ops.date, "date", "", "import only this day of the report, `YYYY-MM-DD`")
+	manual.SetFlagDefault(cmd.Flags(), "date", "every day of the report")
+	cmd.Flags().BoolVar(&ops.dryRun, "dry-run", false, dryRunFlagUsage)
+	cmd.Flags().BoolVar(&ops.emitBatch, "emit-batch", false, "print the batch as JSON Lines for entries add --file; nothing is booked and Odoo is not asked")
+	cmd.Flags().BoolVar(&ops.allOrNothing, "all-or-nothing", false, "when a write fails, delete the entries this run created")
+	if err := cmd.MarkFlagRequired("worktime"); err != nil {
+		panic(err)
+	}
+
+	return cmd
+}
+
+// importResultWriter prints the result of an import: that of the batch,
+// with the uncategorized time of the report.
+func importResultWriter(loose []worktime.Uncategorized) resultWriter {
+	return func(w io.Writer, format output.Format, r batchResult) error {
+		out := output.EntryImport{Entries: []any{}, Days: []output.BatchDay{}, Uncategorized: uncategorizedOutput(loose)}
+		if r.dryRun != nil {
+			out.DryRun, out.Days = true, r.dryRun.Days
+			for _, e := range r.dryRun.Entries {
+				out.Entries = append(out.Entries, e)
+			}
+		}
+		for _, e := range r.created {
+			out.Entries = append(out.Entries, e)
+		}
+		return output.WriteObject(w, format, out)
+	}
+}
+
+// checkImportFlags rejects the flags --emit-batch has no use for.
+func checkImportFlags(cmd *cobra.Command, ops *importOps) error {
+	if !ops.emitBatch {
+		return nil
+	}
+	for _, f := range []string{"dry-run", "all-or-nothing", "json", "format"} {
+		if cmd.Flags().Changed(f) {
+			return apperr.New(apperr.KindValidation, "--emit-batch cannot be used with --%s", f)
+		}
+	}
+	return nil
+}
+
+// importLines reads the worktime and maps it to the lines of a batch with
+// the [[mapping]] of the config files.
+func importLines(stdin io.Reader, deps *app.Deps, ops *importOps) ([]booking.Line, []worktime.Uncategorized, error) {
+	in := stdin
+	if ops.worktime != "-" {
+		f, err := os.Open(ops.worktime)
+		if err != nil {
+			return nil, nil, apperr.Wrap(apperr.KindValidation, err)
+		}
+		defer func() { _ = f.Close() }()
+		in = f
+	}
+	report, err := worktime.Parse(in)
+	if err != nil {
+		return nil, nil, err
+	}
+	if deps.FileConfig == nil {
+		return nil, nil, errors.New("no loader for the config files")
+	}
+	cfg, err := deps.FileConfig()
+	if err != nil {
+		return nil, nil, err
+	}
+	return report.Lines(cfg.Mapping, ops.date)
+}
+
+// writeBatch prints lines as JSON Lines, the input of entries add --file.
+func writeBatch(w io.Writer, lines []booking.Line) error {
+	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false)
+	for _, l := range lines {
+		if err := enc.Encode(l); err != nil {
+			return apperr.Wrap(apperr.KindInternal, err)
+		}
+	}
+	return nil
+}
+
+// warnUncategorized prints one warning per uncategorized time.
+func warnUncategorized(w io.Writer, loose []worktime.Uncategorized) {
+	for _, u := range loose {
+		day := u.Day
+		if day == "" {
+			day = "no day"
+		}
+		what := u.Project
+		if u.Text != "" {
+			what += fmt.Sprintf("  \"%s\"", u.Text)
+		}
+		fate := "NOT booked"
+		if u.Line > 0 {
+			fate = fmt.Sprintf("booked by line %d", u.Line)
+		}
+		_, _ = fmt.Fprintf(w, "Warning: uncategorized in total-recall (no [worktime] rule): %s  %s  %s (%s)\n",
+			day, tui.FormatHours(float64(u.Seconds)/3600), what, fate)
+	}
+}
+
+// uncategorizedOutput is the JSON form of loose, [] when empty.
+func uncategorizedOutput(loose []worktime.Uncategorized) []output.Uncategorized {
+	out := make([]output.Uncategorized, 0, len(loose))
+	for _, u := range loose {
+		o := output.Uncategorized{Project: u.Project, Hours: float64(u.Seconds) / 3600, Text: u.Text}
+		if u.Day != "" {
+			o.Day = &u.Day
+		}
+		if u.Category != "" {
+			o.Category = &u.Category
+		}
+		if u.Line > 0 {
+			o.Line = &u.Line
+		}
+		out = append(out, o)
+	}
+	return out
+}

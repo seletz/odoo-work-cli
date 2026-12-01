@@ -403,6 +403,28 @@ func NewBatchDay(date string, batch, booked, attended float64) BatchDay {
 
 func round2(h float64) float64 { return math.Round(h*100) / 100 }
 
+// EntryImport is the result of entries import.
+type EntryImport struct {
+	DryRun bool `json:"dry_run"`
+	// Entries are Entry values, or with DryRun BatchProposal values.
+	Entries []any `json:"entries"`
+	// Days is the summary per day of a dry run; empty after a write.
+	Days          []BatchDay      `json:"days"`
+	Uncategorized []Uncategorized `json:"uncategorized"`
+}
+
+// Uncategorized is the time of a project without a category rule in
+// total-recall, a warning of entries import.
+type Uncategorized struct {
+	Day      *string `json:"day"`
+	Project  string  `json:"project"`
+	Category *string `json:"category"`
+	Hours    float64 `json:"hours"`
+	Text     string  `json:"text"`
+	// Line is the batch line that books the time; null: it is not booked.
+	Line *int `json:"line"`
+}
+
 // Doctor is the secrets report of doctor. It never holds a secret value.
 type Doctor struct {
 	Backend     string         `json:"backend"`
