@@ -170,6 +170,7 @@ func (c *Client) WhoAmI() (*odoo.UserInfo, error) {
 	u := c.st.User
 	u.Employees = []odoo.UserEmployee{{
 		ID: c.st.EmployeeID, Name: u.Name, Company: u.Company, Used: true, WebController: true,
+		LastAttendance: c.lastAttendance(),
 	}}
 	return &u, nil
 }

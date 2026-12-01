@@ -16,13 +16,15 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "name", "company", "used", "web_controller"],
+        "required": ["id", "name", "company", "used", "web_controller", "pinned", "last_attendance"],
         "properties": {
           "id": { "$ref": "defs.schema.json#/$defs/id" },
           "name": { "type": "string" },
           "company": { "$ref": "defs.schema.json#/$defs/optional_string" },
           "used": { "type": "boolean" },
-          "web_controller": { "type": "boolean" }
+          "web_controller": { "type": "boolean" },
+          "pinned": { "type": "boolean" },
+          "last_attendance": { "oneOf": [{ "$ref": "attendance.schema.json" }, { "type": "null" }] }
         }
       }
     },

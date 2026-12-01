@@ -137,6 +137,10 @@ type Employee struct {
 	Used bool `json:"used"`
 	// WebController: Odoo's attendance button acts on this record.
 	WebController bool `json:"web_controller"`
+	// Pinned: [attendance] in the config pins this record.
+	Pinned bool `json:"pinned"`
+	// LastAttendance is the newest attendance record, null for none.
+	LastAttendance *Attendance `json:"last_attendance"`
 }
 
 // Attendance is an attendance record as printed by clock in/out/edit
@@ -171,6 +175,9 @@ type ClockStatus struct {
 	Periods        []Attendance `json:"periods"`
 	TotalHours     float64      `json:"total_hours"`
 	TotalMinutes   int64        `json:"total_minutes"`
+	// Warning names another employee of the user with more recent
+	// attendance when no employee is pinned (#134).
+	Warning *string `json:"warning"`
 }
 
 // NewProject converts an odoo.ProjectInfo.
@@ -253,10 +260,15 @@ func NewEntries(es []odoo.TimesheetEntry) []Entry {
 func NewUser(u odoo.UserInfo) User {
 	employees := make([]Employee, 0, len(u.Employees))
 	for _, e := range u.Employees {
-		employees = append(employees, Employee{
+		emp := Employee{
 			ID: e.ID, Name: e.Name, Company: optString(e.Company),
-			Used: e.Used, WebController: e.WebController,
-		})
+			Used: e.Used, WebController: e.WebController, Pinned: e.Pinned,
+		}
+		if e.LastAttendance != nil {
+			last := NewAttendance(*e.LastAttendance)
+			emp.LastAttendance = &last
+		}
+		employees = append(employees, emp)
 	}
 	return User{
 		ID:        u.ID,

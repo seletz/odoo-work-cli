@@ -24,6 +24,11 @@ periods with their durations and the total. A running period counts up to
 now. Today is the local calendar day; a record of an earlier day that is
 still running is included.
 
+The records are those of the employee attendance commands use: the one
+pinned in [attendance], else the employee of your current company. Without
+a pin, if another of your employees has more recent attendance, a warning
+on stderr names it and the [attendance] setting that pins it.
+
 ## OPTIONS
 
 None besides the global options.
@@ -60,7 +65,8 @@ in", then today's periods with the columns #, Check In, Check Out (--:--
 while running) and Duration, and the total; or "No attendance records
 today."
 
-With --json the clock status with today's periods.
+With --json the clock status with today's periods and warning (null when
+there is nothing to report).
 
 Fields of clock_status.schema.json:
 
@@ -84,6 +90,9 @@ Fields of clock_status.schema.json:
 
 `total_minutes`
 :   *integer*
+
+`warning`
+:   *string or null*
 
 ## ENVIRONMENT
 

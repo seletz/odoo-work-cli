@@ -155,7 +155,7 @@ func TestSecretNeeds(t *testing.T) {
 func TestSecretsHelp(t *testing.T) {
 	c := &cobra.Command{Use: "out", Annotations: map[string]string{Secrets: "api, web", SecretsAPIOnlyWith: "at"}}
 	got := SecretsHelp(c)
-	for _, want := range []string{"ODOO_PASSWORD", "ODOO_WEB_PASSWORD", "ODOO_TOTP_SECRET", "--at"} {
+	for _, want := range []string{"ODOO_PASSWORD", "ODOO_WEB_PASSWORD", "ODOO_TOTP_SECRET", "--at", "[attendance]"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("SecretsHelp lacks %q:\n%s", want, got)
 		}

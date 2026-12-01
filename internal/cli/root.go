@@ -397,6 +397,7 @@ func newClient(cfg *config.Config) (odoo.Client, error) {
 	if cfg.WebPasswordUnresolved {
 		client.MarkWebPasswordUnresolved()
 	}
+	client.SetAttendance(cfg.Attendance)
 	return client, nil
 }
 
@@ -419,10 +420,22 @@ func writeEmployees(w io.Writer, info odoo.UserInfo) {
 		if e.WebController {
 			marks = append(marks, "web")
 		}
+		if e.Pinned {
+			marks = append(marks, "pinned")
+		}
 		if len(marks) > 0 {
 			line += " [" + strings.Join(marks, ", ") + "]"
 		}
 		_, _ = fmt.Fprintln(w, line)
+		if a := e.LastAttendance; a != nil {
+			last := a.CheckIn.Local().Format("2006-01-02 15:04")
+			if a.CheckOut == nil {
+				last += " (running)"
+			} else {
+				last += " – " + a.CheckOut.Local().Format("2006-01-02 15:04")
+			}
+			_, _ = fmt.Fprintln(w, "        last: "+last)
+		}
 	}
 	if warning := info.EmployeeWarning(); warning != "" {
 		_, _ = fmt.Fprintln(w, "Warning: "+warning)
@@ -437,11 +450,14 @@ func whoamiCMD(deps *app.Deps) *cobra.Command {
 login, e-mail and company. Use it to check that the configuration and the
 API key work.
 
-It also lists the employee records linked to the user, with their company.
-Odoo has one per company a user is employed in. "used" marks the record
-attendance commands act on, "web" the one Odoo's attendance button acts on
-(the employee of your current company, res.users.employee_id). A warning is
-printed when there are several records or the two differ.`,
+It also lists the employee records linked to the user, with their company
+and their last attendance (check-in, and check-out or "running"). Odoo has
+one per company a user is employed in. "used" marks the record attendance
+commands act on, "web" the one Odoo's attendance button acts on (the
+employee of your current company, res.users.employee_id), "pinned" the one
+[attendance] in the config pins. Without a pin, a warning is printed when
+there are several records, the two differ, or another record has more
+recent attendance; with a pin, only when it matches none of the records.`,
 		Example: `  odoo-work-cli whoami
 
   # The same as JSON
@@ -450,8 +466,9 @@ printed when there are several records or the two differ.`,
 			manual.Group:   manual.GroupConfig,
 			manual.Secrets: "api",
 			manual.Output: "One line each for ID, Name, Login, Email and Company, then one line per employee record " +
-				"with ID, name, company and the marks [used, web], and a Warning line if needed.\n\n" +
-				"With --json one user object with employees (used, web_controller) and warning.",
+				"with ID, name, company and the marks [used, web, pinned], followed by a \"last:\" line with its newest " +
+				"attendance, and a Warning line if needed.\n\n" +
+				"With --json one user object with employees (used, web_controller, pinned, last_attendance) and warning.",
 			manual.Schemas: "user",
 			manual.SeeAlso: "odoo-work-cli config, how-to/95-troubleshoot.md",
 		},

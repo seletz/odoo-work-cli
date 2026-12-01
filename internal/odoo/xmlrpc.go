@@ -1,6 +1,7 @@
 package odoo
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 
@@ -24,6 +25,10 @@ type XMLRPCClient struct {
 	// webPasswordUnresolved: an op:// reference for the web password is
 	// configured but was not resolved.
 	webPasswordUnresolved bool
+	// attendance pins the attendance employee ([attendance], #134);
+	// pinned caches its resolution.
+	attendance config.AttendanceConfig
+	pinned     *UserEmployee
 }
 
 // MarkWebPasswordUnresolved records that the web password is configured as
@@ -538,9 +543,15 @@ func (x *XMLRPCClient) WhoAmI() (*UserInfo, error) {
 
 	// The identity is useful without the employees (no hr app, access
 	// rules), so a failure is reported, not returned.
-	if info.Employees, err = x.userEmployees(); err != nil {
+	info.Employees, err = x.userEmployees()
+	var pinErr pinError
+	switch {
+	case errors.As(err, &pinErr):
+		info.PinError = pinErr.Error()
+	case err != nil:
 		info.EmployeeError = err.Error()
 	}
+	x.fillLastAttendance(info.Employees)
 
 	return info, nil
 }

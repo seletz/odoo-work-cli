@@ -142,6 +142,8 @@ func (c *mockClient) EditAttendance(id int64, checkIn, checkOut *time.Time) (*od
 func (c *mockClient) AttendanceStatus() (*odoo.AttendanceStatus, error) {
 	return c.attendStatus, c.attendStatusErr
 }
+func (c *mockClient) AttendanceWarning() (string, error) { return "", nil }
+
 func (c *mockClient) ListAttendance(from, to time.Time) ([]odoo.AttendanceRecord, error) {
 	c.attendCalls++
 	c.attendWeekFrom = from

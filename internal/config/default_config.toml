@@ -52,6 +52,13 @@ weekly_high = 40.0 # above this: red
 # global_help = "?"
 # focus_toggle = ["tab", "shift+tab"]
 
+# The employee record attendance commands use, when you have one per
+# company and your attendance is not kept on the one of your current
+# company. `whoami` lists them. Set employee_id or company, not both.
+# [attendance]
+# employee_id = 216
+# company = "My Company"
+
 # Company-name to color mapping for TUI labels.
 # [company_colors]
 # "My Company" = "#ff8800"

@@ -219,6 +219,24 @@ func (c *Client) AttendanceStatus() (*odoo.AttendanceStatus, error) {
 	return st, nil
 }
 
+// lastAttendance returns the record with the newest check-in, nil for none.
+func (c *Client) lastAttendance() *odoo.AttendanceRecord {
+	var last *odoo.AttendanceRecord
+	for i := range c.st.Attendances {
+		if a := &c.st.Attendances[i]; last == nil || a.CheckIn.After(last.CheckIn) {
+			last = a
+		}
+	}
+	if last == nil {
+		return nil
+	}
+	r := *last
+	return &r
+}
+
+// AttendanceWarning implements odoo.Client: the fake user has one employee.
+func (c *Client) AttendanceWarning() (string, error) { return "", nil }
+
 // ListAttendance implements odoo.Client: records with check-in in
 // [from, to) plus open records that started before from, newest first.
 func (c *Client) ListAttendance(from, to time.Time) ([]odoo.AttendanceRecord, error) {

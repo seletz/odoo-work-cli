@@ -70,6 +70,15 @@ func TestOpen_SeedsAndPersists(t *testing.T) {
 	if err != nil || user.Name == "" {
 		t.Fatalf("WhoAmI = %v, %v", user, err)
 	}
+	last := user.Employees[0].LastAttendance
+	if last == nil {
+		t.Fatal("WhoAmI: no last attendance despite seeded records")
+	}
+	for _, a := range att {
+		if a.CheckIn.After(last.CheckIn) {
+			t.Errorf("last attendance %v is older than record %d (%v)", last.CheckIn, a.ID, a.CheckIn)
+		}
+	}
 }
 
 func TestTimesheets_PersistAcrossOpen(t *testing.T) {

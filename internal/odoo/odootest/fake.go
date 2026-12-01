@@ -46,7 +46,13 @@ type Fake struct {
 	Deleted  []int64
 	Closed   bool
 	EditedIn *time.Time
+
+	// AttWarning is what AttendanceWarning returns.
+	AttWarning string
 }
+
+// AttendanceWarning implements odoo.Client.
+func (f *Fake) AttendanceWarning() (string, error) { return f.AttWarning, nil }
 
 var _ odoo.Client = (*Fake)(nil)
 

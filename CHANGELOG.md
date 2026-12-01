@@ -8,6 +8,24 @@ release. See [Releases and docs](explanation/50-releases-and-docs.md).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Attendance on the wrong employee for users with several companies
+  (#134).** Since 0.9.2 attendance commands use the employee of the current
+  company, so a user whose attendance is kept on the employee of another
+  company saw no status, no records and could not clock out. The new
+  `[attendance]` table pins the employee (`employee_id = N`, or
+  `company = "NAME"`) for `clock status/list/in/out/add/edit`, `day`, the TUI
+  and the MCP tools; a pin that is not one of the user's employees is a
+  `config` error. With a pin on another employee than the one of the current
+  company, `clock in`/`clock out` without `--at` write the record over XML-RPC
+  at the current time (as `--at` does) instead of using Odoo's attendance
+  button, and need no login password. Without a pin, `whoami` and
+  `clock status` warn (stderr, or `warning` in the JSON) when another employee
+  has more recent attendance and name the setting. `whoami` shows the last
+  attendance of each employee (`last_attendance`) and marks the pinned one
+  (`pinned`).
+
 ## [0.10.0] - 2026-12-01
 
 ### Added

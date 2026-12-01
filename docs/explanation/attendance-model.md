@@ -23,6 +23,27 @@ That is why there are three ways to write:
   that has a record. Safe for backfilling.
 - `clock add` adds a record next to the existing ones and refuses overlaps.
 
+## Whose records: one employee of several
+
+Attendance belongs to an `hr.employee`, not to the user. A user employed in
+several companies has one employee record per company, and the records of
+each are separate. Every attendance command works with exactly one of them:
+
+1. the one pinned in [`[attendance]`](../reference/40-configuration.md#attendance)
+   (`employee_id` or `company`), if set;
+2. else the employee of the user's **current company**
+   (`res.users.employee_id`), which is also the one Odoo's attendance button
+   (the systray) acts on;
+3. else the first employee linked to the login.
+
+Rule 2 makes plain `clock in`/`clock out` and reading agree: the button toggles
+that record, and status reads it back. It fails a user whose attendance is kept
+on the record of another company: status and lists look empty. Pinning that
+record (rule 1) fixes reading, and since the button would still act on the
+other record, `clock in`/`clock out` then write the pinned record directly over
+XML-RPC, like `--at`. Without a pin, `whoami` and `clock status` compare the
+newest record of each employee and warn when another one is more recent.
+
 ## A record belongs to the day of its check-in
 
 A shift from 22:00 to 01:30 counts on the first day. `clock list` shows its

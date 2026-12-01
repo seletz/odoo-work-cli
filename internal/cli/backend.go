@@ -60,6 +60,10 @@ func loaderFor(flag, cfgFile string, needs config.Needs, setup setupFunc) func()
 		if backend == backendFake {
 			return fakeBackendSetup(cfgFile)
 		}
+		needs, err := attendanceNeeds(cfgFile, needs)
+		if err != nil {
+			return nil, nil, err
+		}
 		return setup(cfgFile, needs)
 	}
 }
@@ -94,4 +98,19 @@ func fakeAliases(cfgFile string) (config.Aliases, error) {
 		return nil, apperr.Wrap(apperr.KindConfig, err)
 	}
 	return file.Aliases, nil
+}
+
+// attendanceNeeds adapts needs to the [attendance] pin of the config files
+// (config.Needs.ForAttendance, #134). The files are read without secrets
+// or 1Password; a command that does not need the web session does not
+// read them here.
+func attendanceNeeds(cfgFile string, needs config.Needs) (config.Needs, error) {
+	if needs&config.NeedWeb == 0 {
+		return needs, nil
+	}
+	files, err := config.LoadFiles(cfgFile)
+	if err != nil {
+		return needs, apperr.Wrap(apperr.KindConfig, err)
+	}
+	return needs.ForAttendance(files.Config.Attendance), nil
 }

@@ -270,6 +270,9 @@ func SecretsHelp(cmd *cobra.Command) string {
 		if f := cmd.Annotations[SecretsAPIOnlyWith]; f != "" {
 			b.WriteString(" With --" + f + " only the API key secrets are needed.")
 		}
+		b.WriteString(" With an employee pinned in [attendance], the web secrets are resolved when configured but " +
+			"required only when the pinned employee is the one of the web session; otherwise the record is written " +
+			"over XML-RPC with the API key.")
 	}
 	if n&config.NeedWebOptional != 0 {
 		b.WriteString(" The login password (password, ODOO_WEB_PASSWORD) and totp_secret (ODOO_TOTP_SECRET) are resolved " +

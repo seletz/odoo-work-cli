@@ -37,18 +37,48 @@ attendance belongs to one of them. The CLI uses the one Odoo's attendance
 button uses: the employee of your **current company** in Odoo. Only if you
 have none there, it takes the first record linked to your login.
 
-`whoami` lists your records, marks the one in use (`used`) and the button's
-(`web`), and warns when there are several or the two differ. The demo user has
-one:
+`whoami` lists your records with their last attendance, marks the one in use
+(`used`), the button's (`web`) and a pinned one (`pinned`), and warns when
+there are several, the two differ, or another one has more recent attendance.
+The demo user has one:
 
 ```console
 $ odoo-work-cli whoami
 --8<-- "docs/assets/cli/whoami.txt"
 ```
 
-`clock status`
-and `clock list` show only the record in use. To work with another, switch
-your current (default) company in Odoo.
+`clock status`, `clock list`, `day` and the TUI show only the record in use.
+
+### Your attendance is on another record: pin it
+
+If your attendance is kept on the record of a company that is not your
+current one, `clock status` says "Not clocked in" although you are, and
+`clock list` is empty. `clock status` and `whoami` then warn:
+
+```
+Warning: employee #216 Pat, Company A has more recent attendance (check-in 2026-12-01 08:02) than #164 Pat, Company B, which attendance commands use; to use it, set [attendance] employee_id = 216 in the config
+```
+
+Pin the record in your config file, by ID or by company:
+
+```toml
+[attendance]
+employee_id = 216
+# or: company = "Company A"
+```
+
+From then on every attendance command, the TUI and the MCP tools use that
+record. `whoami` marks it `pinned`.
+
+Because Odoo's attendance button acts on the record of your current company,
+`clock in` and `clock out` do not use it for a pinned record of another
+company. They write the record over XML-RPC at the current time instead, as
+`--at` does: that needs the [officer right](#permissions), not your login
+password. If the pinned record *is* the one of your current company, they use
+the button as before.
+
+Instead of pinning, you can switch your current (default) company in Odoo to
+the one of the record.
 
 ## See what is recorded
 

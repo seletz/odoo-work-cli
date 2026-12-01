@@ -76,13 +76,21 @@ configured nowhere is `config`. Nothing reaches Odoo half-configured.
 | --- | --- |
 | `projects`, `tasks`, `entries`, `entries add`, `entries update`, `entries delete`, `entries import`, `timesheets`, `day`, `fields`, `whoami` | `api` |
 | `clock status`, `clock list`, `clock add`, `clock edit` | `api` |
-| `clock in`, `clock out` | `api`, `web` |
+| `clock in`, `clock out` | `api`, `web`; with an [`[attendance]`](#attendance) pin `web` is resolved when configured but required only when the pinned record is the one of your current company (see below) |
 | `clock in --at`, `clock out --at` | `api` (XML-RPC write, no web session) |
 | `tui` | `api`; `web` is resolved when configured but not required (only the clock toggle uses it) |
 | `mcp` | `api` and `web`, resolved once per server; each tool call checks what its command needs |
 | `doctor` | none: it reports every secret, see below |
 | `entries import --emit-batch` | none (offline) |
 | `config`, `llm`, `completion`, `mcp print` | none (offline) |
+
+The declaration is static, but whether `clock in`/`clock out` use the web
+session depends on the pin: Odoo tells which record is the one of your current
+company only after the CLI connected. So with a pin the web secrets are
+resolved if configured and not checked up front. When the pinned record is the
+web session's after all, the command fails before it changes anything, with
+`secrets_locked` or `config` as without a pin; otherwise it writes over
+XML-RPC and never needs them.
 
 `odoo-work-cli doctor` shows, per secret, whether it has a value and where it
 comes from (`env`, `op`, `config`, `none`), never the value, plus
@@ -114,6 +122,40 @@ infomeeting = "69/928"   # "PROJECT/TASK": a task of a project
 - The [fake backend](../how-to/70-test-without-odoo.md) reads `[aliases]`
   and [`[[mapping]]`](#mapping) from a file given with `--config`, and no other
   config.
+
+## `[attendance]` { #attendance }
+
+Pins the employee record that attendance commands use (`clock status`,
+`clock list`, `clock in`, `clock out`, `clock add`, `clock edit`, `day`, the
+TUI and the MCP tools). Odoo has one employee record per company a user is
+employed in; without a pin the CLI uses the one of your current company,
+which is the one Odoo's attendance button acts on.
+
+| Key | Meaning |
+| --- | --- |
+| `employee_id` | ID of the employee record, as `whoami` lists it |
+| `company` | name of a company (ignoring case): the record of that company |
+
+```toml
+[attendance]
+employee_id = 216
+```
+
+- Set one key, not both; a positive ID or a non-blank company. Anything else
+  is a `config` error at load time.
+- The pinned record must be one of yours. If it is not, or `company` matches
+  several, attendance commands fail with `config` and list your records;
+  `whoami` still runs and shows the problem as its warning.
+- If the pinned record is not the one of your current company, `clock in`
+  and `clock out` without `--at` do not use Odoo's attendance button (it
+  would act on the other record): they write the record over XML-RPC at the
+  current time, like `--at`, which needs the attendance officer right
+  ([permissions](../how-to/30-clock-in-out.md#permissions)) but no login
+  password. See [Secrets per command](#secrets-per-command).
+- Across config files the closer file's table replaces the other one as a
+  whole.
+
+[How to: users with several employee records](../how-to/30-clock-in-out.md#users-with-several-employee-records).
 
 ## `[hours]` { #hours }
 

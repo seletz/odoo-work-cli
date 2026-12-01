@@ -7,18 +7,34 @@ import (
 	"time"
 
 	"github.com/seletz/odoo-work-cli/internal/apperr"
+	"github.com/seletz/odoo-work-cli/internal/config"
 	goOdoo "github.com/skilld-labs/go-odoo"
 )
 
 // odooDatetimeFormat is the datetime format used by Odoo XML-RPC.
 const odooDatetimeFormat = "2006-01-02 15:04:05"
 
+// SetAttendance pins the employee attendance commands act on, from the
+// [attendance] table of the config (#134). The zero value keeps the
+// default: res.users.employee_id, see findEmployeeID.
+//
+// :param a: the [attendance] table
+func (x *XMLRPCClient) SetAttendance(a config.AttendanceConfig) {
+	x.attendance = a
+	x.pinned = nil
+}
+
 // findEmployeeID returns the hr.employee the authenticated user's attendance
-// belongs to: the one Odoo's systray controller acts on
-// (res.users.employee_id, the employee of the user's current company). Only
-// when that is empty, the first employee linked to the login is used. A user
-// can have an employee per company, so the two can differ (#119).
+// belongs to. With [attendance] set, that is the pinned employee (#134).
+// Otherwise it is the one Odoo's systray controller acts on
+// (res.users.employee_id, the employee of the user's current company); only
+// when that is empty, the first employee linked to the login is used. A
+// user can have an employee per company, so the two can differ (#119).
 func (x *XMLRPCClient) findEmployeeID() (int64, error) {
+	if x.attendance.Pinned() {
+		e, err := x.pinnedEmployee()
+		return e.ID, err
+	}
 	current, err := x.currentCompanyEmployee()
 	if err != nil {
 		return 0, err
@@ -37,8 +53,111 @@ func (x *XMLRPCClient) findEmployeeID() (int64, error) {
 	return linked[0].ID, nil
 }
 
+// pinnedEmployee resolves the [attendance] pin among the employees linked
+// to the login. The result is kept: the link does not change while the
+// client lives.
+//
+// :returns: the pinned employee, or a config error when it is not linked
+func (x *XMLRPCClient) pinnedEmployee() (UserEmployee, error) {
+	if x.pinned != nil {
+		return *x.pinned, nil
+	}
+	linked, err := x.linkedEmployees()
+	if err != nil {
+		return UserEmployee{}, err
+	}
+	e, err := matchPin(x.attendance, linked, x.login)
+	if err != nil {
+		return UserEmployee{}, err
+	}
+	x.pinned = &e
+	return e, nil
+}
+
+// pinError is a pin that matches no linked employee, or several. It is a
+// config error; whoami reports it as a warning.
+type pinError struct{ error }
+
+func (e pinError) Unwrap() error { return e.error }
+
+// matchPin finds the employee the pin names: by ID, or by the name of its
+// company (case-insensitive).
+//
+// :returns: the employee, or a pinError of kind config
+func matchPin(pin config.AttendanceConfig, linked []UserEmployee, login string) (UserEmployee, error) {
+	var matches []UserEmployee
+	for _, e := range linked {
+		if pin.EmployeeID != 0 && e.ID == pin.EmployeeID ||
+			pin.EmployeeID == 0 && strings.EqualFold(strings.TrimSpace(e.Company), strings.TrimSpace(pin.Company)) {
+			matches = append(matches, e)
+		}
+	}
+	switch len(matches) {
+	case 1:
+		return matches[0], nil
+	case 0:
+		return UserEmployee{}, pinError{apperr.New(apperr.KindConfig,
+			"[attendance] %s is not an employee of user %q; the user's employees are: %s",
+			pinSetting(pin), login, describeEmployees(linked))}
+	default:
+		return UserEmployee{}, pinError{apperr.New(apperr.KindConfig,
+			"[attendance] %s matches %d employees (%s): set employee_id instead",
+			pinSetting(pin), len(matches), describeEmployees(matches))}
+	}
+}
+
+// pinSetting renders the pin as it is written in the config.
+func pinSetting(pin config.AttendanceConfig) string {
+	if pin.EmployeeID != 0 {
+		return fmt.Sprintf("employee_id = %d", pin.EmployeeID)
+	}
+	return fmt.Sprintf("company = %q", pin.Company)
+}
+
+// describeEmployees lists employees as "#ID name, company".
+func describeEmployees(employees []UserEmployee) string {
+	if len(employees) == 0 {
+		return "none"
+	}
+	parts := make([]string, 0, len(employees))
+	for _, e := range employees {
+		parts = append(parts, e.describe())
+	}
+	return strings.Join(parts, "; ")
+}
+
+// describe renders the employee as "#ID name, company".
+func (e UserEmployee) describe() string {
+	s := fmt.Sprintf("#%d %s", e.ID, e.Name)
+	if e.Company != "" {
+		s += ", " + e.Company
+	}
+	return s
+}
+
+// clockDirect reports whether clock in/out must write the record over
+// XML-RPC instead of toggling it through the web session: an employee is
+// pinned and it is not the one the web controller acts on, so the toggle
+// would change the attendance of the other employee (#134).
+func (x *XMLRPCClient) clockDirect() (bool, error) {
+	if !x.attendance.Pinned() {
+		return false, nil
+	}
+	pinned, err := x.pinnedEmployee()
+	if err != nil {
+		return false, err
+	}
+	web, err := x.currentCompanyEmployee()
+	if err != nil {
+		return false, err
+	}
+	return web.ID != pinned.ID, nil
+}
+
 // userEmployees lists the employee records of the user and marks the one
-// findEmployeeID resolves and the one the web controller acts on.
+// findEmployeeID resolves (Used, and Pinned with [attendance]) and the one
+// the web controller acts on. A pin that matches no employee is returned
+// as a pinError together with the list.
 func (x *XMLRPCClient) userEmployees() ([]UserEmployee, error) {
 	current, err := x.currentCompanyEmployee()
 	if err != nil {
@@ -48,29 +167,117 @@ func (x *XMLRPCClient) userEmployees() ([]UserEmployee, error) {
 	if err != nil {
 		return nil, err
 	}
-	if current.ID == 0 {
-		if len(employees) > 0 {
-			employees[0].Used = true
+	if current.ID != 0 {
+		i := slices.IndexFunc(employees, func(e UserEmployee) bool { return e.ID == current.ID })
+		if i < 0 {
+			employees = append(employees, current)
+			i = len(employees) - 1
 		}
-		return employees, nil
+		employees[i].WebController = true
 	}
-	i := slices.IndexFunc(employees, func(e UserEmployee) bool { return e.ID == current.ID })
-	if i < 0 {
-		employees = append(employees, current)
-		i = len(employees) - 1
+	used := -1
+	switch {
+	case x.attendance.Pinned():
+		pinned, err := matchPin(x.attendance, employees, x.login)
+		if err != nil {
+			return employees, err
+		}
+		used = slices.IndexFunc(employees, func(e UserEmployee) bool { return e.ID == pinned.ID })
+		employees[used].Pinned = true
+	case current.ID != 0:
+		used = slices.IndexFunc(employees, func(e UserEmployee) bool { return e.WebController })
+	case len(employees) > 0:
+		used = 0
 	}
-	employees[i].Used, employees[i].WebController = true, true
+	if used >= 0 {
+		employees[used].Used = true
+	}
 	return employees, nil
 }
 
+// fillLastAttendance reads the newest attendance record of each employee:
+// one search_read per employee, limited to one record. An employee whose
+// records cannot be read is left without one.
+func (x *XMLRPCClient) fillLastAttendance(employees []UserEmployee) {
+	for i := range employees {
+		criteria := goOdoo.NewCriteria().Add("employee_id", "=", employees[i].ID)
+		opts := goOdoo.NewOptions().
+			FetchFields("id", "employee_id", "check_in", "check_out", "worked_hours").
+			Limit(1).Add("order", "check_in desc")
+		records, err := x.searchReadRaw("hr.attendance", criteria, opts)
+		if err != nil || len(records) == 0 {
+			continue
+		}
+		if rec, err := parseAttendanceRecord(records[0]); err == nil {
+			employees[i].LastAttendance = rec
+		}
+	}
+}
+
+// AttendanceWarning reports, when no employee is pinned, another linked
+// employee with more recent attendance than the one attendance commands
+// use, and the [attendance] setting that pins it (#134). With a pin, or a
+// single employee, there is nothing to report and nothing is read.
+//
+// :returns: the warning, or ""
+func (x *XMLRPCClient) AttendanceWarning() (string, error) {
+	if x.attendance.Pinned() {
+		return "", nil
+	}
+	employees, err := x.userEmployees()
+	if err != nil {
+		return "", err
+	}
+	if len(employees) < 2 {
+		return "", nil
+	}
+	x.fillLastAttendance(employees)
+	return recentAttendanceWarning(employees), nil
+}
+
+// recentAttendanceWarning names the employee with the newest attendance
+// when that is not the used one and nothing is pinned.
+func recentAttendanceWarning(employees []UserEmployee) string {
+	i := slices.IndexFunc(employees, func(e UserEmployee) bool { return e.Used })
+	if i < 0 || employees[i].Pinned {
+		return ""
+	}
+	used := employees[i]
+	var newest *UserEmployee
+	for j := range employees {
+		e := &employees[j]
+		if e.Used || e.LastAttendance == nil {
+			continue
+		}
+		if used.LastAttendance != nil && !e.LastAttendance.CheckIn.After(used.LastAttendance.CheckIn) {
+			continue
+		}
+		if newest == nil || e.LastAttendance.CheckIn.After(newest.LastAttendance.CheckIn) {
+			newest = e
+		}
+	}
+	if newest == nil {
+		return ""
+	}
+	return fmt.Sprintf("employee %s has more recent attendance (check-in %s) than %s, which attendance commands use; "+
+		"to use it, set [attendance] employee_id = %d in the config",
+		newest.describe(), newest.LastAttendance.CheckIn.Local().Format("2006-01-02 15:04"),
+		used.describe(), newest.ID)
+}
+
 // EmployeeWarning describes why attendance may not behave as expected: the
-// employee records could not be read, the user has several, or the one the
-// CLI uses is not the one Odoo's attendance button acts on.
+// employee records could not be read, the [attendance] pin matches none,
+// the user has several, the one the CLI uses is not the one Odoo's
+// attendance button acts on, or another one has more recent attendance.
+// With a valid pin only a problem with the pin is reported.
 //
 // :returns: the warning, or "" when there is nothing to report
 func (u UserInfo) EmployeeWarning() string {
 	if u.EmployeeError != "" {
 		return "could not read the employee records: " + u.EmployeeError
+	}
+	if u.PinError != "" {
+		return u.PinError
 	}
 	var used UserEmployee
 	for _, e := range u.Employees {
@@ -78,12 +285,18 @@ func (u UserInfo) EmployeeWarning() string {
 			used = e
 		}
 	}
+	if used.Pinned {
+		return ""
+	}
 	var warnings []string
 	if used.ID != 0 && !used.WebController {
 		warnings = append(warnings, fmt.Sprintf("res.users.employee_id is empty (no employee in your current company): Odoo's attendance button has no employee to act on, but attendance commands read ID %d", used.ID))
 	}
 	if len(u.Employees) > 1 {
 		warnings = append(warnings, fmt.Sprintf("%d employee records are linked to this user: attendance commands use only ID %d (%s) and do not show records of the others", len(u.Employees), used.ID, used.Name))
+	}
+	if w := recentAttendanceWarning(u.Employees); w != "" {
+		warnings = append(warnings, w)
 	}
 	return strings.Join(warnings, "; ")
 }
@@ -160,9 +373,18 @@ func (x *XMLRPCClient) attendanceToggle() error {
 }
 
 // ClockIn toggles attendance state to clocked-in via the Odoo web controller.
+// When the pinned employee is not the web controller's, it creates the
+// record over XML-RPC at the current time instead (ClockInAt, #134).
 // Returns the new attendance record ID. Returns an error if already clocked
 // in, and a conflict error if no record is running after the toggle (#119).
 func (x *XMLRPCClient) ClockIn() (int64, error) {
+	direct, err := x.clockDirect()
+	if err != nil {
+		return 0, err
+	}
+	if direct {
+		return x.ClockInAt(time.Now())
+	}
 	if err := x.requireWebPassword(); err != nil {
 		return 0, err
 	}
@@ -194,9 +416,18 @@ func (x *XMLRPCClient) ClockIn() (int64, error) {
 }
 
 // ClockOut toggles attendance state to clocked-out via the Odoo web controller.
+// When the pinned employee is not the web controller's, it closes the
+// record over XML-RPC at the current time instead (ClockOutAt, #134).
 // Returns the completed record with worked_hours, or a conflict error if the
 // record is still running after the toggle (#119).
 func (x *XMLRPCClient) ClockOut() (*AttendanceRecord, error) {
+	direct, err := x.clockDirect()
+	if err != nil {
+		return nil, err
+	}
+	if direct {
+		return x.ClockOutAt(time.Now())
+	}
 	if err := x.requireWebPassword(); err != nil {
 		return nil, err
 	}

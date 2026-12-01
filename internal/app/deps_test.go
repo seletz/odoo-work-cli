@@ -94,6 +94,7 @@ func (s *stubClient) AttendanceStatus() (*odoo.AttendanceStatus, error) {
 	return nil, nil
 }
 
+func (s *stubClient) AttendanceWarning() (string, error) { return "", nil }
 func (s *stubClient) ListAttendance(time.Time, time.Time) ([]odoo.AttendanceRecord, error) {
 	return nil, nil
 }
