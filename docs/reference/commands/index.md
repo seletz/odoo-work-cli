@@ -44,6 +44,9 @@ with made-up data; nothing leaves the machine.
 
 ### Timesheets
 
+[`odoo-work-cli day`](odoo-work-cli-day.md)
+:   Summarize a day: attendance, timesheets and the unbooked time.
+
 [`odoo-work-cli entries`](odoo-work-cli-entries.md)
 :   List individual timesheet entries with full detail.
 
@@ -100,6 +103,9 @@ with made-up data; nothing leaves the machine.
 
 [`odoo-work-cli config install`](odoo-work-cli-config-install.md)
 :   Create a default config file in the platform config directory.
+
+[`odoo-work-cli doctor`](odoo-work-cli-doctor.md)
+:   Show which secrets can be resolved, without connecting to Odoo.
 
 [`odoo-work-cli fields`](odoo-work-cli-fields.md)
 :   Inspect Odoo model fields.
@@ -216,6 +222,9 @@ Error kinds (the kind field of the JSON error):
 
 `not_found`
 :   The record does not exist or is not visible.
+
+`ambiguous`
+:   A project or task name matches several records; the JSON error lists them as candidates, with their company.
 
 `validation`
 :   Invalid input: unknown flag, bad argument, malformed date, time or hours, a time in the future, an unknown project.

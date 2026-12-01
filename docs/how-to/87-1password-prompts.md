@@ -18,7 +18,11 @@ Secrets in `[op_secrets]` are resolved with one `op inject` call.
 | `odoo-work-cli mcp --secrets eager` | one per server process, at server start |
 
 An agent that runs `odoo-work-cli whoami --json` three times causes three
-calls. The MCP server keeps the resolved secrets for its lifetime, even when
+calls (when a secret it needs is not in the environment). Each command asks
+only for the secrets it needs: reads and `--at` writes the `api` group,
+`clock in` and `clock out` without `--at` also the login password and TOTP
+secret ([Secrets per command](../reference/40-configuration.md#secrets-per-command)).
+With the `api` group in the environment, reads never prompt. The MCP server keeps the resolved secrets for its lifetime, even when
 the Odoo login fails; only an `auth` error makes it resolve again, once.
 
 1Password's app integration authorizes per process and terminal, so each new
@@ -26,6 +30,20 @@ process without an approved terminal can prompt. See the
 [1Password CLI documentation](https://developer.1password.com/docs/cli/app-integration/)
 for how approval and its timeout work. odoo-work-cli does not cache secrets
 across processes, on disk or in a keychain.
+
+## Check before you start
+
+```bash
+odoo-work-cli doctor
+odoo-work-cli doctor --require web --json   # fails with secrets_locked while locked
+```
+
+`doctor` asks 1Password once and reports, per secret, its source (`env`,
+`op`, `config`, `none`) and whether it resolved, never the value. With a
+locked 1Password it still exits 0 and shows `locked`; `--require api|web`
+turns that into an error. Over MCP, the `doctor` tool is the one prompt of
+the session: when 1Password answers, the server keeps the secrets for all
+later calls.
 
 ## Setups
 

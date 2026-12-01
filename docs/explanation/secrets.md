@@ -36,10 +36,39 @@ password    = "op://Employee/odoo/password"
 totp_secret = "op://Employee/odoo/totp_secret"
 ```
 
-At startup, if the `op` CLI is installed, the CLI resolves all references in
+At startup, if the `op` CLI is installed, the CLI resolves the references in
 one `op inject` call (a shell-out, no library). It asks only for the fields
-that no environment variable sets, so with a complete environment `op` is not
-called at all. Values without `op://` are used as they are.
+the command needs (see [Secrets per command](../reference/40-configuration.md#secrets-per-command))
+and that no environment variable sets: `entries` never asks for the login
+password, and with the API key in the environment it does not call `op` at
+all. Values without `op://` are used as they are, also without the `op` CLI.
+
+## Checked before anything connects
+
+Each command declares what it needs: `api` (the API key and the server
+coordinates) or, for `clock in` and `clock out` without `--at`, also `web`
+(the login password, and the TOTP secret with 2FA). After resolving, the
+command checks that each of them has a value, before its first Odoo call.
+A reference 1Password cannot deliver (locked, or no `op` CLI on PATH) is
+`secrets_locked`, a secret configured nowhere is `config`, naming the
+environment variable. So a command either has what it
+needs or fails up front; it never gets halfway, for example to a web login
+without a password.
+
+`odoo-work-cli doctor` shows the state of every secret without connecting
+and without printing a value. An agent can call `doctor --require web` once
+before a series of bookings and ask you to unlock 1Password then, instead of
+failing in the middle.
+
+## Why calls in a row can differ
+
+Every CLI call is its own process and makes its own `op inject` call, with
+its own 5 second budget. While the 1Password unlock or approval prompt is
+open, the calls that run out of time fail with `secrets_locked`; once you
+unlock, the next ones succeed. A loop over four days can therefore report
+`secrets_locked` for the first two and data for the last two. That is not
+one command needing more than another: they all need the same `api` group.
+The MCP server avoids it: it resolves once and keeps the secrets.
 
 ## Why it fails fast when 1Password is locked
 

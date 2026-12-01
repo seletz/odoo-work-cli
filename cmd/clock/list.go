@@ -42,9 +42,13 @@ func resolveListRange(dateStr, weekStr string, now time.Time) (time.Time, time.T
 	return day, day.AddDate(0, 0, 1), nil
 }
 
-// formatCheckOut renders a check-out time. A check-out on a later calendar
-// day than the check-in (an overnight record) carries its date.
-func formatCheckOut(rec *odoo.AttendanceRecord) string {
+// FormatCheckOut renders a check-out time. A check-out on a later calendar
+// day than the check-in (an overnight record) carries its date; a running
+// record shows "--:--".
+//
+// :param rec: the record
+// :returns: the text
+func FormatCheckOut(rec *odoo.AttendanceRecord) string {
 	if rec.CheckOut == nil {
 		return "--:--"
 	}
@@ -87,7 +91,7 @@ func writeListTable(w io.Writer, records []odoo.AttendanceRecord, now time.Time)
 		if r.CheckOut == nil {
 			dur += " (running)"
 		}
-		_, _ = fmt.Fprintf(w, "%-7d %-16s %-16s %s\n", r.ID, r.CheckIn.Local().Format(dayTimeLayout), formatCheckOut(r), dur)
+		_, _ = fmt.Fprintf(w, "%-7d %-16s %-16s %s\n", r.ID, r.CheckIn.Local().Format(dayTimeLayout), FormatCheckOut(r), dur)
 	}
 	_, err := fmt.Fprintf(w, "\nTotal: %s\n", tui.FormatHours(total))
 	return err
@@ -113,6 +117,7 @@ before 'clock edit' to see what is already recorded.
   # One day as JSON
   odoo-work-cli clock list --date 2026-04-08 --json`,
 		Annotations: map[string]string{
+			manual.Secrets:  "api",
 			manual.Synopsis: "odoo-work-cli clock list [--date YYYY-MM-DD | --week YYYY-Www] [--json | --format FORMAT]",
 			manual.Output: `The columns ID, Check In, Check Out (with the date if it is on a later
 day, --:-- while running) and Duration (H:MM, "(running)" for a running

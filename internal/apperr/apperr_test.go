@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"reflect"
 	"strings"
 	"syscall"
 	"testing"
@@ -105,6 +106,7 @@ func TestKinds_AreStableStrings(t *testing.T) {
 		KindNetwork:       "network",
 		KindConfig:        "config",
 		KindSecretsLocked: "secrets_locked",
+		KindAmbiguous:     "ambiguous",
 		KindInternal:      "internal",
 	}
 	for k, s := range want {
@@ -160,5 +162,20 @@ func TestWithDetails_KeepsKindAndMessage(t *testing.T) {
 	err := WithDetails(New(KindConflict, "boom"), []Detail{{Line: 1, Message: "m"}})
 	if KindOf(err) != KindConflict || err.Error() != "boom" {
 		t.Errorf("got kind %q message %q", KindOf(err), err.Error())
+	}
+}
+
+func TestCandidatesOf(t *testing.T) {
+	cands := []Candidate{{ID: 1, Name: "a"}, {ID: 2, Name: "b"}}
+	err := &Error{Kind: KindAmbiguous, Msg: "x", Candidates: cands}
+	for _, e := range []error{err, fmt.Errorf("ctx: %w", err), Wrapf(KindAmbiguous, err, "ctx")} {
+		if got := CandidatesOf(e); !reflect.DeepEqual(got, cands) {
+			t.Errorf("CandidatesOf(%v) = %v", e, got)
+		}
+	}
+	for _, e := range []error{nil, errors.New("plain"), New(KindNotFound, "x")} {
+		if got := CandidatesOf(e); got != nil {
+			t.Errorf("CandidatesOf(%v) = %v, want nil", e, got)
+		}
 	}
 }

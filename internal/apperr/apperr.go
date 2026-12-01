@@ -35,6 +35,8 @@ type Error struct {
 	// Details are optional per-item findings, e.g. one per invalid line of
 	// a batch; they become the "details" of the JSON error envelope.
 	Details []Detail
+	// Candidates are the records a KindAmbiguous error chose between.
+	Candidates []Candidate
 }
 
 // Detail is one finding of an error that concerns several items, such as
@@ -73,6 +75,33 @@ func DetailsOf(err error) []Detail {
 		}
 		if len(e.Details) > 0 {
 			return e.Details
+		}
+		err = e.Err
+	}
+	return nil
+}
+
+// Candidate is a record an ambiguous name matched. It is part of the JSON
+// error envelope.
+type Candidate struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	// Company and CompanyID tell same-named records of different companies
+	// apart; absent for a record without a company.
+	Company   string `json:"company,omitempty"`
+	CompanyID int64  `json:"company_id,omitempty"`
+}
+
+// CandidatesOf returns the candidates of the first error in err's chain
+// that has any.
+//
+// :param err: the error
+// :returns: the candidates, nil if there are none
+func CandidatesOf(err error) []Candidate {
+	var e *Error
+	for errors.As(err, &e) {
+		if len(e.Candidates) > 0 {
+			return e.Candidates
 		}
 		err = e.Err
 	}

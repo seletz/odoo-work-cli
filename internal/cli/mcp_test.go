@@ -23,14 +23,27 @@ type mcpSession struct {
 	id int
 }
 
+// readyResult wraps cfg in a discovery result whose secrets are all
+// resolved, as after a successful 1Password call.
+func readyResult(cfg *config.Config) *config.DiscoverResult {
+	rep := &config.SecretReport{OP: config.OPOK}
+	for _, s := range config.AllSecrets() {
+		rep.Secrets = append(rep.Secrets, config.SecretStatus{Secret: s, Source: config.SourceOP, Resolved: true})
+	}
+	return &config.DiscoverResult{Config: cfg, Secrets: rep}
+}
+
 // stagesOf adapts a one-piece setup for tests that never reach it.
 func stagesOf(setup setupFunc) mcpSetup {
 	var client odoo.Client
 	return mcpSetup{
-		loadConfig: func(f string) (*config.Config, error) {
-			c, cl, err := setup(f)
+		loadConfig: func(f string) (*config.DiscoverResult, error) {
+			c, cl, err := setup(f, config.NeedAPI|config.NeedWeb)
 			client = cl
-			return c, err
+			if err != nil {
+				return nil, err
+			}
+			return readyResult(c), nil
 		},
 		newClient: func(*config.Config) (odoo.Client, error) { return client, nil },
 	}
@@ -92,7 +105,7 @@ func fakeSession(t *testing.T, readOnly bool) *mcpSession {
 }
 
 var (
-	readTools  = []string{"whoami", "projects", "tasks", "entries", "timesheets", "clock_status", "clock_list"}
+	readTools  = []string{"whoami", "doctor", "projects", "tasks", "entries", "timesheets", "clock_status", "clock_list", "day"}
 	writeTools = []string{"entries_add", "entries_add_batch", "entries_update", "entries_delete", "clock_in", "clock_out", "clock_add", "clock_edit"}
 )
 
@@ -316,6 +329,9 @@ func TestMCPEveryTool(t *testing.T) {
 		{"clock_add", map[string]any{"date": "2026-01-09", "in": "08:00", "out": "12:00"}},
 		{"clock_edit", map[string]any{"date": "2026-01-12", "in": "09:00", "out": "17:00", "create_only": true}},
 		{"clock_list", map[string]any{"week": "2026-W03"}},
+		{"day", map[string]any{"date": "2026-01-09"}},
+		{"day", map[string]any{"since": "2026-01-05", "until": "2026-01-09"}},
+		{"day", map[string]any{"week": "2026-W02", "totals": true, "skip_empty": true}},
 		{"entries_delete", map[string]any{"id": created.ID}},
 	}
 	for _, c := range calls {
@@ -384,14 +400,14 @@ type stageProbe struct {
 
 func (p *stageProbe) stages() mcpSetup {
 	return mcpSetup{
-		loadConfig: func(string) (*config.Config, error) {
+		loadConfig: func(string) (*config.DiscoverResult, error) {
 			p.cfgCalls++
 			if p.locked {
 				return nil, apperr.New(apperr.KindSecretsLocked, "1Password is locked")
 			}
 			cfg := &config.Config{}
 			cfg.ApplyDefaults()
-			return cfg, nil
+			return readyResult(cfg), nil
 		},
 		newClient: func(*config.Config) (odoo.Client, error) {
 			p.clientCalls++
@@ -576,7 +592,7 @@ func TestMCPCommandOverStdio(t *testing.T) {
 		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
 		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"whoami","arguments":{}}}`,
 	}, "\n") + "\n"
-	root, _ := newRootCmd(noSetup(t))
+	root, _ := newRootCmd(hooks{setup: noSetup(t)})
 	var out bytes.Buffer
 	root.SetIn(strings.NewReader(in))
 	root.SetOut(&out)
@@ -619,5 +635,25 @@ func TestMCPPrint(t *testing.T) {
 	_, out, _ = execute(t, noSetup(t), "mcp", "print", "--command", "--read-only")
 	if got := strings.TrimSpace(string(out)); got != "claude mcp add --scope user odoo-work-cli -- odoo-work-cli mcp --read-only" {
 		t.Errorf("command = %q", got)
+	}
+}
+
+// TestMCPDayRangeOptions: week, totals and skip_empty reach the command.
+func TestMCPDayRangeOptions(t *testing.T) {
+	s := fakeSession(t, true)
+	var week []json.RawMessage
+	s.mustCall("day", map[string]any{"week": "2026-W02"}, &week)
+	if len(week) != 7 {
+		t.Errorf("week has %d days, want 7", len(week))
+	}
+	var got struct {
+		Days  []json.RawMessage `json:"days"`
+		Total *struct {
+			AttendedMinutes *int64 `json:"attended_minutes"`
+		} `json:"total"`
+	}
+	s.mustCall("day", map[string]any{"week": "2026-W02", "totals": true, "skip_empty": true}, &got)
+	if got.Days == nil || len(got.Days) != 0 || got.Total == nil || got.Total.AttendedMinutes == nil {
+		t.Errorf("empty week with totals = %+v", got)
 	}
 }

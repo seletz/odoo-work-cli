@@ -30,11 +30,12 @@ const mcpInstructions = `Odoo 17 timesheets (project/task bookings) and attendan
 	`Every tool runs the odoo-work-cli command of the same name with --json and returns its JSON unchanged; ` +
 	`the JSON fields are those of the CLI (see odoo-work-cli llm --skill). ` +
 	`Look IDs up, never guess them: projects (search) and tasks for project and task IDs, entries for entry IDs, clock_list for attendance IDs. ` +
+	`entries_add, entries_update and tasks also take project and task by name: an ID, a configured alias or a part of the name. The written entry says in resolved_by how each was resolved (id, alias, exact, substring). ` +
 	`Before you book, propose with entries_add dry_run=true (it resolves project and task and lists duplicates without writing), show the user, then call entries_add without dry_run; for several entries (a whole day) use entries_add_batch the same way. ` +
-	`Check state before writing (entries with date, clock_list) and ask the user before every tool that writes, above all entries_update, entries_delete and clock_edit, which overwrite or remove data. ` +
+	`Check state before writing (day or entries with date, clock_list) and ask the user before every tool that writes, above all entries_update, entries_delete and clock_edit, which overwrite or remove data. ` +
 	`A failed call is a tool result with isError true and {"error":{"kind":…,"message":…}}: branch on kind. ` +
-	`validation: fix the arguments; not_found: look the ID up again; conflict: re-read the state (clock_status, clock_list) and decide; ` +
-	`secrets_locked: stop and ask the user to unlock 1Password; auth, config, access_denied: ask the user; network: retry once. Never retry a write in a loop. ` +
+	`validation: fix the arguments; not_found: look the ID or name up again; ambiguous: the name matches several candidates (id, name, company in error.candidates), ask the user which one and pass its ID; conflict: re-read the state (clock_status, clock_list) and decide; ` +
+	`secrets_locked: stop and ask the user to unlock 1Password (doctor shows which secrets are missing, without values); auth, config, access_denied: ask the user; network: retry once. Never retry a write in a loop. ` +
 	`Results over 32 KiB come in pages: the second content item has next.cursor; pass it as cursor with the same other arguments.`
 
 // pagingNote ends the description of every list tool.
@@ -45,8 +46,11 @@ var (
 		Description: "next.cursor from the second content block of the previous page of the same call; omit for the first page"}
 	pWeek  = mcp.Param{Name: "week", Type: "string", Description: "ISO week, e.g. 2026-W10 (default: the current week)"}
 	pHours = mcp.Param{Name: "hours", Type: "string", Number: true, Description: "hours worked: a number (2.5) or H:MM (\"2:30\")"}
-	pDry   = mcp.Param{Name: "dry_run", Type: "boolean", Description: "resolve and validate, print the entry that would be written and its duplicates, write nothing"}
-	pAt    = mcp.Param{Name: "at", Type: "string", Description: "a past time (HH:MM or YYYY-MM-DD HH:MM) instead of now; needs attendance officer rights"}
+	// A reference may be given as a number: an ID.
+	pProjectRef = mcp.Param{Name: "project", Type: "string", Number: true, Description: "the project by ID, configured alias (wins over a name) or a part of its name (one match); instead of project_id"}
+	pTaskRef    = mcp.Param{Name: "task", Type: "string", Number: true, Description: "the task by ID, configured alias or a part of its name, matched within the project; instead of task_id"}
+	pDry        = mcp.Param{Name: "dry_run", Type: "boolean", Description: "resolve and validate, print the entry that would be written and its duplicates, write nothing"}
+	pAt         = mcp.Param{Name: "at", Type: "string", Description: "a past time (HH:MM or YYYY-MM-DD HH:MM) instead of now; needs attendance officer rights"}
 )
 
 // mcpTools is the tool interface of `odoo-work-cli mcp`: each tool is one
@@ -65,6 +69,10 @@ func mcpTools() []mcp.Tool {
 	return []mcp.Tool{
 		read(mcp.Tool{Name: "whoami", Title: "Current Odoo user", Command: []string{"whoami"},
 			Description: "The Odoo user the server acts as: id, name, login, email, company, and its employee records (used: attendance acts on it; web_controller: Odoo's attendance button does) with a warning when they are ambiguous. Same JSON as `odoo-work-cli whoami --json`."}),
+		read(mcp.Tool{Name: "doctor", Title: "Secrets check", Command: []string{"doctor"},
+			Description: "Which secrets are resolvable and from where (env, op, config), without connecting to Odoo and without values; ready.api (every Odoo tool) and ready.web (clock_in/clock_out without at). " +
+				"Call it before a series of writes: if a group is not ready because 1Password is locked (op.state locked), ask the user to unlock once. Same JSON as `odoo-work-cli doctor --json`.",
+			Params: []mcp.Param{{Name: "require", Type: "string", Description: "api or web: fail with secrets_locked or config instead of reporting when that group is not ready"}}}),
 		read(mcp.Tool{Name: "projects", Title: "List projects", Command: []string{"projects"}, Units: []string{""},
 			Description: "Projects (with the configured filters), with id, name, customer, company, stage. Use search to find the project ID to book on. Same JSON as `odoo-work-cli projects --json`." + pagingNote,
 			Params: []mcp.Param{pCursor,
@@ -73,14 +81,15 @@ func mcpTools() []mcp.Tool {
 			Description: "Tasks with id, name, project_id, project, stage; of one project with project_id. Same JSON as `odoo-work-cli tasks --json`." + pagingNote,
 			Params: []mcp.Param{pCursor,
 				{Name: "project_id", Type: "integer", Positional: true, Description: "only tasks of this project"},
+				pProjectRef,
 				{Name: "search", Type: "string", Description: "only tasks whose name contains this text (case-insensitive)"}}}),
 		read(mcp.Tool{Name: "entries", Title: "List timesheet entries", Command: []string{"entries"}, Units: []string{""},
 			Narrow:      "a single date instead of a week, or a project, task or status filter",
 			Description: "The user's timesheet entries of one week (default: the current one) or one date, with id, date, project, task, description, hours, status. Same JSON as `odoo-work-cli entries --json`." + pagingNote,
 			Params: []mcp.Param{pCursor, pWeek,
 				{Name: "date", Type: "string", Description: "one day, YYYY-MM-DD (overrides week)"},
-				{Name: "project", Type: "string", Description: "only entries whose project name contains this text (case-insensitive)"},
-				{Name: "task", Type: "string", Description: "only entries whose task name contains this text (case-insensitive)"},
+				{Name: "project", Type: "string", Number: true, Description: "only entries whose project name contains this text (case-insensitive); a number is a project ID, a configured alias stands for its IDs"},
+				{Name: "task", Type: "string", Number: true, Description: "only entries whose task name contains this text (case-insensitive); a number is a task ID, a configured alias stands for its task"},
 				{Name: "status", Type: "string", Description: "only entries with this validation status, e.g. draft or validated"}}}),
 		read(mcp.Tool{Name: "timesheets", Title: "Weekly timesheet", Command: []string{"timesheets"}, Units: []string{""},
 			Description: "All timesheet entries of one ISO week (default: the current one). Same JSON as `odoo-work-cli timesheets --json`." + pagingNote,
@@ -92,12 +101,24 @@ func mcpTools() []mcp.Tool {
 			Params: []mcp.Param{pCursor,
 				{Name: "date", Type: "string", Description: "the day, YYYY-MM-DD (default today); not together with week"},
 				{Name: "week", Type: "string", Description: "an ISO week, e.g. 2026-W10; not together with date"}}}),
+		read(mcp.Tool{Name: "day", Title: "Day summary", Command: []string{"day"}, Units: []string{"", "days", "groups"},
+			Narrow:      "a single date, a shorter range or skip_empty",
+			Description: "One day (default today) in one call: attendance periods, timesheet entries grouped by project and task, attended_hours, booked_hours, unbooked_hours (attended minus booked) and overbooked (true when that is negative). Check it before and after booking. With since or week: an array with one such object per day, to find forgotten days and double bookings; with totals: {days, total}. Same JSON as `odoo-work-cli day --json`." + pagingNote,
+			Params: []mcp.Param{pCursor,
+				{Name: "date", Type: "string", Description: "the day, YYYY-MM-DD (default today); not together with since, until or week"},
+				{Name: "since", Type: "string", Description: "first day of a range, YYYY-MM-DD; the result is then an array of days"},
+				{Name: "until", Type: "string", Description: "last day of the range, YYYY-MM-DD (default today); needs since; at most 366 days"},
+				{Name: "week", Type: "string", Description: "an ISO week, e.g. 2026-W10, as a range from Monday to Sunday; not together with date, since or until"},
+				{Name: "totals", Type: "boolean", Description: "needs since or week: return {days, total}, with the summed attended, booked and unbooked time in total"},
+				{Name: "skip_empty", Type: "boolean", Description: "needs since or week: leave out days without periods and entries"}}}),
 
 		write(mcp.Tool{Name: "entries_add", Title: "Book a timesheet entry", Command: []string{"entries", "add"},
-			Description: "Create a timesheet entry and return it. With dry_run=true nothing is written: the entry that would be created comes back with dry_run true and the duplicates (same day, project, task and description). Propose with dry_run first. Same JSON as `odoo-work-cli entries add --json`.",
+			Description: "Create a timesheet entry and return it. Name the project (project or project_id) and, optionally, its task (task or task_id); resolved_by in the result says how each was resolved, and a configured alias wins over an exact name. With dry_run=true nothing is written: the entry that would be created comes back with dry_run true and the duplicates (same day, project, task and description). Propose with dry_run first. Same JSON as `odoo-work-cli entries add --json`.",
 			Params: []mcp.Param{
-				{Name: "project_id", Type: "integer", Required: true, Description: "project ID (from projects)"},
+				{Name: "project_id", Type: "integer", Description: "project ID (from projects)"},
+				pProjectRef,
 				{Name: "task_id", Type: "integer", Description: "task ID of that project (from tasks)"},
+				pTaskRef,
 				{Name: "date", Type: "string", Description: "YYYY-MM-DD (default today)"},
 				withRequired(pHours),
 				{Name: "description", Type: "string", Required: true, Description: "what was done"},
@@ -117,7 +138,9 @@ func mcpTools() []mcp.Tool {
 			Params: []mcp.Param{
 				{Name: "id", Type: "integer", Required: true, Positional: true, Description: "entry ID (from entries)"},
 				{Name: "project_id", Type: "integer", Description: "new project ID"},
+				pProjectRef,
 				{Name: "task_id", Type: "integer", Description: "new task ID"},
+				pTaskRef,
 				{Name: "date", Type: "string", Description: "new date, YYYY-MM-DD"},
 				pHours,
 				{Name: "description", Type: "string", Description: "new description"},
@@ -182,55 +205,91 @@ type keepOpen struct{ odoo.Client }
 func (keepOpen) Close() {}
 
 // mcpSetup is the server's setup in two stages. Loading the config is the
-// stage that resolves 1Password references; creating the client is the
-// stage that logs in to Odoo. They are cached separately: secrets once op
-// succeeded, the client once the login succeeded.
+// stage that resolves 1Password references: all of them in one op call
+// (the tools of one server need both the API key and the web session),
+// recording a locked 1Password instead of failing, so the secrets that did
+// resolve can be used. Creating the client is the stage that logs in to
+// Odoo. They are cached separately: secrets once op answered, the client
+// once the login succeeded.
 type mcpSetup struct {
-	loadConfig func(cfgFile string) (*config.Config, error)
+	loadConfig func(cfgFile string) (*config.DiscoverResult, error)
 	newClient  func(cfg *config.Config) (odoo.Client, error)
 }
 
-// mcpStages is the real two-stage setup.
-var mcpStages = mcpSetup{loadConfig: loadKindedConfig, newClient: newClient}
+// mcpStages is the real setup.
+var mcpStages = mcpSetup{loadConfig: inspectKinded, newClient: newClient}
 
 // sharedState caches the resolved config and the client for the life of
 // the MCP server.
 type sharedState struct {
 	mu     sync.Mutex
 	stages mcpSetup
-	cfg    *config.Config
+	res    *config.DiscoverResult
 	client odoo.Client
 }
 
-// setup is the setupFunc of every tool call. A failed config stage
-// (1Password locked) is not kept; a failed client stage keeps the config,
-// so a network error never costs another op call.
-func (st *sharedState) setup(cfgFile string) (*config.Config, odoo.Client, error) {
+// setup is the setupFunc of every tool call. Before the client stage each
+// call checks the secrets its command needs, so a command never logs in
+// without them (#124). A failed client stage keeps the config, so a
+// network error never costs another op call.
+func (st *sharedState) setup(cfgFile string, needs config.Needs) (*config.Config, odoo.Client, error) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	if err := st.loadLocked(cfgFile); err != nil {
+	if err := st.loadLocked(cfgFile, needs); err != nil {
+		return nil, nil, err
+	}
+	if err := st.res.Secrets.Check(needs); err != nil {
 		return nil, nil, err
 	}
 	if st.client == nil {
-		cl, err := st.stages.newClient(st.cfg)
+		cl, err := st.stages.newClient(st.res.Config)
 		if err != nil {
 			return nil, nil, err
 		}
 		st.client = cl
 	}
-	return st.cfg, keepOpen{st.client}, nil
+	return st.res.Config, keepOpen{st.client}, nil
 }
 
-func (st *sharedState) loadLocked(cfgFile string) error {
-	if st.cfg != nil {
+// loadLocked loads the config unless the cached one serves needs or is
+// final. A cached load in which 1Password was locked (or failed) serves
+// the calls whose secrets did resolve without asking 1Password again; a
+// call that needs one of the locked secrets loads again, one op call, so
+// unlocking 1Password helps without a restart. A failed load is not kept.
+func (st *sharedState) loadLocked(cfgFile string, needs config.Needs) error {
+	if st.res != nil && (st.res.Secrets.Check(needs) == nil || complete(st.res)) {
 		return nil
 	}
-	cfg, err := st.stages.loadConfig(cfgFile)
+	res, err := st.stages.loadConfig(cfgFile)
 	if err != nil {
 		return err
 	}
-	st.cfg = cfg
+	st.res = res
 	return nil
+}
+
+// complete reports whether 1Password answered in res (or was not needed):
+// loading again cannot change it.
+func complete(res *config.DiscoverResult) bool {
+	op := res.Secrets.OP
+	return op != config.OPLocked && op != config.OPError
+}
+
+// inspect is doctor's inspectFunc: the cached load if it is complete,
+// else a new load, which is kept for the next calls. So doctor at the
+// start of a session is the one 1Password prompt.
+func (st *sharedState) inspect(cfgFile string) (*config.DiscoverResult, error) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if st.res != nil && complete(st.res) {
+		return st.res, nil
+	}
+	res, err := st.stages.loadConfig(cfgFile)
+	if err != nil {
+		return nil, err
+	}
+	st.res = res
+	return res, nil
 }
 
 // resolve loads the config now (eager secrets), ignoring a failure: the
@@ -238,7 +297,7 @@ func (st *sharedState) loadLocked(cfgFile string) error {
 func (st *sharedState) resolve(cfgFile string) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	_ = st.loadLocked(cfgFile)
+	_ = st.loadLocked(cfgFile, config.NeedAPI|config.NeedWeb)
 }
 
 // reset drops config and client, so the next call resolves secrets and
@@ -246,7 +305,7 @@ func (st *sharedState) resolve(cfgFile string) {
 func (st *sharedState) reset() {
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	st.cfg = nil
+	st.res = nil
 	st.dropClientLocked()
 }
 
@@ -304,7 +363,8 @@ func newMCPServer(global []string, stages mcpSetup, readOnly, eager bool) (*mcp.
 	}
 	runCLI := func(_ context.Context, argv []string) (string, bool) {
 		var out bytes.Buffer
-		code, err := runErr(append(slices.Clone(global), argv...), &out, io.Discard, st.setup)
+		code, err := runHooks(append(slices.Clone(global), argv...), &out, io.Discard,
+			hooks{setup: st.setup, inspect: st.inspect})
 		if err != nil && apperr.KindOf(err) == apperr.KindAuth {
 			st.reset()
 		}
@@ -360,8 +420,8 @@ tools/list and tools/call. There is no port and no daemon. Protocol revisions
 
 Every tool is one command of this CLI. A call runs that command in-process
 with --json, so validation, output fields and error kinds are exactly those of
-the CLI. Read tools: whoami, projects, tasks, entries, timesheets,
-clock_status, clock_list. Write tools: entries_add, entries_add_batch,
+the CLI. Read tools: whoami, doctor, projects, tasks, entries, timesheets,
+clock_status, clock_list, day. Write tools: entries_add, entries_add_batch,
 entries_update, entries_delete, clock_in, clock_out, clock_add, clock_edit.
 The tools carry the MCP annotations readOnlyHint, destructiveHint and
 idempotentHint; entries_add_batch, entries_update, entries_delete and
@@ -373,11 +433,16 @@ larger than 32 KiB come in pages; the second content item carries the cursor
 of the next page.
 
 Configuration and secrets load on the first tool call that needs them, not at
-start: the server starts and lists its tools even with 1Password locked, and
-such a call reports secrets_locked. The next call tries again. Once 1Password
-has answered, the resolved secrets are kept for the life of the server, even
-when the Odoo login fails (network), so 1Password is asked at most once; an
-auth error discards them and the next call resolves again. With
+start: the server starts and lists its tools even with 1Password locked. All
+secrets are resolved in one 1Password call; each tool call then checks the
+secrets its command needs before it connects. A call whose secrets are
+missing because 1Password is locked reports secrets_locked and the next such
+call asks 1Password again; calls whose secrets did resolve (for example the
+API key from the environment) work meanwhile. Once 1Password has answered,
+the resolved secrets are kept for the life of the server, even when the Odoo
+login fails (network), so 1Password is asked at most once; an auth error
+discards them and the next call resolves again. The doctor tool shows the
+state of every secret, and calling it first is the one 1Password prompt. With
 --secrets eager (or ODOO_WORK_CLI_MCP_SECRETS=eager) the secrets resolve at
 server start, so the 1Password prompt comes when the client starts; if that
 fails the server still starts and calls report secrets_locked. The connection
@@ -399,6 +464,7 @@ error stays empty.`,
   echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | odoo-work-cli mcp`,
 		Annotations: map[string]string{
 			manual.Group:          manual.GroupAgents,
+			manual.Secrets:        "api, web",
 			manual.StaticExamples: "true",
 			manual.Env:            strings.Join(append(manual.OdooEnv(), manual.MCPSecretsEnv), ", "),
 			manual.Output: "Only MCP protocol messages, one JSON-RPC 2.0 response per line on standard output. " +

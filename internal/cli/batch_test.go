@@ -409,6 +409,8 @@ func TestEntriesAddBatch_FlagConflicts(t *testing.T) {
 	}{
 		{"file and single-entry flags", []string{"--file", file, "--project-id", "3"}, "--file and --entries replace --project-id"},
 		{"file and entries", []string{"--file", file, "--entries", "[]"}, "--file and --entries"},
+		{"file and project name", []string{"--file", file, "--project", "Internal"}, "--project cannot be used with them"},
+		{"entries and task name", []string{"--entries", lineNoTask, "--task", "Meetings"}, "--task cannot be used with them"},
 		{"all-or-nothing without a batch", []string{"--project-id", "3", "--hours", "1", "--description", "x", "--all-or-nothing"}, "--all-or-nothing needs --file or --entries"},
 		{"single entry lacks flags", []string{"--project-id", "3"}, `required flag(s) "description", "hours" not set`},
 		{"missing file", []string{"--file", filepath.Join(t.TempDir(), "nope.jsonl")}, "nope.jsonl"},

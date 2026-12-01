@@ -19,6 +19,9 @@ const (
 	KindAccessDenied Kind = "access_denied"
 	// KindNotFound: the requested record does not exist or is not visible.
 	KindNotFound Kind = "not_found"
+	// KindAmbiguous: a name matches several records; the error lists the
+	// candidates (see Error.Candidates).
+	KindAmbiguous Kind = "ambiguous"
 	// KindValidation: invalid input — flags, arguments, or values Odoo
 	// rejected as a user error.
 	KindValidation Kind = "validation"
@@ -44,6 +47,7 @@ func Kinds() []Kind {
 		KindAuth,
 		KindAccessDenied,
 		KindNotFound,
+		KindAmbiguous,
 		KindValidation,
 		KindConflict,
 		KindNetwork,

@@ -61,6 +61,8 @@ type ErrorBody struct {
 	// Details are per-line findings of a batch (entries add --file);
 	// absent otherwise.
 	Details []apperr.Detail `json:"details,omitempty"`
+	// Candidates lists the records of an ambiguous name (kind ambiguous).
+	Candidates []apperr.Candidate `json:"candidates,omitempty"`
 }
 
 // ErrorEnvelope is the single JSON object printed on failure:
@@ -77,8 +79,9 @@ type ErrorEnvelope struct {
 // :param err: the error to render
 func WriteError(w io.Writer, f Format, err error) {
 	_ = encoder(w, f).Encode(ErrorEnvelope{Error: ErrorBody{
-		Kind:    apperr.KindOf(err),
-		Message: err.Error(),
-		Details: apperr.DetailsOf(err),
+		Kind:       apperr.KindOf(err),
+		Message:    err.Error(),
+		Details:    apperr.DetailsOf(err),
+		Candidates: apperr.CandidatesOf(err),
 	}})
 }

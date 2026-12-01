@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/pflag"
 
 	"github.com/seletz/odoo-work-cli/internal/apperr"
+	"github.com/seletz/odoo-work-cli/internal/config"
 	"github.com/seletz/odoo-work-cli/internal/manual"
 )
 
@@ -83,6 +84,17 @@ func documented(root *cobra.Command, fn func(c *cobra.Command)) {
 	walk(root)
 }
 
+// isCompletionTree reports whether c is cobra's completion command or one
+// of its shells.
+func isCompletionTree(c *cobra.Command) bool {
+	for ; c != nil; c = c.Parent() {
+		if isCompletion(c) {
+			return true
+		}
+	}
+	return false
+}
+
 func isCompletion(c *cobra.Command) bool {
 	return c.HasParent() && !c.Parent().HasParent() && c.Name() == "completion"
 }
@@ -132,6 +144,13 @@ func CheckDocumented(root *cobra.Command) []string {
 		if c.HasParent() && !c.Parent().HasParent() && !validGroup(c.Annotations[manual.Group]) {
 			missing = append(missing, fmt.Sprintf("Annotations[manual.Group] (its group in odoo-work-cli(1), one of: %s)",
 				strings.Join(manual.Groups(), ", ")))
+		}
+		if c.Runnable() && !manual.IsOffline(c) && !isCompletionTree(c) {
+			if v, ok := c.Annotations[manual.Secrets]; !ok {
+				missing = append(missing, "Annotations[manual.Secrets] (the secrets it needs before it connects: api, web, web-optional or none)")
+			} else if _, err := config.ParseNeeds(v); err != nil {
+				missing = append(missing, "a valid Annotations[manual.Secrets] ("+err.Error()+")")
+			}
 		}
 		c.NonInheritedFlags().VisitAll(func(f *pflag.Flag) {
 			if strings.TrimSpace(f.Usage) == "" {
@@ -200,6 +219,9 @@ func commandPage(c *cobra.Command) (*manPage, error) {
 	}
 	add("OUTPUT", out...)
 	add("ENVIRONMENT", envBlocks(c)...)
+	if text := manual.SecretsHelp(c); text != "" {
+		add("SECRETS", para(text))
+	}
 	add("FILES", fileBlocks(c)...)
 	add("EXIT STATUS", exitBlocks(c, manual.KindsOf(c))...)
 

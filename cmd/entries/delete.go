@@ -22,6 +22,7 @@ prompt and no undo. Odoo may refuse to delete validated entries (access_denied).
   # An unknown ID is a not_found error
   odoo-work-cli entries delete 999 --json`,
 		Annotations: map[string]string{
+			manual.Secrets: "api",
 			manual.Output:  "Prints \"Deleted entry ID\".\n\nWith --json the entry as it was before the deletion.",
 			manual.Schemas: "entry",
 			manual.Errors:  "not_found, access_denied",

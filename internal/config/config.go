@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"strings"
 
@@ -99,8 +100,9 @@ type Config struct {
 	Password    string `toml:"-"`
 	WebPassword string `toml:"-"`
 	TOTPSecret  string `toml:"-"`
-	// WebPasswordUnresolved is set by Discover when the web password is an
-	// op:// reference that could not be resolved.
+	// WebPasswordUnresolved is derived from the secret report by Discover:
+	// the web password is a requested op:// reference that 1Password could
+	// not deliver (SecretStatus.Unreachable).
 	WebPasswordUnresolved bool                   `toml:"-"`
 	OPSecrets             *OPSecrets             `toml:"op_secrets"`
 	Models                map[string]ModelConfig `toml:"models"`
@@ -108,6 +110,7 @@ type Config struct {
 	Keys                  KeysConfig             `toml:"keys"`
 	Bundesland            string                 `toml:"bundesland"`     // German federal state for holidays (e.g. "Bayern")
 	CompanyColors         map[string]string      `toml:"company_colors"` // company name → lipgloss color string
+	Aliases               Aliases                `toml:"aliases"`        // short name → "PROJECT" or "PROJECT/TASK" IDs
 }
 
 func (c *Config) OdooURL() string         { return c.URL }
@@ -171,7 +174,7 @@ func (c *Config) Validate() error {
 	if len(missing) > 0 {
 		return fmt.Errorf("missing required config fields: %s", strings.Join(missing, ", "))
 	}
-	return nil
+	return CheckAliases(c.Aliases)
 }
 
 // LoadFromTOML reads configuration from a TOML file.
@@ -265,6 +268,12 @@ func (c *Config) Merge(other *Config) {
 		for name, color := range other.CompanyColors {
 			c.CompanyColors[name] = color
 		}
+	}
+	if other.Aliases != nil {
+		if c.Aliases == nil {
+			c.Aliases = make(Aliases)
+		}
+		maps.Copy(c.Aliases, other.Aliases)
 	}
 	if other.Models != nil {
 		if c.Models == nil {

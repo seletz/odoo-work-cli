@@ -9,6 +9,7 @@ import (
 	"github.com/seletz/odoo-work-cli/internal/odoo"
 	"github.com/seletz/odoo-work-cli/internal/output"
 	"github.com/seletz/odoo-work-cli/internal/parsing"
+	"github.com/seletz/odoo-work-cli/internal/resolve"
 	"github.com/seletz/odoo-work-cli/internal/tui"
 )
 
@@ -87,7 +88,7 @@ func findDuplicates(client odoo.Client, e odoo.TimesheetEntry) ([]odoo.Timesheet
 
 // writeDryRun resolves and validates the proposal, then prints it. It never
 // writes. verb is "create" or "update" for the table output.
-func writeDryRun(w io.Writer, format output.Format, client odoo.Client, verb string, proposal odoo.TimesheetEntry) error {
+func writeDryRun(w io.Writer, format output.Format, client odoo.Client, verb string, proposal odoo.TimesheetEntry, by resolve.How) error {
 	proposal, err := resolveProposal(client, proposal)
 	if err != nil {
 		return err
@@ -97,7 +98,9 @@ func writeDryRun(w io.Writer, format output.Format, client odoo.Client, verb str
 		return err
 	}
 	if format.IsMachine() {
-		return output.WriteObject(w, format, output.NewEntryDryRun(proposal, dups))
+		result := output.NewEntryDryRun(proposal, dups)
+		result.ResolvedBy = resolvedBy(by)
+		return output.WriteObject(w, format, result)
 	}
 
 	_, _ = fmt.Fprintf(w, "Dry run: would %s this entry; nothing was written.\n", verb)
@@ -105,9 +108,9 @@ func writeDryRun(w io.Writer, format output.Format, client odoo.Client, verb str
 		_, _ = fmt.Fprintf(w, "  ID:          %d\n", proposal.ID)
 	}
 	_, _ = fmt.Fprintf(w, "  Date:        %s\n", proposal.Date)
-	_, _ = fmt.Fprintf(w, "  Project:     %s (%d)\n", proposal.Project, proposal.ProjectID)
+	_, _ = fmt.Fprintf(w, "  Project:     %s (%d)%s\n", proposal.Project, proposal.ProjectID, matchNote(by.Project))
 	if proposal.TaskID > 0 {
-		_, _ = fmt.Fprintf(w, "  Task:        %s (%d)\n", proposal.Task, proposal.TaskID)
+		_, _ = fmt.Fprintf(w, "  Task:        %s (%d)%s\n", proposal.Task, proposal.TaskID, matchNote(by.Task))
 	}
 	_, _ = fmt.Fprintf(w, "  Hours:       %s\n", tui.FormatHours(proposal.Hours))
 	_, _ = fmt.Fprintf(w, "  Description: %s\n", proposal.Name)
@@ -115,6 +118,20 @@ func writeDryRun(w io.Writer, format output.Format, client odoo.Client, verb str
 		_, _ = fmt.Fprintf(w, "Warning: possible duplicate of entry %d (same day, project, task and description)\n", d.ID)
 	}
 	return nil
+}
+
+// matchNote says in the table how a name or alias was resolved; an ID
+// needs no note.
+func matchNote(by resolve.Method) string {
+	switch by {
+	case resolve.ByAlias:
+		return ", by alias"
+	case resolve.ByExact:
+		return ", by exact name"
+	case resolve.BySubstring:
+		return ", by substring"
+	}
+	return ""
 }
 
 // mergeFields applies the Odoo field map of an update (see buildUpdateFields)

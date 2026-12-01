@@ -39,12 +39,16 @@ output.
 | `projects` | array of projects | `project.schema.json` |
 | `tasks [project-id]` | array of tasks | `task.schema.json` |
 | `entries`, `timesheets` | array of entries | `entry.schema.json` |
+| `day` | one day summary | `day.schema.json` |
+| `day --since` (`--until`) or `--week` | array of day summaries, oldest first | `day.schema.json` |
+| `day` with a range and `--totals` | `days` (that array) and their `total` | `day_totals.schema.json` |
 | `entries add` / `update ID` | the created / updated entry | `entry.schema.json` |
 | `entries delete ID` | the entry as it was before deletion | `entry.schema.json` |
 | `entries add` / `update` with `--dry-run` | the entry that would be written, plus `dry_run` and `duplicates` | `entry_dry_run.schema.json` |
 | `entries add --file` / `--entries` | array of the created entries, one per input line, in input order | `entry.schema.json` |
 | `entries add --file` with `--dry-run` | `entries` (proposals with `line`; duplicates are entries or `{"line": N}`) and `days` (batch, booked, attended and unbooked hours per day) | `entry_batch_dry_run.schema.json` |
 | `whoami` | the current user | `user.schema.json` |
+| `doctor` | the secrets report (never values) | `doctor.schema.json` |
 | `clock status` | clock state with today's periods | `clock_status.schema.json` |
 | `clock list` | array of attendance records, oldest first | `attendance.schema.json` |
 | `clock in` / `clock out` | the created or closed record | `attendance.schema.json` |
@@ -91,6 +95,23 @@ $ odoo-work-cli clock list --date 2026-04-08 --json
 
 `running` is `true` and `check_out` `null` while the record is open.
 
+### day
+
+```console
+$ odoo-work-cli day --date 2026-04-08 --json
+--8<-- "docs/assets/cli/day-date-json.txt"
+```
+
+`periods` are [attendance](#attendance) objects and `entries` are
+[entry](#entry) objects. In `day` the `worked_hours` of a running period
+count until now, so the periods add up to `attended_hours` (`clock list` and
+`clock status` report `0` for it). `unbooked_hours` is attended minus booked;
+when more is booked than attended it is negative and `overbooked` is `true`.
+
+With `--totals` the output is `{"days": [...], "total": {...}}`. `total` has
+`attended_hours`, `booked_hours`, `unbooked_hours`, the matching `..._minutes`
+and `overbooked` for all days together.
+
 ### Other objects
 
 | Object | Fields |
@@ -99,3 +120,4 @@ $ odoo-work-cli clock list --date 2026-04-08 --json
 | `user` | id, name, login, email, company, employees (id, name, company, used, web_controller), warning |
 | `clock_status` | clocked_in, current_id, check_in, elapsed_minutes, periods, total_hours, total_minutes |
 | `attendance_edit` | the `attendance` fields plus `before` |
+| `doctor` | backend, config_files, op (state, message), secrets (name, env, needed_for, optional, source, resolved, problem, message), ready (api, web) |

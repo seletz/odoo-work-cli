@@ -21,15 +21,16 @@ the configuration restrict the list; its extra_fields add columns (and
 the extra_fields object of the JSON output).
 
 --search TEXT keeps the projects whose name or customer contains TEXT,
-ignoring case. The ID column is what entries add --project-id and the
-argument of tasks take.`,
+ignoring case. The ID column is what entries add --project and
+tasks --project take (they accept a name, too).`,
 		Example: `  # All projects
   odoo-work-cli projects
 
   # Projects whose name or customer contains "portal", as JSON
   odoo-work-cli projects --search portal --json`,
 		Annotations: map[string]string{
-			manual.Group: manual.GroupProjects,
+			manual.Secrets: "api",
+			manual.Group:   manual.GroupProjects,
 			manual.Output: `The table has the columns ID, Name, Customer, Company, Phase (the
 project stage), Project Manager, one column per extra field of
 [models.project], and Active. With --search and no match the command

@@ -27,6 +27,20 @@
               "entry_id": { "type": "integer", "minimum": 1 }
             }
           }
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "name"],
+            "properties": {
+              "id": { "type": "integer" },
+              "name": { "type": "string" },
+              "company": { "type": "string" },
+              "company_id": { "type": "integer" }
+            }
+          }
         }
       }
     }
