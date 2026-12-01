@@ -102,7 +102,7 @@ only from the file named with --config, like [aliases].
     *flag; optional*
 
 `--if-unbooked`
-:   Book only days without entries; lines of the other days are not written and fail the run.
+:   Write nothing, and fail, when any day already has entries.
 
     *flag; optional*
 

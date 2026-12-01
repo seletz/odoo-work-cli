@@ -3,6 +3,8 @@ package cli
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -149,109 +151,92 @@ func TestEntriesImport_AlreadyBooked(t *testing.T) {
 	}
 }
 
+// With --if-unbooked a batch is all or nothing: one booked day and nothing
+// is written. The dry run reports exactly the same.
 func TestIfUnbooked(t *testing.T) {
-	both := lineBooked14 + "\n" + lineFree16
+	const second14 = `{"date":"2026-07-14","project_id":3,"hours":1,"description":"second"}`
+	const line15 = `{"date":"2026-07-15","project_id":3,"hours":1,"description":"x"}`
+	day14 := func(line int, lines string) apperr.Detail {
+		return apperr.Detail{Line: line, Date: "2026-07-14", Kind: apperr.KindValidation,
+			Message: "2026-07-14 already has entries (1:30 booked); not written: " + lines}
+	}
+	day15 := func(line int, lines string) apperr.Detail {
+		return apperr.Detail{Line: line, Date: "2026-07-15", Kind: apperr.KindValidation,
+			Message: "2026-07-15 already has entries (0:15 booked); not written: " + lines}
+	}
 	tests := []struct {
 		name    string
-		entries string
-		extra   []string
-		// created are the descriptions of the written entries.
-		created []string
-		code    int
-		message []string
+		entries []string
+		// created is the number of entries a write creates.
+		created int
+		message string // empty: no error
 		details []apperr.Detail
 	}{
-		{name: "free days are booked, booked days refused", entries: both, created: []string{"free day"}, code: 1,
-			message: []string{"--if-unbooked: 2026-07-14 already has entries (1:30); line 1 was not booked", "(line 2) was created"},
-			details: []apperr.Detail{
-				{Line: 1, Kind: apperr.KindValidation, Message: "not booked: 2026-07-14 already has entries"},
-				{Line: 2, EntryID: 99, Message: "created"},
-			}},
-		{name: "every day booked", entries: lineBooked14 + "\n" + `{"date":"2026-07-15","project_id":3,"hours":1,"description":"x"}`, code: 1,
-			message: []string{"2026-07-14", "2026-07-15", "nothing was written"},
-			details: []apperr.Detail{
-				{Line: 1, Kind: apperr.KindValidation, Message: "not booked: 2026-07-14 already has entries"},
-				{Line: 2, Kind: apperr.KindValidation, Message: "not booked: 2026-07-15 already has entries"},
-			}},
-		{name: "free days only", entries: lineFree16, created: []string{"free day"}},
-		{name: "dry run of a booked day", entries: both, extra: []string{"--dry-run"}, code: 1,
-			message: []string{"2026-07-14 already has entries (1:30)", "nothing was written", "without --dry-run, line 2 would be booked"},
-			details: []apperr.Detail{{Line: 1, Kind: apperr.KindValidation, Message: "not booked: 2026-07-14 already has entries"}}},
-		{name: "dry run of free days", entries: lineFree16, extra: []string{"--dry-run"}},
-		{name: "an invalid line still stops everything", entries: both + "\n" + `{"date":"2026-07-16","project_id":999,"hours":1,"description":"x"}`, code: 1,
-			message: []string{"1 of 3 lines is invalid; nothing was written"},
-			details: []apperr.Detail{{Line: 3}}},
+		{name: "one booked day stops the free ones too", entries: []string{lineBooked14, lineFree16},
+			message: "--if-unbooked: 2026-07-14 already has entries (1:30 booked); nothing was written",
+			details: []apperr.Detail{day14(1, "line 1")}},
+		{name: "one detail per day, oldest first", entries: []string{line15, lineBooked14, lineFree16, second14},
+			message: "--if-unbooked: 2026-07-14 already has entries (1:30 booked), 2026-07-15 already has entries (0:15 booked); nothing was written",
+			details: []apperr.Detail{day14(2, "lines 2, 4"), day15(1, "line 1")}},
+		{name: "free days only", entries: []string{lineFree16}, created: 1},
 	}
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			fake := populated()
-			args := append([]string{"entries", "add", "--entries", tt.entries, "--if-unbooked", "--json"}, tt.extra...)
-			code, out, stderr := execute(t, fakeSetup(fake), args...)
-			if code != tt.code {
-				t.Fatalf("exit %d, want %d: %s %s", code, tt.code, out, stderr)
-			}
-			var created []string
-			for _, p := range fake.Created {
-				created = append(created, p.Name)
-			}
-			if !slices.Equal(created, tt.created) {
-				t.Errorf("created = %q, want %q", created, tt.created)
-			}
-			if code == 0 {
-				return
-			}
-			e := decodeError(t, out).Error
-			if e.Kind != string(apperr.KindValidation) {
-				t.Errorf("kind = %s", e.Kind)
-			}
-			for _, m := range tt.message {
-				if !strings.Contains(e.Message, m) {
-					t.Errorf("message %q lacks %q", e.Message, m)
+		for _, dry := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s, dry run %v", tt.name, dry), func(t *testing.T) {
+				fake := populated()
+				args := []string{"entries", "add", "--entries", strings.Join(tt.entries, "\n"), "--if-unbooked", "--json"}
+				if dry {
+					args = append(args, "--dry-run")
 				}
-			}
-			if !slices.Equal(detailLines(e.Details), detailLines(tt.details)) {
-				t.Fatalf("details = %+v", e.Details)
-			}
-			for i, want := range tt.details {
-				got := e.Details[i]
-				if want.Message != "" && (got.Message != want.Message || got.EntryID != want.EntryID || got.Kind != want.Kind) {
-					t.Errorf("detail %d = %+v, want %+v", i, got, want)
+				code, out, stderr := execute(t, fakeSetup(fake), args...)
+				want := tt.created
+				if dry || tt.message != "" {
+					want = 0
 				}
-			}
-		})
-	}
-}
-
-// In the table output the created entries are listed before the error.
-func TestIfUnbooked_Table(t *testing.T) {
-	code, out, stderr := execute(t, fakeSetup(populated()), "entries", "add", "--entries", lineBooked14+"\n"+lineFree16, "--if-unbooked")
-	if code != 1 || !strings.Contains(string(out), "Created entry 99 (line 2)\nCreated 1 entry (1:00)") {
-		t.Errorf("exit %d: %q %q", code, out, stderr)
-	}
-	if strings.Contains(string(out), "already booked") {
-		t.Errorf("a refused day needs no warning: %s", out)
-	}
-	if !strings.Contains(stderr, "2026-07-14 already has entries") {
-		t.Errorf("stderr = %q", stderr)
-	}
-}
-
-// A write that fails midway still names the refused days.
-func TestIfUnbooked_WriteFails(t *testing.T) {
-	fake := populated()
-	fake.CreateFailAt, fake.CreateErr = 1, errors.New("boom")
-	code, out, _ := execute(t, fakeSetup(fake), "entries", "add", "--entries", lineBooked14+"\n"+lineFree16, "--if-unbooked", "--json")
-	if code != 1 {
-		t.Fatalf("exit %d: %s", code, out)
-	}
-	e := decodeError(t, out).Error
-	for _, m := range []string{"line 2: boom", "2026-07-14 already has entries"} {
-		if !strings.Contains(e.Message, m) {
-			t.Errorf("message %q lacks %q", e.Message, m)
+				if len(fake.Created) != want || len(fake.Deleted) != 0 {
+					t.Errorf("created %+v, deleted %v; want %d creates", fake.Created, fake.Deleted, want)
+				}
+				if tt.message == "" {
+					if code != 0 {
+						t.Fatalf("exit %d: %s %s", code, out, stderr)
+					}
+					return
+				}
+				if code != 1 {
+					t.Fatalf("exit %d: %s %s", code, out, stderr)
+				}
+				e := decodeError(t, out).Error
+				if e.Kind != string(apperr.KindValidation) || e.Message != tt.message {
+					t.Errorf("error = %s %q, want %q", e.Kind, e.Message, tt.message)
+				}
+				if !reflect.DeepEqual(e.Details, tt.details) {
+					t.Errorf("details = %+v\nwant %+v", e.Details, tt.details)
+				}
+			})
 		}
 	}
-	if !slices.Equal(detailLines(e.Details), []int{1, 2}) {
-		t.Errorf("details = %+v", e.Details)
+}
+
+// Invalid lines are reported first, as without the flag.
+func TestIfUnbooked_InvalidLine(t *testing.T) {
+	fake := populated()
+	code, out, _ := execute(t, fakeSetup(fake), "entries", "add", "--if-unbooked", "--json", "--entries",
+		lineBooked14+"\n"+`{"date":"2026-07-16","project_id":999,"hours":1,"description":"x"}`)
+	e := decodeError(t, out).Error
+	if code != 1 || !strings.Contains(e.Message, "1 of 2 lines is invalid; nothing was written") || !slices.Equal(detailLines(e.Details), []int{2}) {
+		t.Errorf("exit %d: %+v", code, e)
+	}
+	assertNoWrites(t, fake)
+}
+
+// The table output has the error alone: nothing was created or proposed.
+func TestIfUnbooked_Table(t *testing.T) {
+	for _, extra := range [][]string{nil, {"--dry-run"}} {
+		code, out, stderr := execute(t, fakeSetup(populated()), append([]string{"entries", "add", "--entries",
+			lineBooked14 + "\n" + lineFree16, "--if-unbooked"}, extra...)...)
+		if code != 1 || len(out) != 0 || !strings.Contains(stderr, "2026-07-14 already has entries (1:30 booked); nothing was written") {
+			t.Errorf("%v: exit %d: %q %q", extra, code, out, stderr)
+		}
 	}
 }
 
@@ -259,11 +244,14 @@ func TestIfUnbooked_Import(t *testing.T) {
 	fake := populated()
 	fake.Timesheets = append(fake.Timesheets, entryOn("2026-04-09", 30, 10.5))
 	code, out, _ := execute(t, fakeSetup(fake), importArgs(t, "--if-unbooked", "--json")...)
-	if code != 1 || len(fake.Created) != 1 || fake.Created[0].Date != "2026-04-10" {
-		t.Fatalf("exit %d, created %+v: %s", code, fake.Created, out)
+	if code != 1 {
+		t.Fatalf("exit %d: %s", code, out)
 	}
-	if e := decodeError(t, out).Error; !strings.Contains(e.Message, "2026-04-09 already has entries (10:30)") {
-		t.Errorf("message = %q", e.Message)
+	assertNoWrites(t, fake)
+	e := decodeError(t, out).Error
+	if !strings.Contains(e.Message, "2026-04-09 already has entries (10:30 booked); nothing was written") ||
+		len(e.Details) != 1 || e.Details[0].Date != "2026-04-09" {
+		t.Errorf("error = %+v", e)
 	}
 }
 

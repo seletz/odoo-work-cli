@@ -69,11 +69,11 @@ and what stays unbooked after the batch. A batch replaces --project-id,
 
 A batch warns about every day that already has entries ("already booked
 10:30, this adds 9:30"), in a dry run and before a write. With
---if-unbooked those days are not booked: the lines of the other days are
-written, and the command then fails with a validation error that names the
-refused days (details: the refused lines, and the created ones with
-entry_id). With --dry-run it fails the same way and writes nothing. A line
-that is invalid still stops the whole batch.
+--if-unbooked the batch is all or nothing: if any of its days has entries,
+nothing is written, not even the lines of the free days, and the command
+fails with a validation error naming those days with their booked hours
+(details: one per day, with date and the first of its lines). With
+--dry-run it fails the same way. Invalid lines are reported first.
 
 If a write fails midway, the entries already created are kept and named
 in the error; with --all-or-nothing they are deleted again.`,

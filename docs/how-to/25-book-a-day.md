@@ -79,20 +79,26 @@ write warns before its first entry. With `--json` the dry run has
 (`"kind": "already_booked"`); the write of `entries add --file` prints the
 warning on standard error, because its output is the list of entries.
 
-With `--if-unbooked`, only days without entries are booked:
+With `--if-unbooked`, a file is booked only if none of its days has entries:
 
 ```sh
 odoo-work-cli entries add --file week.jsonl --if-unbooked
 ```
 
-The lines of days that have entries are not written. The others are booked,
-and the command then fails with a `validation` error that names the refused
-days; its `details` has one object per refused line and one per created line
-(`entry_id`). So after this error, do not run the file again without reading
-it. With `--dry-run` the command fails the same way, writes nothing and says
-which lines a write would book. A line that is [wrong](#when-a-line-is-wrong)
-still stops the whole file. `--all-or-nothing` concerns failed writes only: a
-refused day does not undo the others. `entries import` takes the same flag.
+It is all or nothing, like the [checks of the lines](#when-a-line-is-wrong): if
+any day has entries, **nothing** is written, not even the lines of the free
+days. The command fails with a `validation` error:
+
+```text
+Error: --if-unbooked: 2026-04-07 already has entries (8:00 booked); nothing was written
+```
+
+Its `details` has one object per booked day, with the
+[`date`](../reference/30-errors.md#batch-details), the first of its lines in
+`line` and all of them in the message. With `--dry-run` the command fails the
+same way. To book the free days, take the booked ones out of the file.
+[Wrong lines](#when-a-line-is-wrong) are reported first. `entries import` takes
+the same flag; its `--date` imports a single day.
 
 ## Book
 

@@ -16,9 +16,10 @@ release. See [Releases and docs](explanation/50-releases-and-docs.md).
   10:30, this adds 9:30"), also when no description matches. The JSON of a dry
   run and of `entries import` has `warnings`, and `days[]` has
   `already_booked`; the write of `entries add --file` prints the warning on
-  standard error. With `--if-unbooked` (MCP: `if_unbooked`) the lines of such
-  days are not written, the other days are booked, and the command fails with a
-  `validation` error naming the refused days and the created entries.
+  standard error. With `--if-unbooked` (MCP: `if_unbooked`) nothing is written
+  when any day already has entries: the command, also with `--dry-run`, fails
+  with a `validation` error naming those days with their booked hours; its
+  `details` has one object per day, with the new field `date`.
 - **Globs and `skip = true` in `[[mapping]]` (#137).** `category` may be a
   pattern with `*` (any characters, also `/`) and `?`; a mapping with the exact
   name wins, and a category that several patterns match is a `validation` error

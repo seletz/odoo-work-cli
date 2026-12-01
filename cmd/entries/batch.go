@@ -210,7 +210,7 @@ func runBatch(w, errW io.Writer, stdin io.Reader, format output.Format, src batc
 type bookOpts struct {
 	dryRun       bool
 	allOrNothing bool
-	// ifUnbooked refuses the lines of days that already have entries.
+	// ifUnbooked fails the batch when any of its days already has entries.
 	ifUnbooked bool
 	// warnings are what the producer of the lines warns about. It prints
 	// them itself; they are for the machine output.
@@ -284,16 +284,13 @@ func bookLines(w io.Writer, format output.Format, src batchSource, in booking.Ba
 	if errs = append(errs, remoteErrs...); len(errs) > 0 {
 		return booking.LinesError(in.Total, errs)
 	}
-	var refused []refusedDay
 	if opts.ifUnbooked {
-		if props, refused, err = refuseBookedDays(days, props); err != nil {
+		// All or nothing, like the line checks; a dry run reports the same.
+		if err := requireUnbooked(days, props); err != nil {
 			return err
 		}
 	}
 	if opts.dryRun {
-		if len(refused) > 0 {
-			return refusedError(refused, props, nil, true)
-		}
 		summary, err := summarizeDays(client, days, props, time.Now())
 		if err != nil {
 			return err
@@ -316,16 +313,12 @@ func bookLines(w io.Writer, format output.Format, src batchSource, in booking.Ba
 	for i, p := range props {
 		id, err := client.CreateTimesheet(p.params)
 		if err != nil {
-			return withRefused(batchWriteError(client, props, ids, i, err, opts.allOrNothing), refused)
+			return batchWriteError(client, props, ids, i, err, opts.allOrNothing)
 		}
 		ids = append(ids, id)
 	}
 
 	if format.IsMachine() {
-		if len(refused) > 0 {
-			// The error envelope is the whole output: it names the entries.
-			return refusedError(refused, props, ids, false)
-		}
 		created := make([]output.Entry, 0, len(ids))
 		for i, id := range ids {
 			e, err := client.GetTimesheet(id)
@@ -343,12 +336,7 @@ func bookLines(w io.Writer, format output.Format, src batchSource, in booking.Ba
 		_, _ = fmt.Fprintf(w, "Created entry %d (line %d)\n", id, props[i].line)
 		total += props[i].params.Hours
 	}
-	if len(ids) > 0 {
-		_, _ = fmt.Fprintf(w, "Created %s (%s)\n", plural(len(ids), "entry", "entries"), tui.FormatHours(total))
-	}
-	if len(refused) > 0 {
-		return refusedError(refused, props, ids, false)
-	}
+	_, _ = fmt.Fprintf(w, "Created %s (%s)\n", plural(len(ids), "entry", "entries"), tui.FormatHours(total))
 	return nil
 }
 

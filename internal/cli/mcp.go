@@ -51,7 +51,7 @@ var (
 	pTaskRef    = mcp.Param{Name: "task", Type: "string", Number: true, Description: "the task by ID, configured alias or a part of its name, matched within the project; instead of task_id"}
 	pDry        = mcp.Param{Name: "dry_run", Type: "boolean", Description: "resolve and validate, print the entry that would be written and its duplicates, write nothing"}
 	pAt         = mcp.Param{Name: "at", Type: "string", Description: "a past time (HH:MM or YYYY-MM-DD HH:MM) instead of now; needs attendance officer rights"}
-	pIfUnbooked = mcp.Param{Name: "if_unbooked", Type: "boolean", Description: "book only days without entries: lines of days that already have entries are not written and the call fails (validation) naming those days; with dry_run it fails the same way"}
+	pIfUnbooked = mcp.Param{Name: "if_unbooked", Type: "boolean", Description: "all or nothing: if any day already has entries, write nothing and fail (validation) naming those days with their booked hours, one detail per day; with dry_run it fails the same way"}
 )
 
 // mcpTools is the tool interface of `odoo-work-cli mcp`: each tool is one
@@ -129,7 +129,7 @@ func mcpTools() []mcp.Tool {
 				"a line names project and task by ID (project_id, task_id) or like entries_add by name, alias or ID (project, task), resolved once for the whole call. " +
 				"All invalid lines come in one validation error with details per line (kind validation, not_found, or ambiguous with candidates), and nothing is written. With dry_run=true nothing is written: an object comes back with entries " +
 				"(the proposals with their line, resolved_by and duplicates: existing entries or {\"line\": N} for another line of the call) and days (hours of the call, already booked, attended, unbooked after it, per day). " +
-				"Propose with dry_run first. If a write fails midway the error details name the entries already created; all_or_nothing deletes them again. Same JSON as `odoo-work-cli entries add --entries JSON --json`. The dry run also has days[].already_booked and warnings (already_booked: the day has entries, which the batch adds to, even when no duplicate is listed): show them to the user, because the result of a write does not carry them. if_unbooked writes only the days without entries.",
+				"Propose with dry_run first. If a write fails midway the error details name the entries already created; all_or_nothing deletes them again. Same JSON as `odoo-work-cli entries add --entries JSON --json`. The dry run also has days[].already_booked and warnings (already_booked: the day has entries, which the batch adds to, even when no duplicate is listed): show them to the user, because the result of a write does not carry them. With if_unbooked nothing is written when any day already has entries.",
 			Params: []mcp.Param{
 				{Name: "entries", Type: "array", Required: true, Items: batchLineSchema,
 					Description: "the entries, one object per entry: date, project (name, alias or ID) or project_id, task or task_id (optional), hours, description"},

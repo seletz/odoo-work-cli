@@ -44,6 +44,9 @@ type Error struct {
 type Detail struct {
 	// Line is the 1-based line (or array element) of the input.
 	Line int `json:"line"`
+	// Date is the day of a finding about a whole day (YYYY-MM-DD); Line is
+	// then its first line.
+	Date string `json:"date,omitempty"`
 	// Kind is the kind of this finding; empty for an informational one.
 	Kind Kind `json:"kind,omitempty"`
 	// Message is the human-readable finding; not stable.

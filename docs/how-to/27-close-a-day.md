@@ -120,7 +120,7 @@ $ odoo-work-cli entries add --file day.jsonl
 ```
 
 When the day was empty in step 2, add `--if-unbooked`: if entries have appeared
-since, nothing of that day is written. Add `--all-or-nothing` to have the entries of this run deleted again if a later
+since, nothing is written. Add `--all-or-nothing` to have the entries of this run deleted again if a later
 write fails. Do not run the command a second time without looking at the day:
 it would book everything twice.
 
