@@ -11,15 +11,17 @@ import (
 )
 
 // CategoryMapping is one [[mapping]] table: the project (and optionally the
-// task) the hours of a worktime category are booked on by `entries import`.
-// Project and task are given by ID or by reference (an ID, an alias or a
-// name, resolved when importing), one form each.
+// task) the hours of a worktime category are booked on by `entries import`,
+// or with Skip that they are not booked. Project and task are given by ID or
+// by reference (an ID, an alias or a name, resolved when importing), one form
+// each.
 type CategoryMapping struct {
-	Category  string `toml:"category"`             // category name, exactly as in the worktime JSON
+	Category  string `toml:"category"`             // category name as in the worktime JSON, or a glob (see MatchMappings)
 	ProjectID int64  `toml:"project_id,omitempty"` // Odoo project ID
 	Project   string `toml:"project,omitempty"`    // project by reference instead of ProjectID
 	TaskID    int64  `toml:"task_id,omitempty"`    // Odoo task ID of that project; 0 is no task
 	Task      string `toml:"task,omitempty"`       // task by reference instead of TaskID
+	Skip      bool   `toml:"skip,omitempty"`       // do not book the category
 }
 
 // validateMappings checks the [[mapping]] tables of one file: no misspelt
@@ -29,7 +31,7 @@ func validateMappings(meta toml.MetaData, mappings []CategoryMapping) error {
 	var problems []error
 	for _, key := range meta.Undecoded() {
 		if len(key) > 1 && key[0] == "mapping" {
-			problems = append(problems, fmt.Errorf("unknown key %s: a mapping has category, project or project_id, and task or task_id", key))
+			problems = append(problems, fmt.Errorf("unknown key %s: a mapping has category, and either project or project_id with an optional task or task_id, or skip = true", key))
 		}
 	}
 	seen := make(map[string]bool, len(mappings))
@@ -44,6 +46,12 @@ func validateMappings(meta toml.MetaData, mappings []CategoryMapping) error {
 			seen[m.Category] = true
 			name = fmt.Sprintf("%s (%q)", name, m.Category)
 		}
+		if m.Skip {
+			if m.ProjectID != 0 || m.Project != "" || m.TaskID != 0 || m.Task != "" {
+				problems = append(problems, fmt.Errorf("%s: skip = true books nothing: leave out project, project_id, task and task_id", name))
+			}
+			continue
+		}
 		switch {
 		case m.ProjectID != 0 && m.Project != "":
 			problems = append(problems, fmt.Errorf("%s: give the project either as project or as project_id, not both", name))
@@ -54,7 +62,7 @@ func validateMappings(meta toml.MetaData, mappings []CategoryMapping) error {
 		case m.ProjectID < 0:
 			problems = append(problems, fmt.Errorf("%s: project_id must be a positive ID", name))
 		case m.ProjectID == 0:
-			problems = append(problems, fmt.Errorf("%s: give the project as project or project_id", name))
+			problems = append(problems, fmt.Errorf("%s: give the project as project or project_id, or set skip = true", name))
 		}
 		switch {
 		case m.TaskID != 0 && m.Task != "":

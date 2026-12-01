@@ -85,6 +85,9 @@ func TestLoadFromTOML_MappingErrors(t *testing.T) {
 		{"negative project", "[[mapping]]\ncategory=\"A\"\nproject_id=-3\n", []string{"project_id must be a positive ID"}},
 		{"negative task", "[[mapping]]\ncategory=\"A\"\nproject_id=1\ntask_id=-1\n", []string{"task_id must be a positive ID"}},
 		{"misspelt key", "[[mapping]]\ncategory=\"A\"\nproject_id=1\ntaks=5\n", []string{"unknown key mapping.taks"}},
+		{"skip with project", "[[mapping]]\ncategory=\"A\"\nskip=true\nproject_id=1\n", []string{`mapping 1 ("A"): skip = true books nothing: leave out project, project_id, task and task_id`}},
+		{"skip with task name", "[[mapping]]\ncategory=\"A\"\nskip=true\ntask=\"x\"\n", []string{"skip = true books nothing"}},
+		{"skip false without project", "[[mapping]]\ncategory=\"A\"\nskip=false\n", []string{"give the project as project or project_id, or set skip = true"}},
 		{"every problem", "[[mapping]]\ncategory=\"A\"\n[[mapping]]\nproject_id=1\n", []string{"mapping 1", "mapping 2"}},
 	}
 	for _, tt := range tests {
@@ -126,5 +129,16 @@ func TestLoadFiles_NoSecretsNoEnv(t *testing.T) {
 	}
 	if !reflect.DeepEqual(res.Files, []string{p}) {
 		t.Errorf("files = %v", res.Files)
+	}
+}
+
+func TestLoadFromTOML_MappingSkip(t *testing.T) {
+	p := writeMappingConfig(t, filepath.Join(t.TempDir(), "c.toml"), "[[mapping]]\ncategory = \"~/tmp/*/scratch-?\"\nskip = true\n")
+	cfg, err := LoadFromTOML(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []CategoryMapping{{Category: "~/tmp/*/scratch-?", Skip: true}}; !reflect.DeepEqual(cfg.Mapping, want) {
+		t.Errorf("mapping = %+v, want %+v", cfg.Mapping, want)
 	}
 }

@@ -443,8 +443,18 @@ type EntryImport struct {
 	// Days is the summary per day of a dry run; empty after a write.
 	Days          []BatchDay      `json:"days"`
 	Uncategorized []Uncategorized `json:"uncategorized"`
+	// Skipped is never null.
+	Skipped []Skipped `json:"skipped"`
 	// Warnings are never null; set with DryRun and after a write.
 	Warnings []Warning `json:"warnings"`
+}
+
+// Skipped is the time of a category on one day that a mapping with
+// skip = true does not book.
+type Skipped struct {
+	Day      string  `json:"day"`
+	Category string  `json:"category"`
+	Hours    float64 `json:"hours"`
 }
 
 // Uncategorized is the time of a project without a category rule in

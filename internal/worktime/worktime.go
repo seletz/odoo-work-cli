@@ -112,62 +112,143 @@ func invalid(format string, args ...any) error {
 	return apperr.New(apperr.KindValidation, "the input is not the worktime of "+source+": "+format, args...)
 }
 
-// Lines maps the report to the lines of a batch, in report order and
-// numbered from 1: the category's project and task, the category text as
-// description and the rounded time as hours. Categories without time are
-// skipped. Every category with time must be mapped, by its exact name.
-//
-// Time of projects without a category rule is returned as well, for a
-// warning; see Uncategorized.
+// Options says what an import takes from a report and how.
+type Options struct {
+	// Date is the only day to import (YYYY-MM-DD); empty for every day.
+	Date string
+}
+
+// Result is a report mapped to a batch.
+type Result struct {
+	// Lines are the lines of the batch, in report order, numbered from 1.
+	Lines []booking.Line
+	// Uncategorized is the time of projects without a category rule, for a
+	// warning.
+	Uncategorized []Uncategorized
+	// Skipped is the time that a mapping with skip = true does not book, in
+	// report order.
+	Skipped []Skipped
+}
+
+// Skipped is the time of a category on one day that is deliberately not
+// booked.
+type Skipped struct {
+	Day      string
+	Category string
+	// Seconds is the rounded time.
+	Seconds int64
+}
+
+// Import maps the report to the lines of a batch: the category's project
+// and task, the category text as description and the rounded time as hours.
+// Categories without time are left out. Every category with time must be
+// mapped, by its exact name or by one glob (config.MatchMappings); a mapping
+// with skip = true puts it into Result.Skipped instead.
 //
 // :param mapping: the [[mapping]] tables of the configuration
-// :param date: only this day (YYYY-MM-DD); empty for every day
-// :returns: the lines and the uncategorized time, or a validation error, e.g. naming every unmapped category
-func (r *Report) Lines(mapping []config.CategoryMapping, date string) ([]booking.Line, []Uncategorized, error) {
-	days, err := r.selectDays(date)
+// :param opts: the options
+// :returns: the result, or a validation error, e.g. naming every unmapped
+//
+//	and every ambiguous category
+func (r *Report) Import(mapping []config.CategoryMapping, opts Options) (Result, error) {
+	days, err := r.selectDays(opts.Date)
 	if err != nil {
-		return nil, nil, err
+		return Result{}, err
 	}
-	byCategory := make(map[string]config.CategoryMapping, len(mapping))
-	for _, m := range mapping {
-		byCategory[m.Category] = m
-	}
-	var lines []booking.Line
-	var unmapped []string
-	var loose []Uncategorized
+	var res Result
+	var problems mappingProblems
 	for _, d := range days {
 		for _, c := range d.Categories {
 			if *c.RoundedSeconds == 0 {
-				loose = append(loose, r.uncategorizedIn(d.Day, c, 0)...)
+				res.Uncategorized = append(res.Uncategorized, r.uncategorizedIn(d.Day, c, 0)...)
 				continue
 			}
-			m, ok := byCategory[c.Category]
-			if !ok {
-				if q := strconv.Quote(c.Category); !slices.Contains(unmapped, q) {
-					unmapped = append(unmapped, q)
-				}
+			matches := config.MatchMappings(mapping, c.Category)
+			if len(matches) != 1 {
+				problems.add(c.Category, matches)
 				continue
 			}
-			lines = append(lines, booking.Line{
-				N: len(lines) + 1, Date: d.Day, ProjectID: m.ProjectID, Project: m.Project, TaskID: m.TaskID, Task: m.Task,
+			m := matches[0]
+			if m.Skip {
+				res.Skipped = append(res.Skipped, Skipped{Day: d.Day, Category: c.Category, Seconds: *c.RoundedSeconds})
+				res.Uncategorized = append(res.Uncategorized, r.uncategorizedIn(d.Day, c, 0)...)
+				continue
+			}
+			res.Lines = append(res.Lines, booking.Line{
+				N: len(res.Lines) + 1, Date: d.Day, ProjectID: m.ProjectID, Project: m.Project, TaskID: m.TaskID, Task: m.Task,
 				Hours: hours(*c.RoundedSeconds), Description: c.Text,
 			})
-			loose = append(loose, r.uncategorizedIn(d.Day, c, len(lines))...)
+			res.Uncategorized = append(res.Uncategorized, r.uncategorizedIn(d.Day, c, len(res.Lines))...)
 		}
 	}
-	if len(unmapped) > 0 {
+	if err := problems.err(); err != nil {
+		return Result{}, err
+	}
+	if len(res.Lines) == 0 {
+		return Result{}, nothingToBook(res.Skipped)
+	}
+	res.Uncategorized = append(res.Uncategorized, r.uncategorizedElsewhere()...)
+	return res, nil
+}
+
+// mappingProblems collects the categories without exactly one mapping, each
+// once.
+type mappingProblems struct {
+	unmapped  []string
+	ambiguous []string
+}
+
+func (p *mappingProblems) add(category string, matches []config.CategoryMapping) {
+	if len(matches) == 0 {
+		if q := strconv.Quote(category); !slices.Contains(p.unmapped, q) {
+			p.unmapped = append(p.unmapped, q)
+		}
+		return
+	}
+	patterns := make([]string, len(matches))
+	for i, m := range matches {
+		patterns[i] = strconv.Quote(m.Category)
+	}
+	msg := fmt.Sprintf("category %q matches several [[mapping]] patterns: %s", category, strings.Join(patterns, ", "))
+	if !slices.Contains(p.ambiguous, msg) {
+		p.ambiguous = append(p.ambiguous, msg)
+	}
+}
+
+// err is the validation error naming every problem, nil without one.
+func (p *mappingProblems) err() error {
+	var msgs []string
+	if len(p.ambiguous) > 0 {
+		msgs = append(msgs, strings.Join(p.ambiguous, "; ")+
+			"; nothing was written: make the patterns distinct or add a [[mapping]] with the exact category")
+	}
+	if len(p.unmapped) > 0 {
 		noun := "categories"
-		if len(unmapped) == 1 {
+		if len(p.unmapped) == 1 {
 			noun = "category"
 		}
-		return nil, nil, apperr.New(apperr.KindValidation,
-			"unmapped %s %s; nothing was written: add a [[mapping]] with category and project or project_id (task or task_id optional) for each to the configuration",
-			noun, strings.Join(unmapped, ", "))
+		msgs = append(msgs, fmt.Sprintf("unmapped %s %s; nothing was written: add a [[mapping]] with category and project or project_id (task or task_id optional), or skip = true, for each to the configuration",
+			noun, strings.Join(p.unmapped, ", ")))
 	}
-	if len(lines) == 0 {
-		return nil, nil, apperr.New(apperr.KindValidation, "the worktime holds nothing to book: no category has time")
+	if len(msgs) == 0 {
+		return nil
 	}
-	return lines, append(loose, r.uncategorizedElsewhere()...), nil
+	return apperr.New(apperr.KindValidation, "%s", strings.Join(msgs, "\n"))
+}
+
+// nothingToBook is the error of a report without a line; it names what was
+// skipped.
+func nothingToBook(skipped []Skipped) error {
+	if len(skipped) == 0 {
+		return apperr.New(apperr.KindValidation, "the worktime holds nothing to book: no category has time")
+	}
+	names := make([]string, len(skipped))
+	for i, s := range skipped {
+		names[i] = fmt.Sprintf("%s %q (%s)", s.Day, s.Category, hours(s.Seconds))
+	}
+	return apperr.New(apperr.KindValidation,
+		"the worktime holds nothing to book: every category with time is skipped by a [[mapping]] with skip = true: %s",
+		strings.Join(names, ", "))
 }
 
 // uncategorizedIn is the time of uncategorized projects in the day cell c,

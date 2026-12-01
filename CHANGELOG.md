@@ -19,6 +19,12 @@ release. See [Releases and docs](explanation/50-releases-and-docs.md).
   standard error. With `--if-unbooked` (MCP: `if_unbooked`) the lines of such
   days are not written, the other days are booked, and the command fails with a
   `validation` error naming the refused days and the created entries.
+- **Globs and `skip = true` in `[[mapping]]` (#137).** `category` may be a
+  pattern with `*` (any characters, also `/`) and `?`; a mapping with the exact
+  name wins, and a category that several patterns match is a `validation` error
+  naming them. `skip = true` instead of a project deliberately does not book a
+  category: `entries import` lists its time per day, and in `skipped` of the
+  JSON.
 
 ## [0.10.1] - 2026-12-01
 

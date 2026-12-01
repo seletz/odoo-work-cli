@@ -88,6 +88,7 @@ $ odoo-work-cli entries --date 2026-04-09 --json
 | `entries` | the created entries ([entry](#entry)), or the proposals of a batch dry run (`line`, duplicates are entries or `{"line": N}`), in report order |
 | `days` | with `dry_run` the summary per day of a batch dry run; `[]` after a write |
 | `warnings` | `[]`, or one `{"kind", "date", "line", "message"}` per [warning](../how-to/25-book-a-day.md#already-booked), with `dry_run` and after a write |
+| `skipped` | `[]`, or one `{"day", "category", "hours"}` per category and day that a [`[[mapping]]`](40-configuration.md#mapping) with `skip = true` does not book |
 | `uncategorized` | `[]`, or a [warning](../how-to/25-book-a-day.md#uncategorized) per time of a project without a category rule in total-recall |
 
 Each object of `uncategorized` has `day` (`null` when no day of the report

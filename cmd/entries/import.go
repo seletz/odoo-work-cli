@@ -38,13 +38,19 @@ file, --worktime - from standard input. --date takes one day out of a
 report that covers several.
 
 Every category of a day becomes one entry: the [[mapping]] table of the
-configuration with exactly that category name gives the project and
-optionally the task (by ID, or by name or alias, resolved like the lines
+configuration for that category gives the project and optionally the task (by ID, or by name or alias, resolved like the lines
 of entries add --file; --emit-batch keeps the names), the booking text of the category is the description,
 and the rounded time is booked as it is. Categories without time are
-skipped. A category with time but without a mapping is never guessed: all
+left out. A category with time but without a mapping is never guessed: all
 unmapped categories are listed in one validation error, and nothing is
 written.
+
+The category of a mapping is the exact name or a glob: * stands for any
+characters (also none, and also "/"), ? for exactly one. A mapping with the
+exact name wins over every glob. A category that several globs match is a
+validation error naming them. A mapping with skip = true instead of a
+project deliberately does not book its categories: their time is listed as
+skipped, in the output and with --json in skipped.
 
 The entries are then booked like a batch of entries add --file: every line
 goes through every check before the first write and all invalid lines are
@@ -93,10 +99,14 @@ created entries, or with --dry-run the proposals with their line; days, the
 summary per day of a dry run ([] after a write); and uncategorized, [] or
 one object per uncategorized time with day, project, category, hours, text
 and line (null: not booked); and warnings, [] or one object per warning
-(kind, date, line, message), also after a write.
+(kind, date, line, message), also after a write; and skipped, [] or one
+object (day, category, hours) per category and day that is not booked
+because of skip = true. In the table output a "Skipped (skip = true):" line
+each, before the entries.
 
 With --emit-batch one JSON object per entry (JSON Lines), the input of
-entries add --file, and the warnings on standard error; it cannot be
+entries add --file, and the warnings and skipped time on standard error; it
+cannot be
 combined with --json or --format. The line numbers in output and errors
 are the lines of this batch.`,
 			manual.Schemas: "entry_import",
@@ -113,25 +123,25 @@ are the lines of this batch.`,
 			if err := checkImportFlags(cmd, ops); err != nil {
 				return err
 			}
-			lines, loose, err := importLines(cmd.InOrStdin(), deps, ops)
+			res, err := importReport(cmd.InOrStdin(), deps, ops)
 			if err != nil {
 				return err
 			}
 			if ops.emitBatch {
-				if _, err := booking.Validate(lines); err != nil {
+				if _, err := booking.Validate(res.Lines); err != nil {
 					return err
 				}
 				// Standard output is the batch and nothing else.
-				warnUncategorized(cmd.ErrOrStderr(), loose)
-				return writeBatch(cmd.OutOrStdout(), lines)
+				reportUnbooked(cmd.ErrOrStderr(), res)
+				return writeBatch(cmd.OutOrStdout(), res.Lines)
 			}
 			if !format.IsMachine() {
 				// Before anything else, so it is seen before the write.
-				warnUncategorized(cmd.OutOrStdout(), loose)
+				reportUnbooked(cmd.OutOrStdout(), res)
 			}
-			in := booking.Batch{Lines: lines, Total: len(lines)}
+			in := booking.Batch{Lines: res.Lines, Total: len(res.Lines)}
 			opts := bookOpts{dryRun: ops.dryRun, allOrNothing: ops.allOrNothing, ifUnbooked: ops.ifUnbooked}
-			return bookLines(cmd.OutOrStdout(), format, depsSource(deps), in, opts, importResultWriter(loose))
+			return bookLines(cmd.OutOrStdout(), format, depsSource(deps), in, opts, importResultWriter(res))
 		},
 	}
 
@@ -150,10 +160,11 @@ are the lines of this batch.`,
 }
 
 // importResultWriter prints the result of an import: that of the batch,
-// with the uncategorized time of the report.
-func importResultWriter(loose []worktime.Uncategorized) resultWriter {
+// with the uncategorized and skipped time of the report.
+func importResultWriter(res worktime.Result) resultWriter {
 	return func(w io.Writer, format output.Format, r batchResult) error {
-		out := output.EntryImport{Entries: []any{}, Days: []output.BatchDay{}, Uncategorized: uncategorizedOutput(loose),
+		out := output.EntryImport{Entries: []any{}, Days: []output.BatchDay{}, Uncategorized: uncategorizedOutput(res.Uncategorized),
+			Skipped:  skippedOutput(res.Skipped),
 			Warnings: append([]output.Warning{}, r.warnings...)}
 		if r.dryRun != nil {
 			out.DryRun, out.Days = true, r.dryRun.Days
@@ -182,30 +193,30 @@ func checkImportFlags(cmd *cobra.Command, ops *importOps) error {
 	return nil
 }
 
-// importLines reads the worktime and maps it to the lines of a batch with
+// importReport reads the worktime and maps it to the lines of a batch with
 // the [[mapping]] of the config files.
-func importLines(stdin io.Reader, deps *app.Deps, ops *importOps) ([]booking.Line, []worktime.Uncategorized, error) {
+func importReport(stdin io.Reader, deps *app.Deps, ops *importOps) (worktime.Result, error) {
 	in := stdin
 	if ops.worktime != "-" {
 		f, err := os.Open(ops.worktime)
 		if err != nil {
-			return nil, nil, apperr.Wrap(apperr.KindValidation, err)
+			return worktime.Result{}, apperr.Wrap(apperr.KindValidation, err)
 		}
 		defer func() { _ = f.Close() }()
 		in = f
 	}
 	report, err := worktime.Parse(in)
 	if err != nil {
-		return nil, nil, err
+		return worktime.Result{}, err
 	}
 	if deps.FileConfig == nil {
-		return nil, nil, errors.New("no loader for the config files")
+		return worktime.Result{}, errors.New("no loader for the config files")
 	}
 	cfg, err := deps.FileConfig()
 	if err != nil {
-		return nil, nil, err
+		return worktime.Result{}, err
 	}
-	return report.Lines(cfg.Mapping, ops.date)
+	return report.Import(cfg.Mapping, worktime.Options{Date: ops.date})
 }
 
 // writeBatch prints lines as JSON Lines, the input of entries add --file.
@@ -218,6 +229,24 @@ func writeBatch(w io.Writer, lines []booking.Line) error {
 		}
 	}
 	return nil
+}
+
+// reportUnbooked tells what to look at before booking: the uncategorized
+// time and the time that is skipped.
+func reportUnbooked(w io.Writer, res worktime.Result) {
+	warnUncategorized(w, res.Uncategorized)
+	for _, s := range res.Skipped {
+		_, _ = fmt.Fprintf(w, "Skipped (skip = true): %s  %s  %s\n", s.Day, tui.FormatHours(float64(s.Seconds)/3600), s.Category)
+	}
+}
+
+// skippedOutput is the JSON form of skipped, [] when empty.
+func skippedOutput(skipped []worktime.Skipped) []output.Skipped {
+	out := make([]output.Skipped, 0, len(skipped))
+	for _, s := range skipped {
+		out = append(out, output.Skipped{Day: s.Day, Category: s.Category, Hours: float64(s.Seconds) / 3600})
+	}
+	return out
 }
 
 // warnUncategorized prints one warning per uncategorized time.

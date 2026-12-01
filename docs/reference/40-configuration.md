@@ -185,9 +185,10 @@ time of a total-recall category: one table per category.
 
 | Key | Required | Meaning |
 | --- | --- | --- |
-| `category` | yes | the category name, exactly as in the worktime JSON (case-sensitive) |
-| `project_id` or `project` | yes | the Odoo project ID, greater than zero; or `project`, an ID, an [alias](#aliases) or (a part of) the project name |
+| `category` | yes | the category name as in the worktime JSON (case-sensitive), or a [glob](#mapping-glob) |
+| `project_id` or `project` | yes, unless `skip` | the Odoo project ID, greater than zero; or `project`, an ID, an [alias](#aliases) or (a part of) the project name |
 | `task_id` or `task` | no | a task ID of that project; or `task`, an ID, an alias or (a part of) the task name |
+| `skip` | no | `true`: do not book the category; leave out the four keys above |
 
 ```toml
 [[mapping]]
@@ -202,12 +203,34 @@ project_id = 7
 [[mapping]]
 category = "Category C"
 project = "standup"           # an alias, or a name
+
+[[mapping]]
+category = "~/Work/*/scratch-*"   # a glob
+skip = true                       # not booked
 ```
+
+### Globs and `skip` { #mapping-glob }
+
+A `category` with `*` or `?` is a pattern that has to match the whole category
+name:
+
+- `*` is any run of characters, also none, and it also crosses `/`;
+- `?` is exactly one character;
+- everything else stands for itself: there are no `[...]` sets, no escapes and
+  `~` is not expanded.
+
+A mapping with exactly the name of a category wins over every pattern. If
+several patterns match a category and no mapping names it exactly, the import
+fails with a `validation` error that names the patterns.
+
+With `skip = true` the time of the matching categories is deliberately not
+booked. The import lists it, per day and category, in its output and in
+`skipped` of the JSON.
 
 Each file is checked when it is loaded, by every command: a missing
 `category`, no project, a non-positive `project_id`, a negative `task_id`,
 `project` with `project_id` or `task` with `task_id`, a blank `project` or
-`task`, a category mapped twice in one file and an unknown key (e.g. `taks`)
+`task`, `skip = true` with a project or task, a category (or pattern) mapped twice in one file and an unknown key (e.g. `taks`)
 are `config` errors. Across files the mappings add up; the mapping of a later
 file replaces the one of the same category. Whether project and task exist is
 checked by the import, against Odoo; `project` and `task` are resolved there

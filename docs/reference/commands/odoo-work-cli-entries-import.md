@@ -25,13 +25,19 @@ file, --worktime - from standard input. --date takes one day out of a
 report that covers several.
 
 Every category of a day becomes one entry: the [[mapping]] table of the
-configuration with exactly that category name gives the project and
-optionally the task (by ID, or by name or alias, resolved like the lines
+configuration for that category gives the project and optionally the task (by ID, or by name or alias, resolved like the lines
 of entries add --file; --emit-batch keeps the names), the booking text of the category is the description,
 and the rounded time is booked as it is. Categories without time are
-skipped. A category with time but without a mapping is never guessed: all
+left out. A category with time but without a mapping is never guessed: all
 unmapped categories are listed in one validation error, and nothing is
 written.
+
+The category of a mapping is the exact name or a glob: \* stands for any
+characters (also none, and also "/"), ? for exactly one. A mapping with the
+exact name wins over every glob. A category that several globs match is a
+validation error naming them. A mapping with skip = true instead of a
+project deliberately does not book its categories: their time is listed as
+skipped, in the output and with --json in skipped.
 
 The entries are then booked like a batch of entries add --file: every line
 goes through every check before the first write and all invalid lines are
@@ -127,10 +133,14 @@ created entries, or with --dry-run the proposals with their line; days, the
 summary per day of a dry run ([] after a write); and uncategorized, [] or
 one object per uncategorized time with day, project, category, hours, text
 and line (null: not booked); and warnings, [] or one object per warning
-(kind, date, line, message), also after a write.
+(kind, date, line, message), also after a write; and skipped, [] or one
+object (day, category, hours) per category and day that is not booked
+because of skip = true. In the table output a "Skipped (skip = true):" line
+each, before the entries.
 
 With --emit-batch one JSON object per entry (JSON Lines), the input of
-entries add --file, and the warnings on standard error; it cannot be
+entries add --file, and the warnings and skipped time on standard error; it
+cannot be
 combined with --json or --format. The line numbers in output and errors
 are the lines of this batch.
 
@@ -155,6 +165,11 @@ Fields of entry_import.schema.json:
 :   Warnings as of a batch dry run, also after a write; [] when there is nothing.
 
     *object (entry_batch_dry_run.schema.json#/properties/warnings)*
+
+`skipped`
+:   Time that is deliberately not booked, of the categories a [[mapping]] with skip = true matches, in report order; [] when there is none.
+
+    *array of object*
 
 `uncategorized`
 :   A warning, not an error: time of projects without a category rule in total-recall; [] when there is none.

@@ -217,15 +217,39 @@ Each category of a day becomes one entry:
 | description | the booking text of the category (`text`) |
 | hours | the rounded time (`rounded_seconds`), as it is |
 
-Categories without time are skipped. If a category with time has no mapping,
+Categories without time are left out. If a category with time has no mapping,
 nothing is written and the error lists **every** unmapped category; add the
-mappings and run again. The category name must match exactly. With only
-`Category A` mapped:
+mappings and run again. With only `Category A` mapped:
 
 ```console
 $ odoo-work-cli entries import --worktime worktime.json --dry-run
 --8<-- "docs/assets/cli/import-unmapped.txt"
 ```
+
+### Patterns and skipped categories { #patterns }
+
+Some categories change from day to day, for example a scratch workspace named
+after the date. A `category` may be a pattern with `*` and `?`
+([rules](../reference/40-configuration.md#mapping-glob)); a mapping with the
+exact name still wins. To leave time out on purpose, give `skip = true`
+instead of a project:
+
+```toml
+[[mapping]]
+category = "~/Work/*/scratch-*"
+skip = true
+```
+
+Nothing disappears silently: the import prints one line per skipped category
+and day before the entries, and lists them in `skipped` with `--json` (with
+`--emit-batch` on standard error):
+
+```text
+Skipped (skip = true): 2026-04-08  0:30  ~/Work/tmp/scratch-0408
+```
+
+If every category with time is skipped, there is nothing to book: the import
+fails and names them.
 
 From here the import is a batch like any other: the same checks, dry run with
 possible duplicates, `--all-or-nothing` and JSON output as above. Line numbers
@@ -233,7 +257,7 @@ count the entries of the import. Importing a day twice books it twice, so read
 the [already-booked](#already-booked) and duplicate warnings of the dry run, or
 import with `--if-unbooked`. With `--json` the result is an
 [object](../reference/20-json-output.md#entry_import) with `entries`, `days`,
-`warnings` and `uncategorized`.
+`warnings`, `skipped` and `uncategorized`.
 
 ### Uncategorized time { #uncategorized }
 
