@@ -14,9 +14,8 @@ resolved once for the whole file, not once per entry.
 One JSON object per line (JSON Lines), or a JSON array of the same objects:
 
 ```json title="day.jsonl"
-{"date":"2026-04-10","project_id":1,"task_id":13,"hours":"2:00","description":"Review fuzzy matching"}
-{"date":"2026-04-10","project_id":2,"task_id":22,"hours":"0:45","description":"Answer support mail"}
-{"date":"2026-04-10","project_id":1,"hours":4.5,"description":"Release preparation"}
+{"date":"2026-04-07","project_id":1,"task_id":13,"hours":"0:30","description":"Review fuzzy matching"}
+{"date":"2026-04-07","project_id":3,"task_id":31,"hours":1,"description":"Weekly sync"}
 ```
 
 | Field | Required | Value |
@@ -38,7 +37,16 @@ $ odoo-work-cli entries add --file day.jsonl --dry-run
 
 Project and task of every line are resolved, and entries of the same day with
 the same project, task and description are listed as possible duplicates, as
-for a [single dry run](50-dry-run.md). Nothing is written.
+for a [single dry run](50-dry-run.md). Two lines of the file that book the
+same are flagged too ("possible duplicate of line N"). Nothing is written.
+
+The table at the end sums each day: the hours of the file, the hours already
+booked in Odoo, the attended hours (the attendance records that start that
+day; a running one counts until now) and what stays unbooked after the file.
+A negative last column means the day would be booked beyond the attendance.
+Here line 2 repeats the weekly sync that is already booked, and the day would
+end up one hour over the attendance: drop line 2 and the day is booked
+exactly (0:00 left unbooked).
 
 ## Book
 
@@ -54,17 +62,18 @@ inline. A batch replaces `--project-id`, `--task-id`, `--date`, `--hours` and
 ## When a line is wrong
 
 All invalid lines are reported at once, by line number, and nothing is
-written:
+written. Every line that parses is also checked for its values and its
+project and task, so one round shows every problem:
 
 ```console
 $ odoo-work-cli entries add --file day.jsonl --json
 --8<-- "docs/assets/cli/entries-add-batch-invalid.txt"
 ```
 
-The format of the lines (dates, hours, missing fields) is checked before
-the connection to Odoo; unknown projects and tasks are checked next, also
-before the first write. `details` has one object per line; see
-[Errors](../reference/30-errors.md#batch-details).
+`details` has one object per line; see
+[Errors](../reference/30-errors.md#batch-details). If Odoo cannot be reached,
+the lines with wrong values are still reported, with a note that projects
+and tasks were not checked.
 
 ## When a write fails midway
 
@@ -80,9 +89,29 @@ odoo-work-cli entries add --file day.jsonl --all-or-nothing
 
 ## As JSON
 
-With `--json` the output is a list with one object per input line, in input
-order: the `entry_dry_run` proposals with `--dry-run`, the created `entry`
-objects otherwise. See [JSON output](../reference/20-json-output.md).
+With `--json` and `--dry-run` the output is one object: `entries`, the
+proposals with their `line`, and `days`, the summary per day. A duplicate is
+an existing `entry`, or `{"line": N}` for another line of the file:
+
+```console
+$ odoo-work-cli entries add --file day.jsonl --dry-run --json
+--8<-- "docs/assets/cli/entries-add-batch-dry-run-json.txt"
+```
+
+Without `--dry-run` it is a list of the created `entry` objects, one per
+input line, in input order. Schemas: `entry_batch_dry_run.schema.json` and
+`entry.schema.json`; see [JSON output](../reference/20-json-output.md).
+
+## Try a failed write
+
+The [fake backend](70-test-without-odoo.md) can fail on purpose:
+`ODOO_WORK_CLI_FAKE_FAIL_CREATE=N` makes the N-th entry created in a run
+fail, so `--all-or-nothing` can be tried without Odoo:
+
+```sh
+export ODOO_WORK_CLI_BACKEND=fake
+ODOO_WORK_CLI_FAKE_FAIL_CREATE=3 odoo-work-cli entries add --file day.jsonl --all-or-nothing
+```
 
 ## Import the day from total-recall { #import }
 
@@ -134,8 +163,8 @@ From here the import is a batch like any other: the same checks, dry run with
 possible duplicates, `--all-or-nothing` and JSON output as above. Line numbers
 count the entries of the import. Importing a day twice books it twice, so read
 the duplicate warnings of the dry run. With `--json` the result is an
-[object](../reference/20-json-output.md#entry_import) with `entries` and
-`uncategorized`.
+[object](../reference/20-json-output.md#entry_import) with `entries`, `days`
+and `uncategorized`.
 
 ### Uncategorized time { #uncategorized }
 

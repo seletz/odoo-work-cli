@@ -104,7 +104,8 @@ func mcpTools() []mcp.Tool {
 				pDry}}),
 		write(mcp.Tool{Name: "entries_add_batch", Title: "Book several timesheet entries", Command: []string{"entries", "add"}, Destructive: true,
 			Description: "Create several timesheet entries in one call, e.g. a whole day, and return them in line order. Every line is validated and resolved before the first write; " +
-				"invalid lines give one validation error with details per line, and nothing is written. With dry_run=true nothing is written: the list of proposals comes back, each with dry_run true and its duplicates. " +
+				"all invalid lines come in one validation error with details per line, and nothing is written. With dry_run=true nothing is written: an object comes back with entries " +
+				"(the proposals with their line and duplicates: existing entries or {\"line\": N} for another line of the call) and days (hours of the call, already booked, attended, unbooked after it, per day). " +
 				"Propose with dry_run first. If a write fails midway the error details name the entries already created; all_or_nothing deletes them again. Same JSON as `odoo-work-cli entries add --entries JSON --json`.",
 			Params: []mcp.Param{
 				{Name: "entries", Type: "array", Required: true, Items: batchLineSchema,
@@ -114,7 +115,7 @@ func mcpTools() []mcp.Tool {
 		write(mcp.Tool{Name: "entries_import", Title: "Book the working time of total-recall", Command: []string{"entries", "import"}, Destructive: true,
 			Description: "Book the working time estimated by total-recall: one entry per day and category of its worktime JSON, with project and task from the [[mapping]] of the configuration, the category text as description and the rounded hours. " +
 				"A category without a mapping is a validation error naming all of them: ask the user, never map by guessing. With dry_run=true nothing is written: the proposals come back, each with dry_run true and its duplicates. " +
-				"Propose with dry_run first. The estimate lacks meetings: book those with entries_add_batch. Writes behave like entries_add_batch (all_or_nothing). The result is an object with dry_run, entries and uncategorized; uncategorized is a warning about time of projects without a category rule in total-recall (day, project, category, hours, text, line; line null: not booked): show it to the user before writing. Same JSON as `odoo-work-cli entries import --json`.",
+				"Propose with dry_run first. The estimate lacks meetings: book those with entries_add_batch. Writes behave like entries_add_batch (all_or_nothing). The result is an object with dry_run, entries, days and uncategorized (entries and days as of entries_add_batch; days is [] after a write); uncategorized is a warning about time of projects without a category rule in total-recall (day, project, category, hours, text, line; line null: not booked): show it to the user before writing. Same JSON as `odoo-work-cli entries import --json`.",
 			Params: []mcp.Param{
 				{Name: "worktime", Type: "string", Required: true, Description: "path of a file with the output of `total-recall stats --worktime --json` (not \"-\")"},
 				{Name: "date", Type: "string", Description: "import only this day of the file, YYYY-MM-DD (default: every day in it)"},

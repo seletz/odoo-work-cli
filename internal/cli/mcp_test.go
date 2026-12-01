@@ -226,9 +226,17 @@ func TestMCPBatchFlow(t *testing.T) {
 		{"date": date, "project_id": 1, "task_id": 11, "hours": "1:30", "description": "batch one"},
 		{"date": date, "project_id": 1, "hours": 0.5, "description": "batch two"},
 	}
-	var dry []mcpEntry
+	var dry struct {
+		DryRun  bool       `json:"dry_run"`
+		Entries []mcpEntry `json:"entries"`
+		Days    []struct {
+			Date  string  `json:"date"`
+			Hours float64 `json:"hours"`
+		} `json:"days"`
+	}
 	s.mustCall("entries_add_batch", map[string]any{"entries": lines, "dry_run": true}, &dry)
-	if len(dry) != 2 || !dry[0].DryRun || dry[1].Description != "batch two" {
+	if !dry.DryRun || len(dry.Entries) != 2 || !dry.Entries[0].DryRun || dry.Entries[1].Description != "batch two" ||
+		len(dry.Days) != 1 || dry.Days[0].Date != date || dry.Days[0].Hours != 2 {
 		t.Fatalf("dry run = %+v", dry)
 	}
 	var before []mcpEntry

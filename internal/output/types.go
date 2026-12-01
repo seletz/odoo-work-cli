@@ -291,11 +291,76 @@ func optID(id int64) *int64 {
 	return &id
 }
 
+// BatchDryRun is the result of entries add --file --dry-run: one proposal
+// per input line and a summary per day. Nothing was written.
+type BatchDryRun struct {
+	DryRun  bool            `json:"dry_run"`
+	Entries []BatchProposal `json:"entries"`
+	Days    []BatchDay      `json:"days"`
+}
+
+// BatchProposal is the proposal of one input line: an EntryDryRun plus the
+// line number, whose duplicates may also be other lines of the batch
+// (LineRef) next to existing entries (Entry).
+type BatchProposal struct {
+	Line int `json:"line"`
+	EntryDryRun
+	Duplicates []any `json:"duplicates"`
+}
+
+// LineRef names another line of the same batch.
+type LineRef struct {
+	Line int `json:"line"`
+}
+
+// NewBatchProposal converts the proposal of line n, its duplicate entries
+// and its duplicate lines.
+func NewBatchProposal(n int, e odoo.TimesheetEntry, dups []odoo.TimesheetEntry, dupLines []int) BatchProposal {
+	p := BatchProposal{Line: n, EntryDryRun: NewEntryDryRun(e, dups), Duplicates: []any{}}
+	for _, d := range p.EntryDryRun.Duplicates {
+		p.Duplicates = append(p.Duplicates, d)
+	}
+	for _, l := range dupLines {
+		p.Duplicates = append(p.Duplicates, LineRef{Line: l})
+	}
+	return p
+}
+
+// BatchDay sums one day of a batch: the hours of its lines, the hours
+// already booked in Odoo, the attended hours and what is left unbooked
+// after the batch (attended - booked - batch; negative when overbooked).
+type BatchDay struct {
+	Date            string  `json:"date"`
+	Hours           float64 `json:"hours"`
+	Minutes         int64   `json:"minutes"`
+	BookedHours     float64 `json:"booked_hours"`
+	BookedMinutes   int64   `json:"booked_minutes"`
+	AttendedHours   float64 `json:"attended_hours"`
+	AttendedMinutes int64   `json:"attended_minutes"`
+	UnbookedHours   float64 `json:"unbooked_hours"`
+	UnbookedMinutes int64   `json:"unbooked_minutes"`
+}
+
+// NewBatchDay builds the summary of a day from its three sums.
+func NewBatchDay(date string, batch, booked, attended float64) BatchDay {
+	unbooked := attended - booked - batch
+	return BatchDay{
+		Date: date, Hours: round2(batch), Minutes: minutes(batch),
+		BookedHours: round2(booked), BookedMinutes: minutes(booked),
+		AttendedHours: round2(attended), AttendedMinutes: minutes(attended),
+		UnbookedHours: round2(unbooked), UnbookedMinutes: minutes(attended) - minutes(booked) - minutes(batch),
+	}
+}
+
+func round2(h float64) float64 { return math.Round(h*100) / 100 }
+
 // EntryImport is the result of entries import.
 type EntryImport struct {
 	DryRun bool `json:"dry_run"`
-	// Entries are Entry values, or with DryRun EntryDryRun values.
-	Entries       []any           `json:"entries"`
+	// Entries are Entry values, or with DryRun BatchProposal values.
+	Entries []any `json:"entries"`
+	// Days is the summary per day of a dry run; empty after a write.
+	Days          []BatchDay      `json:"days"`
 	Uncategorized []Uncategorized `json:"uncategorized"`
 }
 

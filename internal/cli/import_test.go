@@ -29,8 +29,13 @@ func mappingFile(t *testing.T, body string) string {
 }
 
 type importResult[T any] struct {
-	DryRun        bool `json:"dry_run"`
-	Entries       []T  `json:"entries"`
+	DryRun  bool `json:"dry_run"`
+	Entries []T  `json:"entries"`
+	Days    []struct {
+		Date        string  `json:"date"`
+		Hours       float64 `json:"hours"`
+		BookedHours float64 `json:"booked_hours"`
+	} `json:"days"`
 	Uncategorized []struct {
 		Day      *string `json:"day"`
 		Project  string  `json:"project"`
@@ -88,6 +93,54 @@ func TestEntriesImport_NoUncategorizedIsAnEmptyList(t *testing.T) {
 	}
 }
 
+// The dry run of an import is that of a batch: a summary per day, and lines
+// that book the same thing are duplicates of each other.
+func TestEntriesImport_DryRunDaysAndInFileDuplicates(t *testing.T) {
+	report := filepath.Join(t.TempDir(), "w.json")
+	if err := os.WriteFile(report, []byte(`{"days":[{"day":"2026-07-14","categories":[
+		{"category":"Category A","rounded_seconds":900,"text":"same"},
+		{"category":"Also A","rounded_seconds":1800,"text":"same"}]}]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := mappingFile(t, testMapping+"\n[[mapping]]\ncategory = \"Also A\"\nproject_id = 3\ntask_id = 5\n")
+	args := []string{"--config", cfg, "entries", "import", "--worktime", report, "--dry-run"}
+
+	code, out, stderr := execute(t, fakeSetup(populated()), append(args, "--json")...)
+	if code != 0 {
+		t.Fatalf("exit %d: %s %s", code, out, stderr)
+	}
+	r := decodeImport[struct {
+		Line       int               `json:"line"`
+		Duplicates []json.RawMessage `json:"duplicates"`
+	}](t, out)
+	if len(r.Days) != 1 || r.Days[0].Hours != 0.75 || r.Days[0].BookedHours != 1.5 {
+		t.Errorf("days = %+v", r.Days)
+	}
+	if len(r.Entries) != 2 || r.Entries[0].Line != 1 || len(r.Entries[0].Duplicates) != 1 {
+		t.Errorf("entries = %s", out)
+	}
+	_, out, _ = execute(t, fakeSetup(populated()), args...)
+	for _, want := range []string{"possible duplicate of line 2", "Per day"} {
+		if !strings.Contains(string(out), want) {
+			t.Errorf("output lacks %q:\n%s", want, out)
+		}
+	}
+}
+
+// Every line with an unknown project or task is reported in one round.
+func TestEntriesImport_AllLineErrorsAtOnce(t *testing.T) {
+	cfg := mappingFile(t, "[[mapping]]\ncategory=\"Category A\"\nproject_id=77\n[[mapping]]\ncategory=\"Category B\"\nproject_id=4\ntask_id=5\n")
+	fake := populated()
+	code, out, _ := execute(t, fakeSetup(fake), "--config", cfg, "entries", "import", "--worktime", worktimeSample, "--json")
+	if code != 1 {
+		t.Fatalf("exit %d: %s", code, out)
+	}
+	assertNoWrites(t, fake)
+	if got := detailLines(decodeError(t, out).Error.Details); !reflect.DeepEqual(got, []int{1, 2, 3}) {
+		t.Errorf("detail lines = %v", got)
+	}
+}
+
 // testMapping maps the categories of the sample onto populated().
 const testMapping = `
 [[mapping]]
@@ -112,7 +165,7 @@ func TestEntriesImport_DryRun(t *testing.T) {
 		t.Fatalf("exit %d: %s %s", code, out, stderr)
 	}
 	assertNoWrites(t, fake)
-	got := decodeImport[output.EntryDryRun](t, out).Entries
+	got := decodeImport[output.BatchProposal](t, out).Entries
 	if len(got) != 3 {
 		t.Fatalf("got %d proposals, want 3", len(got))
 	}

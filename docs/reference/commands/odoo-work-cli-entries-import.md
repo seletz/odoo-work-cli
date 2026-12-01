@@ -33,8 +33,9 @@ unmapped categories are listed in one validation error, and nothing is
 written.
 
 The entries are then booked like a batch of entries add --file: every line
-is checked and its project and task resolved before the first write,
---dry-run prints the proposals with their possible duplicates, and with
+goes through every check before the first write and all invalid lines are
+reported together, --dry-run prints the proposals with their possible
+duplicates (in Odoo and among the lines) and a summary per day, and with
 --all-or-nothing a failed write deletes the entries of the run again.
 Importing a day twice books it twice; look at the duplicates of a dry run.
 
@@ -109,12 +110,13 @@ too.
 ## OUTPUT
 
 As entries add --file: "Created entry ID (line N)" per line and the
-total; with --dry-run a "Dry run: would create N entries" line, then one
-line per entry with its duplicates. First of all, one "Warning:
+total; with --dry-run a "Dry run: would create N entries" line, one line
+per entry with its duplicates, and the "Per day" table. First of all, one "Warning:
 uncategorized in total-recall" line per uncategorized time.
 
 With --json one object (entry_import.schema.json): dry_run; entries, the
-created entries, or with --dry-run the proposals; and uncategorized, [] or
+created entries, or with --dry-run the proposals with their line; days, the
+summary per day of a dry run ([] after a write); and uncategorized, [] or
 one object per uncategorized time with day, project, category, hours, text
 and line (null: not booked).
 
@@ -131,9 +133,14 @@ Fields of entry_import.schema.json:
     *boolean*
 
 `entries`
-:   The created entries (entry), or with dry_run the proposals (entry_dry_run), one per batch line in order.
+:   The created entries (entry), or with dry_run the proposals of a batch dry run, one per batch line in order.
 
-    *array of object (entry.schema.json) or object (entry_dry_run.schema.json)*
+    *array of object (entry.schema.json) or object (entry_batch_dry_run.schema.json#/properties/entries/items)*
+
+`days`
+:   With dry_run the summary per day, as of a batch dry run; [] after a write.
+
+    *object (entry_batch_dry_run.schema.json#/properties/days)*
 
 `uncategorized`
 :   A warning, not an error: time of projects without a category rule in total-recall; [] when there is none.
@@ -174,6 +181,9 @@ Fields of entry_import.schema.json:
 
 `XDG_CONFIG_HOME`
 :   Base directory of the global config file; default ~/.config.
+
+`ODOO_WORK_CLI_FAKE_FAIL_CREATE`
+:   Test aid of the fake backend: the N-th timesheet entry created in one run fails, to try partial writes and --all-or-nothing.
 
 ## FILES
 

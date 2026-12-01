@@ -43,6 +43,7 @@ odoo-work-cli tui
 | --- | --- |
 | `ODOO_WORK_CLI_BACKEND` | `fake` or `odoo` (default). `--backend` overrides it. |
 | `ODOO_WORK_CLI_FAKE_STATE` | The state file. Default: `$TMPDIR/odoo-work-cli-fake-state.json`. |
+| `ODOO_WORK_CLI_FAKE_FAIL_CREATE` | Test aid: the N-th timesheet entry created in one run fails (kind `internal`), e.g. `3`. For trying partial writes of `entries add --file` and `--all-or-nothing`; see [Book a day in one go](25-book-a-day.md#try-a-failed-write). |
 
 Writes persist in the state file, so list → add → list works across calls.
 

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	"github.com/seletz/odoo-work-cli/internal/app"
 	"github.com/seletz/odoo-work-cli/internal/apperr"
@@ -44,8 +45,9 @@ unmapped categories are listed in one validation error, and nothing is
 written.
 
 The entries are then booked like a batch of entries add --file: every line
-is checked and its project and task resolved before the first write,
---dry-run prints the proposals with their possible duplicates, and with
+goes through every check before the first write and all invalid lines are
+reported together, --dry-run prints the proposals with their possible
+duplicates (in Odoo and among the lines) and a summary per day, and with
 --all-or-nothing a failed write deletes the entries of the run again.
 Importing a day twice books it twice; look at the duplicates of a dry run.
 
@@ -77,12 +79,13 @@ too.`,
 		Annotations: map[string]string{
 			manual.StaticExamples: "true",
 			manual.Output: `As entries add --file: "Created entry ID (line N)" per line and the
-total; with --dry-run a "Dry run: would create N entries" line, then one
-line per entry with its duplicates. First of all, one "Warning:
+total; with --dry-run a "Dry run: would create N entries" line, one line
+per entry with its duplicates, and the "Per day" table. First of all, one "Warning:
 uncategorized in total-recall" line per uncategorized time.
 
 With --json one object (entry_import.schema.json): dry_run; entries, the
-created entries, or with --dry-run the proposals; and uncategorized, [] or
+created entries, or with --dry-run the proposals with their line; days, the
+summary per day of a dry run ([] after a write); and uncategorized, [] or
 one object per uncategorized time with day, project, category, hours, text
 and line (null: not booked).
 
@@ -91,6 +94,7 @@ entries add --file, and the warnings on standard error; it cannot be
 combined with --json or --format. The line numbers in output and errors
 are the lines of this batch.`,
 			manual.Schemas: "entry_import",
+			manual.Env:     strings.Join(append(manual.OdooEnv(), manual.FakeFailCreateEnv), ", "),
 			manual.Files:   manual.FileGlobalConfig + ", " + manual.FileLocalConfig,
 			manual.SeeAlso: "odoo-work-cli entries add, how-to/25-book-a-day.md, reference/40-configuration.md",
 		},
@@ -119,12 +123,9 @@ are the lines of this batch.`,
 				// Before anything else, so it is seen before the write.
 				warnUncategorized(cmd.OutOrStdout(), loose)
 			}
-			return bookLines(cmd.OutOrStdout(), format, deps.RequireClient, lines, ops.dryRun, ops.allOrNothing,
-				func(w io.Writer, format output.Format, items []any) error {
-					return output.WriteObject(w, format, output.EntryImport{
-						DryRun: ops.dryRun, Entries: items, Uncategorized: uncategorizedOutput(loose),
-					})
-				})
+			in := booking.Batch{Lines: lines, Total: len(lines)}
+			return bookLines(cmd.OutOrStdout(), format, deps.RequireClient, in, ops.dryRun, ops.allOrNothing,
+				importResultWriter(loose))
 		},
 	}
 
@@ -139,6 +140,24 @@ are the lines of this batch.`,
 	}
 
 	return cmd
+}
+
+// importResultWriter prints the result of an import: that of the batch,
+// with the uncategorized time of the report.
+func importResultWriter(loose []worktime.Uncategorized) resultWriter {
+	return func(w io.Writer, format output.Format, r batchResult) error {
+		out := output.EntryImport{Entries: []any{}, Days: []output.BatchDay{}, Uncategorized: uncategorizedOutput(loose)}
+		if r.dryRun != nil {
+			out.DryRun, out.Days = true, r.dryRun.Days
+			for _, e := range r.dryRun.Entries {
+				out.Entries = append(out.Entries, e)
+			}
+		}
+		for _, e := range r.created {
+			out.Entries = append(out.Entries, e)
+		}
+		return output.WriteObject(w, format, out)
+	}
 }
 
 // checkImportFlags rejects the flags --emit-batch has no use for.

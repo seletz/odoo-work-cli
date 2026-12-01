@@ -4,7 +4,7 @@
   "title": "Result of entries import: the entries (with dry_run the proposals) and the uncategorized time of the worktime report",
   "type": "object",
   "additionalProperties": false,
-  "required": ["dry_run", "entries", "uncategorized"],
+  "required": ["dry_run", "entries", "days", "uncategorized"],
   "properties": {
     "dry_run": {
       "type": "boolean",
@@ -18,11 +18,15 @@
             "$ref": "entry.schema.json"
           },
           {
-            "$ref": "entry_dry_run.schema.json"
+            "$ref": "entry_batch_dry_run.schema.json#/properties/entries/items"
           }
         ]
       },
-      "description": "The created entries (entry), or with dry_run the proposals (entry_dry_run), one per batch line in order"
+      "description": "The created entries (entry), or with dry_run the proposals of a batch dry run, one per batch line in order"
+    },
+    "days": {
+      "$ref": "entry_batch_dry_run.schema.json#/properties/days",
+      "description": "With dry_run the summary per day, as of a batch dry run; [] after a write"
     },
     "uncategorized": {
       "type": "array",
