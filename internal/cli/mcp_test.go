@@ -92,7 +92,7 @@ func fakeSession(t *testing.T, readOnly bool) *mcpSession {
 }
 
 var (
-	readTools  = []string{"whoami", "projects", "tasks", "entries", "timesheets", "clock_status", "clock_list"}
+	readTools  = []string{"whoami", "projects", "tasks", "entries", "timesheets", "clock_status", "clock_list", "day"}
 	writeTools = []string{"entries_add", "entries_update", "entries_delete", "clock_in", "clock_out", "clock_add", "clock_edit"}
 )
 
@@ -272,6 +272,9 @@ func TestMCPEveryTool(t *testing.T) {
 		{"clock_add", map[string]any{"date": "2026-01-09", "in": "08:00", "out": "12:00"}},
 		{"clock_edit", map[string]any{"date": "2026-01-12", "in": "09:00", "out": "17:00", "create_only": true}},
 		{"clock_list", map[string]any{"week": "2026-W03"}},
+		{"day", map[string]any{"date": "2026-01-09"}},
+		{"day", map[string]any{"since": "2026-01-05", "until": "2026-01-09"}},
+		{"day", map[string]any{"week": "2026-W02", "totals": true, "skip_empty": true}},
 		{"entries_delete", map[string]any{"id": created.ID}},
 	}
 	for _, c := range calls {
@@ -575,5 +578,25 @@ func TestMCPPrint(t *testing.T) {
 	_, out, _ = execute(t, noSetup(t), "mcp", "print", "--command", "--read-only")
 	if got := strings.TrimSpace(string(out)); got != "claude mcp add --scope user odoo-work-cli -- odoo-work-cli mcp --read-only" {
 		t.Errorf("command = %q", got)
+	}
+}
+
+// TestMCPDayRangeOptions: week, totals and skip_empty reach the command.
+func TestMCPDayRangeOptions(t *testing.T) {
+	s := fakeSession(t, true)
+	var week []json.RawMessage
+	s.mustCall("day", map[string]any{"week": "2026-W02"}, &week)
+	if len(week) != 7 {
+		t.Errorf("week has %d days, want 7", len(week))
+	}
+	var got struct {
+		Days  []json.RawMessage `json:"days"`
+		Total *struct {
+			AttendedMinutes *int64 `json:"attended_minutes"`
+		} `json:"total"`
+	}
+	s.mustCall("day", map[string]any{"week": "2026-W02", "totals": true, "skip_empty": true}, &got)
+	if got.Days == nil || len(got.Days) != 0 || got.Total == nil || got.Total.AttendedMinutes == nil {
+		t.Errorf("empty week with totals = %+v", got)
 	}
 }

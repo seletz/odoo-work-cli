@@ -20,4 +20,6 @@ const (
 	SchemaClockStatus    = "clock_status"
 	SchemaAttendanceEdit = "attendance_edit"
 	SchemaError          = "error"
+	SchemaDay            = "day"
+	SchemaDayTotals      = "day_totals"
 )

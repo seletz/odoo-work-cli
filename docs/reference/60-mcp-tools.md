@@ -26,6 +26,7 @@ more). `odoo-work-cli mcp --read-only` serves only the read-only tools.
 | [`timesheets`](#timesheets) | `timesheets` | yes | no | yes |
 | [`clock_status`](#clock_status) | `clock status` | yes | no | yes |
 | [`clock_list`](#clock_list) | `clock list` | yes | no | yes |
+| [`day`](#day) | `day` | yes | no | yes |
 | [`entries_add`](#entries_add) | `entries add` | no | no | no |
 | [`entries_update`](#entries_update) | `entries update` | no | yes | yes |
 | [`entries_delete`](#entries_delete) | `entries delete` | no | yes | yes |
@@ -115,6 +116,22 @@ Attendance records of one day (default today) or one ISO week, with id, check_in
 | `cursor` | string | no | next.cursor from the second content block of the previous page of the same call; omit for the first page |
 | `date` | string | no | the day, YYYY-MM-DD (default today); not together with week |
 | `week` | string | no | an ISO week, e.g. 2026-W10; not together with date |
+
+## `day`
+
+Day summary
+
+One day (default today) in one call: attendance periods, timesheet entries grouped by project and task, attended_hours, booked_hours, unbooked_hours (attended minus booked) and overbooked (true when that is negative). Check it before and after booking. With since or week: an array with one such object per day, to find forgotten days and double bookings; with totals: {days, total}. Same JSON as `odoo-work-cli day --json`. A result over 32 KiB comes in pages: page and next are in the second content block; pass next.cursor as cursor, with the same other arguments, for the next page.
+
+| Argument | Type | Required | Description |
+| --- | --- | --- | --- |
+| `cursor` | string | no | next.cursor from the second content block of the previous page of the same call; omit for the first page |
+| `date` | string | no | the day, YYYY-MM-DD (default today); not together with since, until or week |
+| `since` | string | no | first day of a range, YYYY-MM-DD; the result is then an array of days |
+| `until` | string | no | last day of the range, YYYY-MM-DD (default today); needs since; at most 366 days |
+| `week` | string | no | an ISO week, e.g. 2026-W10, as a range from Monday to Sunday; not together with date, since or until |
+| `totals` | boolean | no | needs since or week: return {days, total}, with the summed attended, booked and unbooked time in total |
+| `skip_empty` | boolean | no | needs since or week: leave out days without periods and entries |
 
 ## `entries_add`
 

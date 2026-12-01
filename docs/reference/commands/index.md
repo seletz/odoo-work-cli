@@ -44,6 +44,9 @@ with made-up data; nothing leaves the machine.
 
 ### Timesheets
 
+[`odoo-work-cli day`](odoo-work-cli-day.md)
+:   Summarize a day: attendance, timesheets and the unbooked time.
+
 [`odoo-work-cli entries`](odoo-work-cli-entries.md)
 :   List individual timesheet entries with full detail.
 

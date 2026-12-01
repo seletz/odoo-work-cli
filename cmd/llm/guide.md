@@ -31,6 +31,8 @@ Dates are `YYYY-MM-DD`, weeks are ISO weeks `YYYY-Www` (`2026-W38`). Hours are d
 - `odoo-work-cli entries [--week YYYY-Www | --date D] [--project NAME] [--task NAME] [--status S] --json`: individual timesheet entries. `--date` overrides `--week`. `--project` and `--task` are case-insensitive substrings; `--status` is the validation status (`draft`, `validated`, …). Example: `odoo-work-cli entries --date 2026-09-14 --json`.
 - `odoo-work-cli fields MODEL`: field metadata of an Odoo model (debugging only), e.g. `odoo-work-cli fields project.project`.
 
+- `odoo-work-cli day [--date D | --since D [--until D] | --week YYYY-Www] [--totals] [--skip-empty] --json`: one day (default today) in one call: `periods` (attendance records; `worked_hours` of a running one counts until now), `groups` (timesheet entries by project and task, each with a subtotal and its `entries`), `attended_hours`, `booked_hours`, `unbooked_hours` (attended minus booked), each also as `..._minutes`, and `overbooked` (`true` when more is booked than attended, `unbooked_hours` is then negative). Without a range the result is one object; with `--since` (`--until` defaults to today, at most 366 days) or `--week` (Monday to Sunday) it is an array with one object per day. With a range, `--skip-empty` leaves out days without periods and entries, and `--totals` changes the result to `{"days":[…],"total":{…}}` (schema `day_totals`): `total` has the same hours, minutes and `overbooked` over all days; it is net, so check the days too. Prefer `day` over `clock list` plus `entries --date` to check a day before and after booking. A record belongs to the day of its check-in; today also holds a running record of an earlier day. `attended_hours` is counted like `clock status` (`worked_hours`, which excludes lunch, plus the running time). Configured timesheet filters apply, as for `entries`. Example: `odoo-work-cli day --week 2026-W38 --skip-empty --totals --json`.
+
 ### Timesheet entries
 
 - `odoo-work-cli entries add --project-id N --hours H --description "…" [--task-id N] [--date D] --json`: create an entry. `--project-id`, `--hours` and `--description` are required; `--date` defaults to today. Example: `odoo-work-cli entries add --project-id 42 --task-id 10 --date 2026-09-14 --hours 2:30 --description "Code review" --json`. Add `--dry-run` to show the proposal without writing it (see below).
@@ -78,7 +80,7 @@ Which attendance write to use:
 
 ## Output formats
 
-Commands that list or write data (`projects`, `tasks`, `timesheets`, `entries` and its subcommands, `whoami`, `clock in|out|status|list|edit`) accept `--format table|json|jsonl` and `--json` (same as `--format json`). `--json` together with `--format table` is a `validation` error. `fields`, `config`, `llm` and `tui` have no JSON output.
+Commands that list or write data (`projects`, `tasks`, `timesheets`, `entries` and its subcommands, `whoami`, `day`, `clock in|out|status|list|edit`) accept `--format table|json|jsonl` and `--json` (same as `--format json`). `--json` together with `--format table` is a `validation` error. `fields`, `config`, `llm` and `tui` have no JSON output.
 
 - `json`: one JSON value. List commands print a top-level array, write commands the written object.
 - `jsonl`: one object per line.
@@ -101,9 +103,10 @@ Envelope: `{"error":{"kind":"<kind>","message":"<text>"}}`, exit code 1. Kinds:
 ### Check what is booked
 
 ```sh
-odoo-work-cli clock list --week 2026-W38 --json
-odoo-work-cli entries --week 2026-W38 --json
+odoo-work-cli day --week 2026-W38 --totals --json
 ```
+
+A day with `attended_minutes` 0 on a workday may be forgotten attendance; a positive `unbooked_minutes` is time still to book; `overbooked: true` is a double booking or missing attendance. Show the user, do not fix it on your own.
 
 ### Backfill attendance for a day
 
@@ -126,10 +129,11 @@ On `conflict` nothing was written: show the user the record named in the message
 
 1. Find the project: `odoo-work-cli projects --search TEXT --json` (TEXT is part of the project name or customer, e.g. an order number), pick the `id`. Do not fetch all projects.
 2. Find the task: `odoo-work-cli tasks PROJECT_ID --json`, or narrow it with `--search TEXT`, pick the `id` (optional).
-3. Check for what is already booked that day: `odoo-work-cli entries --date 2026-09-14 --json`, to avoid duplicates.
+3. Check the day: `odoo-work-cli day --date 2026-09-14 --json` shows what is already booked (`groups`, to avoid duplicates) and `unbooked_hours`.
 4. Show a proposal: `odoo-work-cli entries add --project-id 42 --task-id 10 --date 2026-09-14 --hours 2:30 --description "…" --dry-run --json`. Nothing is written. Show the user the project, task, hours and description, and any `duplicates`, and wait for their approval.
 5. Book: run the same command without `--dry-run`.
-6. Fix a mistake with `entries update ID …` (preview it with `--dry-run`), remove with `entries delete ID`.
+6. Verify with `odoo-work-cli day --date 2026-09-14 --json`: `unbooked_hours` is what the user expects.
+7. Fix a mistake with `entries update ID …` (preview it with `--dry-run`), remove with `entries delete ID`.
 
 Ask the user when the project or task is ambiguous; do not pick one.
 
@@ -137,7 +141,7 @@ Ask the user when the project or task is ambiguous; do not pick one.
 
 If your host connects to MCP servers, you can use the same commands as MCP tools instead of shell calls.
 
-- `odoo-work-cli mcp`: an MCP server on stdin/stdout, started by the MCP client. Each tool is one command, run with `--json`: same fields, same error kinds. Read tools: `whoami`, `projects`, `tasks`, `entries`, `timesheets`, `clock_status`, `clock_list`. Write tools: `entries_add`, `entries_update`, `entries_delete`, `clock_in`, `clock_out`, `clock_add`, `clock_edit`. Arguments are named like the flags with `_` for `-` (`project_id`, `dry_run`, `create_only`); IDs are integers, `hours` is a number or `"H:MM"`.
+- `odoo-work-cli mcp`: an MCP server on stdin/stdout, started by the MCP client. Each tool is one command, run with `--json`: same fields, same error kinds. Read tools: `whoami`, `projects`, `tasks`, `entries`, `timesheets`, `clock_status`, `clock_list`, `day`. Write tools: `entries_add`, `entries_update`, `entries_delete`, `clock_in`, `clock_out`, `clock_add`, `clock_edit`. Arguments are named like the flags with `_` for `-` (`project_id`, `dry_run`, `create_only`); IDs are integers, `hours` is a number or `"H:MM"`.
 - `--read-only` serves only the read tools.
 - A failed call is a tool result with `isError: true` and the error envelope above, never a protocol error. Results over 32 KiB come in pages (`cursor`).
 - Config and secrets load on the first tool call; a locked 1Password gives `secrets_locked` for that call, and the next call tries again. Once resolved, the secrets are kept for the life of the server; an `auth` error discards them and the next call resolves again.

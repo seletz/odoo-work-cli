@@ -36,6 +36,9 @@ Regenerate it after an update.
   `kind`; see [Errors and exit codes](../reference/30-errors.md).
 - **Look IDs up, never guess them**: `projects --search`, `tasks`, `entries`,
   `clock list`.
+- **Check the day**: `day --date D --json` before and after booking gives the
+  entries and `unbooked_hours` in one call. See
+  [Check a day](20-book-time.md#check-a-day-before-and-after-booking).
 - **Preview writes**: `entries add … --dry-run --json`, show the proposal to
   the user, book only after approval. See [Preview a write](50-dry-run.md).
 - **Never overwrite silently**: backfill attendance with
