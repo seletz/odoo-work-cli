@@ -50,6 +50,9 @@ type Detail struct {
 	Message string `json:"message"`
 	// EntryID is the entry the line created (or created and deleted again).
 	EntryID int64 `json:"entry_id,omitempty"`
+	// Candidates are the records an ambiguous reference of the line
+	// matched (kind ambiguous).
+	Candidates []Candidate `json:"candidates,omitempty"`
 }
 
 // WithDetails attaches details to e and returns it.

@@ -10,6 +10,18 @@ release. See [Releases and docs](explanation/50-releases-and-docs.md).
 
 ### Added
 
+- **Batch lines and `[[mapping]]` take names (#131).** A line of
+  `entries add --file`/`--entries` (and the MCP tool `entries_add_batch`) may
+  give `project` and `task` as a name, alias or ID instead of `project_id` and
+  `task_id`, resolved like `entries add --project`/`--task`, once for the whole
+  batch. A name that matches nothing is `not_found` in the line's detail, one
+  that matches several `ambiguous` with `candidates`, reported in the same
+  round as the other line errors. The dry run shows how each was resolved
+  (`resolved_by`; `, by alias` etc. in the table), and so do the created
+  entries. `[[mapping]]` of `entries import` (and `entries_import`) may name
+  the target with `project`/`task` too, resolved when importing; an ambiguous
+  mapping fails its lines. `--emit-batch` keeps the names.
+
 - **Book a day in one go: `entries add --file FILE` (#120).** Books every
   entry of a JSON Lines file or JSON array (`--file -` reads stdin,
   `--entries JSON` takes it inline): one dry run, one write, one 1Password

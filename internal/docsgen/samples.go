@@ -38,15 +38,16 @@ func (s Sample) CommandLine() string {
 // BatchDay is the day.jsonl of the how-to "Book a day in one go"; the
 // samples pass it with --entries, the page shows it as a file.
 const BatchDay = `{"date":"2026-04-07","project_id":1,"task_id":13,"hours":"0:30","description":"Review fuzzy matching"}
-{"date":"2026-04-07","project_id":3,"task_id":31,"hours":1,"description":"Weekly sync"}
+{"date":"2026-04-07","project":"internal","task":"meetings","hours":1,"description":"Weekly sync"}
 `
 
-// BatchDayInvalid has three kinds of mistakes (a value, a task of another
-// project, an unknown field), all reported in one round.
+// BatchDayInvalid has four kinds of mistakes (a value, a task of another
+// project, an unknown field, an ambiguous name), all reported in one round.
 const BatchDayInvalid = `{"date":"2026-04-07","project_id":1,"task_id":13,"hours":"2:00","description":"Review fuzzy matching"}
 {"date":"2026-04-07","project_id":2,"task_id":22,"hours":0,"description":"Answer support mail"}
 {"date":"2026-04-07","project_id":1,"task_id":22,"hours":4.5,"description":"Release preparation"}
 {"date":"2026-04-07","project_id":2,"hours":1,"descripton":"Typo in a field name"}
+{"date":"2026-04-07","project":"or","hours":1,"description":"Planning"}
 `
 
 // Samples are the CLI outputs of the docs, written to docs/assets/cli.

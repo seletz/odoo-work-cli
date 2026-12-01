@@ -41,13 +41,16 @@ the command's usage.
 
 ### Batch details
 
-A batch (`entries add --file` / `--entries`, the MCP tool `entries_add_batch`)
-adds `details` to the envelope: one object per input line concerned, with
-`line` (1-based line, or array element), `message`, and `kind` when the line
-failed. Other errors have no `details`.
+A batch (`entries add --file` / `--entries`, `entries import`, the MCP tools
+`entries_add_batch` and `entries_import`) adds `details` to the envelope: one
+object per input line concerned, with `line` (1-based line, or array
+element), `message`, and `kind` when the line failed. Other errors have no
+`details`.
 
-- Invalid lines: `kind` `validation`, one detail per invalid line; nothing
-  was written.
+- Invalid lines: the envelope is `validation`, with one detail per invalid
+  line; nothing was written. A detail's `kind` is `validation`, or for a
+  project or task name `not_found` (no match) or `ambiguous` (several
+  matches, listed in the detail's `candidates` as above).
 
     ```json
     --8<-- "docs/assets/cli/entries-add-batch-invalid.txt"

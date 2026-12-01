@@ -1,7 +1,7 @@
 {
   "error": {
     "kind": "validation",
-    "message": "3 of 4 lines are invalid; nothing was written:\n  line 2: hours must be greater than zero\n  line 3: task 22 does not exist in project 1\n  line 4: not a valid entry: json: unknown field \"descripton\"",
+    "message": "4 of 5 lines are invalid; nothing was written:\n  line 2: hours must be greater than zero\n  line 3: task 22 does not exist in project 1\n  line 4: not a valid entry: json: unknown field \"descripton\"\n  line 5: project \"or\" is ambiguous: 2 matches: 1 Lighthouse Portal (Example Consulting), 2 Orchard Mobile App (Example Consulting)",
     "details": [
       {
         "line": 2,
@@ -17,6 +17,23 @@
         "line": 4,
         "kind": "validation",
         "message": "not a valid entry: json: unknown field \"descripton\""
+      },
+      {
+        "line": 5,
+        "kind": "ambiguous",
+        "message": "project \"or\" is ambiguous: 2 matches: 1 Lighthouse Portal (Example Consulting), 2 Orchard Mobile App (Example Consulting)",
+        "candidates": [
+          {
+            "id": 1,
+            "name": "Lighthouse Portal",
+            "company": "Example Consulting"
+          },
+          {
+            "id": 2,
+            "name": "Orchard Mobile App",
+            "company": "Example Consulting"
+          }
+        ]
       }
     ]
   }

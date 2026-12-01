@@ -14,6 +14,7 @@ import (
 	"github.com/seletz/odoo-work-cli/internal/mcp"
 	"github.com/seletz/odoo-work-cli/internal/odoo"
 	"github.com/seletz/odoo-work-cli/internal/odoo/odootest"
+	"github.com/seletz/odoo-work-cli/internal/output"
 )
 
 // mcpSession drives an MCP server in-process, one JSON-RPC message at a time.
@@ -655,5 +656,42 @@ func TestMCPDayRangeOptions(t *testing.T) {
 	s.mustCall("day", map[string]any{"week": "2026-W02", "totals": true, "skip_empty": true}, &got)
 	if got.Days == nil || len(got.Days) != 0 || got.Total == nil || got.Total.AttendedMinutes == nil {
 		t.Errorf("empty week with totals = %+v", got)
+	}
+}
+
+// Batch lines name project and task like entries_add: the schema allows
+// it, and the proposal says how each was resolved.
+func TestMCPBatchNames(t *testing.T) {
+	props := batchLineSchema["properties"].(map[string]any)
+	for _, k := range []string{"project", "task", "project_id", "task_id"} {
+		if _, ok := props[k]; !ok {
+			t.Errorf("batch line schema lacks %s", k)
+		}
+	}
+	if req := batchLineSchema["required"].([]string); slices.Contains(req, "project_id") {
+		t.Errorf("project_id is required: %v", req)
+	}
+
+	s := fakeSession(t, false)
+	var dry struct {
+		Entries []struct {
+			ProjectID  *int64             `json:"project_id"`
+			TaskID     *int64             `json:"task_id"`
+			ResolvedBy *output.ResolvedBy `json:"resolved_by"`
+		} `json:"entries"`
+	}
+	s.mustCall("entries_add_batch", map[string]any{"dry_run": true, "entries": []map[string]any{
+		{"date": "2026-01-14", "project": "alpha", "task": "design", "hours": 1, "description": "by name"},
+	}}, &dry)
+	if len(dry.Entries) != 1 || *dry.Entries[0].ProjectID != 1 || *dry.Entries[0].TaskID != 11 ||
+		methods(dry.Entries[0].ResolvedBy) != [2]string{"substring", "substring"} {
+		t.Errorf("dry run = %+v", dry)
+	}
+
+	text, isErr := s.call("entries_add_batch", map[string]any{"entries": []map[string]any{
+		{"date": "2026-01-14", "project": "demo", "hours": 1, "description": "ambiguous"},
+	}})
+	if !isErr || errKind(t, text) != "validation" || !strings.Contains(text, `"ambiguous"`) || !strings.Contains(text, `"candidates"`) {
+		t.Errorf("ambiguous line: %s", text)
 	}
 }

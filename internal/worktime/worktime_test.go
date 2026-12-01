@@ -57,6 +57,25 @@ func TestLines(t *testing.T) {
 	}
 }
 
+// A mapping by reference passes the reference on: the batch resolves it.
+func TestLines_References(t *testing.T) {
+	byRef := []config.CategoryMapping{
+		{Category: "Category A", Project: "Portal", Task: "Code review"},
+		{Category: "Category B", ProjectID: 2, Task: "Support"},
+	}
+	got, _, err := sample(t).Lines(byRef, "2026-04-09")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []booking.Line{
+		{N: 1, Date: "2026-04-09", Project: "Portal", Task: "Code review", Hours: "1:45", Description: "project-one: Fix the importer (#31)"},
+		{N: 2, Date: "2026-04-09", ProjectID: 2, Task: "Support", Hours: "1:30", Description: "project-two: Review & <docs>"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("lines = %+v\nwant %+v", got, want)
+	}
+}
+
 func TestLines_Errors(t *testing.T) {
 	tests := []struct {
 		name    string
