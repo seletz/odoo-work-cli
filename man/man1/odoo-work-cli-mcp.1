@@ -19,7 +19,7 @@ tools/list and tools/call. There is no port and no daemon. Protocol revisions
 .PP
 Every tool is one command of this CLI. A call runs that command in\-process
 with \-\-json, so validation, output fields and error kinds are exactly those of
-the CLI. Read tools: whoami, projects, tasks, entries, timesheets,
+the CLI. Read tools: whoami, doctor, projects, tasks, entries, timesheets,
 clock_status, clock_list, day. Write tools: entries_add, entries_update,
 entries_delete, clock_in, clock_out, clock_add, clock_edit. The tools carry
 the MCP annotations readOnlyHint, destructiveHint and idempotentHint;
@@ -31,11 +31,16 @@ larger than 32 KiB come in pages; the second content item carries the cursor
 of the next page.
 .PP
 Configuration and secrets load on the first tool call that needs them, not at
-start: the server starts and lists its tools even with 1Password locked, and
-such a call reports secrets_locked. The next call tries again. Once 1Password
-has answered, the resolved secrets are kept for the life of the server, even
-when the Odoo login fails (network), so 1Password is asked at most once; an
-auth error discards them and the next call resolves again. With
+start: the server starts and lists its tools even with 1Password locked. All
+secrets are resolved in one 1Password call; each tool call then checks the
+secrets its command needs before it connects. A call whose secrets are
+missing because 1Password is locked reports secrets_locked and the next such
+call asks 1Password again; calls whose secrets did resolve (for example the
+API key from the environment) work meanwhile. Once 1Password has answered,
+the resolved secrets are kept for the life of the server, even when the Odoo
+login fails (network), so 1Password is asked at most once; an auth error
+discards them and the next call resolves again. The doctor tool shows the
+state of every secret, and calling it first is the one 1Password prompt. With
 \-\-secrets eager (or ODOO_WORK_CLI_MCP_SECRETS=eager) the secrets resolve at
 server start, so the 1Password prompt comes when the client starts; if that
 fails the server still starts and calls report secrets_locked. The connection
@@ -113,6 +118,8 @@ Base directory of the global config file; default ~/.config.
 .TP
 \fBODOO_WORK_CLI_MCP_SECRETS\fR
 When the MCP server resolves 1Password secrets: lazy (first tool call, default) or eager (at server start); mcp \-\-secrets overrides it.
+.SH SECRETS
+XML\-RPC with the API key: url, database, username (ODOO_URL, ODOO_DATABASE, ODOO_USERNAME) and api\-key (ODOO_PASSWORD). The web session of the attendance systray: the login password (password, ODOO_WEB_PASSWORD) and, for accounts with two\-factor authentication, totp_secret (ODOO_TOTP_SECRET). Each comes from an environment variable, else from [op_secrets] (1Password or a plain value), else from the config file; only the secrets listed here are resolved. If one cannot be resolved the command fails before it connects: secrets_locked when 1Password is locked or the op CLI is missing, config when it is not configured. odoo\-work\-cli doctor shows the state of every secret.
 .SH FILES
 .TP
 \fB~/.config/odoo\-work\-cli/config.toml\fR

@@ -37,6 +37,7 @@ description are reported as possible duplicates.`,
   # Change the description
   odoo-work-cli entries update 4018 --description "Review fuzzy matching, round 2"`,
 		Annotations: map[string]string{
+			manual.Secrets: "api",
 			manual.Output: `Prints "Updated entry ID". With --dry-run, "Dry run: would update this
 entry; nothing was written." followed by the entry, and a warning per
 possible duplicate.

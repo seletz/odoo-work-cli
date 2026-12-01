@@ -31,6 +31,7 @@ them. The TUI needs a terminal and takes over the screen until you quit.`,
   # A past week
   odoo-work-cli tui --week 2026-W14`,
 		Annotations: map[string]string{
+			manual.Secrets:        "api, web-optional",
 			manual.Group:          manual.GroupTimesheets,
 			manual.StaticExamples: "true",
 			manual.SeeAlso:        "tutorials/30-tui-tour.md, reference/50-tui-keys.md, how-to/90-customise-tui.md",

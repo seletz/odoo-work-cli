@@ -107,7 +107,7 @@ func TestResolvedBy_DryRunTable(t *testing.T) {
 func TestDeadAlias(t *testing.T) {
 	state := useFakeBackend(t)
 	t.Setenv("ODOO_WORK_CLI_BACKEND", "")
-	setup := func(string) (*config.Config, odoo.Client, error) {
+	setup := func(string, config.Needs) (*config.Config, odoo.Client, error) {
 		client, err := fake.Open(state, time.Now)
 		return &config.Config{Aliases: config.Aliases{"foo": "999", "bar": "1/999"}}, client, err
 	}

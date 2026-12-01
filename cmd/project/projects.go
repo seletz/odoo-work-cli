@@ -29,7 +29,8 @@ tasks --project take (they accept a name, too).`,
   # Projects whose name or customer contains "portal", as JSON
   odoo-work-cli projects --search portal --json`,
 		Annotations: map[string]string{
-			manual.Group: manual.GroupProjects,
+			manual.Secrets: "api",
+			manual.Group:   manual.GroupProjects,
 			manual.Output: `The table has the columns ID, Name, Customer, Company, Phase (the
 project stage), Project Manager, one column per extra field of
 [models.project], and Active. With --search and no match the command

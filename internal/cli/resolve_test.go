@@ -23,7 +23,7 @@ func aliasSetup(t *testing.T) setupFunc {
 	t.Helper()
 	state := useFakeBackend(t)
 	t.Setenv("ODOO_WORK_CLI_BACKEND", "")
-	return func(string) (*config.Config, odoo.Client, error) {
+	return func(string, config.Needs) (*config.Config, odoo.Client, error) {
 		client, err := fake.Open(state, time.Now)
 		cfg := &config.Config{Aliases: config.Aliases{"go4": "2", "standup": "3/31"}}
 		return cfg, client, err

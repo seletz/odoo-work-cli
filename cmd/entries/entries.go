@@ -62,7 +62,8 @@ The subcommands add, update and delete write entries.`,
   # The draft entries of a week on projects named like "portal", as JSON
   odoo-work-cli entries --week 2026-W15 --project portal --status draft --json`,
 		Annotations: map[string]string{
-			manual.Group: manual.GroupTimesheets,
+			manual.Secrets: "api",
+			manual.Group:   manual.GroupTimesheets,
 			manual.Synopsis: `odoo-work-cli entries [--week YYYY-Www | --date YYYY-MM-DD] [--project TEXT|ID] [--task TEXT|ID] [--status STATUS] [--json | --format FORMAT]
 odoo-work-cli entries add|update|delete [OPTIONS]`,
 			manual.Output: `A "Week: FROM to TO" or "Date: DAY" line, then the columns ID, Date,

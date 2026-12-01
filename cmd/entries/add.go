@@ -57,7 +57,8 @@ description are reported as possible duplicates.`,
   # Book and print the created entry as JSON
   odoo-work-cli entries add --project-id 3 --task-id 31 --date 2026-04-09 --hours 0.5 --description "Standup" --json`,
 		Annotations: map[string]string{
-			manual.Errors: "not_found, ambiguous",
+			manual.Secrets: "api",
+			manual.Errors:  "not_found, ambiguous",
 			manual.Output: `Prints "Created entry ID". With --dry-run, "Dry run: would create this
 entry; nothing was written." followed by the entry, and a warning per
 possible duplicate.

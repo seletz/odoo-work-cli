@@ -100,8 +100,9 @@ type Config struct {
 	Password    string `toml:"-"`
 	WebPassword string `toml:"-"`
 	TOTPSecret  string `toml:"-"`
-	// WebPasswordUnresolved is set by Discover when the web password is an
-	// op:// reference that could not be resolved.
+	// WebPasswordUnresolved is derived from the secret report by Discover:
+	// the web password is a requested op:// reference that 1Password could
+	// not deliver (SecretStatus.Unreachable).
 	WebPasswordUnresolved bool                   `toml:"-"`
 	OPSecrets             *OPSecrets             `toml:"op_secrets"`
 	Models                map[string]ModelConfig `toml:"models"`

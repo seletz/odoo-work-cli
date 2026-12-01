@@ -37,7 +37,8 @@ ID column is what entries add --task takes.`,
   # Tasks named like "review" in any project, as JSON
   odoo-work-cli tasks --search review --json`,
 		Annotations: map[string]string{
-			manual.Group: manual.GroupProjects,
+			manual.Secrets: "api",
+			manual.Group:   manual.GroupProjects,
 			manual.Output: `The table has the columns ID, Name, Project and Stage. With --search and
 no match the command prints "No tasks match TEXT" and exits with 0.
 

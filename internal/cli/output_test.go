@@ -23,13 +23,13 @@ import (
 // fakeSetup returns a setup function that hands out fake instead of a
 // real Odoo connection.
 func fakeSetup(fake *odootest.Fake) setupFunc {
-	return func(string) (*config.Config, odoo.Client, error) {
+	return func(string, config.Needs) (*config.Config, odoo.Client, error) {
 		return &config.Config{}, fake, nil
 	}
 }
 
 func failingSetup(err error) setupFunc {
-	return func(string) (*config.Config, odoo.Client, error) { return nil, nil, err }
+	return func(string, config.Needs) (*config.Config, odoo.Client, error) { return nil, nil, err }
 }
 
 // execute runs the CLI with args and returns exit code, stdout and stderr.

@@ -216,7 +216,8 @@ Validation errors: more than one of --date, --since/--until and --week,
   # One day as JSON, e.g. to read unbooked_hours
   odoo-work-cli day --date 2026-04-08 --json`,
 		Annotations: map[string]string{
-			manual.Group: manual.GroupTimesheets,
+			manual.Group:   manual.GroupTimesheets,
+			manual.Secrets: "api",
 			manual.Synopsis: `odoo-work-cli day [--date YYYY-MM-DD] [--json | --format FORMAT]
 odoo-work-cli day --since YYYY-MM-DD [--until YYYY-MM-DD] [--totals] [--skip-empty] [--json | --format FORMAT]
 odoo-work-cli day --week YYYY-Www [--totals] [--skip-empty] [--json | --format FORMAT]`,

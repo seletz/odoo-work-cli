@@ -23,6 +23,7 @@ account.analytic.line (timesheet entries), hr.attendance (attendance).`,
   odoo-work-cli fields project.project`,
 		Args: cobra.ExactArgs(1),
 		Annotations: map[string]string{
+			manual.Secrets: "api",
 			manual.Group:   manual.GroupConfig,
 			manual.Output:  "The columns Field, Type, Label and Required. There is no JSON output.",
 			manual.SeeAlso: "odoo-work-cli projects, reference/40-configuration.md",

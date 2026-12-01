@@ -84,6 +84,7 @@ Which attendance write to use:
 ### Setup and meta
 
 - `odoo-work-cli config [--merged]`: show discovered config files, or the merged config (secrets omitted). `odoo-work-cli config install` writes a default config file. Do not edit config on your own; ask the user.
+- `odoo-work-cli doctor [--require api|web] --json`: which secrets are resolvable and from where (`env`, `op`, `config`, `none`), never their values, without connecting to Odoo. `ready.api` covers every Odoo command, `ready.web` also `clock in|out` without `--at`. With a locked 1Password `op.state` is `locked` and the exit code is still 0; `--require web` instead fails with `secrets_locked` or `config`. Run it **before** a series of writes and, if a group you need is not ready, ask the user to unlock 1Password once.
 - `odoo-work-cli llm --skill`: print this guide. Needs no config or connection.
 - `odoo-work-cli tui [--week YYYY-Www]`: interactive terminal UI. Not for agents.
 - `odoo-work-cli completion`: shell completion scripts (not useful for agents).
@@ -91,7 +92,7 @@ Which attendance write to use:
 
 ## Output formats
 
-Commands that list or write data (`projects`, `tasks`, `timesheets`, `entries` and its subcommands, `whoami`, `day`, `clock in|out|status|list|edit`) accept `--format table|json|jsonl` and `--json` (same as `--format json`). `--json` together with `--format table` is a `validation` error. `fields`, `config`, `llm` and `tui` have no JSON output.
+Commands that list or write data (`projects`, `tasks`, `timesheets`, `entries` and its subcommands, `whoami`, `doctor`, `day`, `clock in|out|status|list|edit`) accept `--format table|json|jsonl` and `--json` (same as `--format json`). `--json` together with `--format table` is a `validation` error. `fields`, `config`, `llm` and `tui` have no JSON output.
 
 - `json`: one JSON value. List commands print a top-level array, write commands the written object.
 - `jsonl`: one object per line.
@@ -154,10 +155,10 @@ Ask the user when the project or task is ambiguous; do not pick one.
 
 If your host connects to MCP servers, you can use the same commands as MCP tools instead of shell calls.
 
-- `odoo-work-cli mcp`: an MCP server on stdin/stdout, started by the MCP client. Each tool is one command, run with `--json`: same fields, same error kinds. Read tools: `whoami`, `projects`, `tasks`, `entries`, `timesheets`, `clock_status`, `clock_list`, `day`. Write tools: `entries_add`, `entries_update`, `entries_delete`, `clock_in`, `clock_out`, `clock_add`, `clock_edit`. Arguments are named like the flags with `_` for `-` (`project_id`, `dry_run`, `create_only`); IDs are integers (`project` and `task` also take names), `hours` is a number or `"H:MM"`.
+- `odoo-work-cli mcp`: an MCP server on stdin/stdout, started by the MCP client. Each tool is one command, run with `--json`: same fields, same error kinds. Read tools: `whoami`, `doctor`, `projects`, `tasks`, `entries`, `timesheets`, `clock_status`, `clock_list`, `day`. Write tools: `entries_add`, `entries_update`, `entries_delete`, `clock_in`, `clock_out`, `clock_add`, `clock_edit`. Arguments are named like the flags with `_` for `-` (`project_id`, `dry_run`, `create_only`); IDs are integers (`project` and `task` also take names), `hours` is a number or `"H:MM"`.
 - `--read-only` serves only the read tools.
 - A failed call is a tool result with `isError: true` and the error envelope above, never a protocol error. Results over 32 KiB come in pages (`cursor`).
-- Config and secrets load on the first tool call; a locked 1Password gives `secrets_locked` for that call, and the next call tries again. Once resolved, the secrets are kept for the life of the server; an `auth` error discards them and the next call resolves again.
+- Config and secrets load on the first tool call; a locked 1Password gives `secrets_locked` for that call, and the next call tries again. Once resolved, the secrets are kept for the life of the server; an `auth` error discards them and the next call resolves again. Calling `doctor` first is that one 1Password prompt: when 1Password answers, its result is kept for the following calls.
 - `--secrets eager` (env `ODOO_WORK_CLI_MCP_SECRETS`) resolves them at server start instead; the default is `lazy`.
 - `odoo-work-cli mcp print [--binary PATH] [--command] [--read-only]`: print the client configuration (`mcpServers` JSON, or with `--command` the `claude mcp add` line). Writes nothing.
 
@@ -173,7 +174,7 @@ Use this to try commands or rehearse a workflow. Never use it for the user's rea
 - **`clock edit` changes an existing record** instead of adding a new one when the day already has exactly one. To add without risk of overwriting, use `--create-only`.
 - **A check-out after midnight** (a shift that ends the next day) only works with the full format on `--out`: `--in "2026-09-14 22:00" --out "2026-09-15 01:30"`. A bare `HH:MM` means the same day as `--date`, and check-out must be after check-in. `clock list` shows such a record on its check-in day.
 - **Attendance writes need rights.** `clock edit` and `clock in|out --at` write `hr.attendance` directly and require the Attendance Officer access right **and** the user set as their own attendance manager (`attendance_manager_id` on the employee). Without it you get `access_denied`. This is an Odoo admin task: tell the user, do not try to work around it. Plain `clock in`/`clock out` (no `--at`) work for everyone.
-- **Locked 1Password**: secrets come from 1Password. When it is locked the CLI fails after about 5 s (`ODOO_OP_TIMEOUT` changes that) with `secrets_locked`. Stop and ask the user to unlock it. Do not retry in a loop. If the credentials are in env vars, `ODOO_WORK_CLI_NO_OP=1` skips 1Password.
+- **Locked 1Password**: secrets come from 1Password. When it is locked the CLI fails after about 5 s (`ODOO_OP_TIMEOUT` changes that) with `secrets_locked`, before any Odoo call. Every CLI call is its own process and asks 1Password anew, so in a loop some calls can fail while the unlock prompt is open and later ones succeed. Stop and ask the user to unlock it; check with `doctor --require web|api`. Do not retry in a loop. Each command resolves only the secrets it needs: reads need the API key group, `clock in|out` without `--at` also the login password (and the TOTP secret with 2FA). If the credentials are in env vars, `ODOO_WORK_CLI_NO_OP=1` skips 1Password.
 - `worked_hours` excludes the lunch break of the working calendar, so it can be shorter than check-out minus check-in.
 - Future times are rejected; plain `clock in` records "now".
 - The CLI talks to whatever Odoo instance the config points to; writes are real bookings. Confirm with the user before bulk changes.

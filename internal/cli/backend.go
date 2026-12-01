@@ -51,7 +51,7 @@ func resolveBackend(flag string) (string, error) {
 
 // loaderFor returns the config + client loader for the chosen backend.
 // The fake backend discovers no config files and never calls 1Password.
-func loaderFor(flag, cfgFile string, setup setupFunc) func() (*config.Config, odoo.Client, error) {
+func loaderFor(flag, cfgFile string, needs config.Needs, setup setupFunc) func() (*config.Config, odoo.Client, error) {
 	return func() (*config.Config, odoo.Client, error) {
 		backend, err := resolveBackend(flag)
 		if err != nil {
@@ -60,7 +60,7 @@ func loaderFor(flag, cfgFile string, setup setupFunc) func() (*config.Config, od
 		if backend == backendFake {
 			return fakeBackendSetup(cfgFile)
 		}
-		return setup(cfgFile)
+		return setup(cfgFile, needs)
 	}
 }
 

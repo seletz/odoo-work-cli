@@ -104,6 +104,9 @@ with made-up data; nothing leaves the machine.
 [`odoo-work-cli config install`](odoo-work-cli-config-install.md)
 :   Create a default config file in the platform config directory.
 
+[`odoo-work-cli doctor`](odoo-work-cli-doctor.md)
+:   Show which secrets can be resolved, without connecting to Odoo.
+
 [`odoo-work-cli fields`](odoo-work-cli-fields.md)
 :   Inspect Odoo model fields.
 

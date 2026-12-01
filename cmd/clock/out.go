@@ -38,6 +38,8 @@ that is a conflict error. Check the attendance in Odoo before you retry.`,
 		Example: `  # Clock out afterwards, at the time you left
   odoo-work-cli clock out --at "2026-04-09 17:15"`,
 		Annotations: map[string]string{
+			manual.Secrets:            "api, web",
+			manual.SecretsAPIOnlyWith: "at",
 			manual.Output: `Prints "Clocked out at HH:MM" (with --at the date as well) and the
 duration of the record, as H:MM and in decimal hours.
 

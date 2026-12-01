@@ -24,6 +24,7 @@ still running is included.`,
   # As JSON, e.g. for a status bar
   odoo-work-cli clock status --json`,
 		Annotations: map[string]string{
+			manual.Secrets: "api",
 			manual.Output: `"Status: Clocked in since HH:MM (H:MM elapsed)" or "Status: Not clocked
 in", then today's periods with the columns #, Check In, Check Out (--:--
 while running) and Duration, and the total; or "No attendance records
