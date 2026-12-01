@@ -68,7 +68,7 @@ Tasks with id, name, project_id, project, stage; of one project with project_id.
 | --- | --- | --- | --- |
 | `cursor` | string | no | next.cursor from the second content block of the previous page of the same call; omit for the first page |
 | `project_id` | integer | no | only tasks of this project |
-| `project` | number or string | no | the project by ID, configured alias or a part of its name (one match); instead of project_id |
+| `project` | number or string | no | the project by ID, configured alias (wins over a name) or a part of its name (one match); instead of project_id |
 | `search` | string | no | only tasks whose name contains this text (case-insensitive) |
 
 ## `entries`
@@ -121,12 +121,12 @@ Attendance records of one day (default today) or one ISO week, with id, check_in
 
 Book a timesheet entry
 
-Create a timesheet entry and return it. Name the project (project or project_id) and, optionally, its task (task or task_id). With dry_run=true nothing is written: the entry that would be created comes back with dry_run true and the duplicates (same day, project, task and description). Propose with dry_run first. Same JSON as `odoo-work-cli entries add --json`.
+Create a timesheet entry and return it. Name the project (project or project_id) and, optionally, its task (task or task_id); resolved_by in the result says how each was resolved, and a configured alias wins over an exact name. With dry_run=true nothing is written: the entry that would be created comes back with dry_run true and the duplicates (same day, project, task and description). Propose with dry_run first. Same JSON as `odoo-work-cli entries add --json`.
 
 | Argument | Type | Required | Description |
 | --- | --- | --- | --- |
 | `project_id` | integer | no | project ID (from projects) |
-| `project` | number or string | no | the project by ID, configured alias or a part of its name (one match); instead of project_id |
+| `project` | number or string | no | the project by ID, configured alias (wins over a name) or a part of its name (one match); instead of project_id |
 | `task_id` | integer | no | task ID of that project (from tasks) |
 | `task` | number or string | no | the task by ID, configured alias or a part of its name, matched within the project; instead of task_id |
 | `date` | string | no | YYYY-MM-DD (default today) |
@@ -144,7 +144,7 @@ Overwrite the given fields of a timesheet entry and return it; fields not given 
 | --- | --- | --- | --- |
 | `id` | integer | yes | entry ID (from entries) |
 | `project_id` | integer | no | new project ID |
-| `project` | number or string | no | the project by ID, configured alias or a part of its name (one match); instead of project_id |
+| `project` | number or string | no | the project by ID, configured alias (wins over a name) or a part of its name (one match); instead of project_id |
 | `task_id` | integer | no | new task ID |
 | `task` | number or string | no | the task by ID, configured alias or a part of its name, matched within the project; instead of task_id |
 | `date` | string | no | new date, YYYY-MM-DD |

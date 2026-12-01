@@ -273,6 +273,7 @@ func (x *XMLRPCClient) listProjects(filtered bool, search string) ([]ProjectInfo
 		info := ProjectInfo{
 			Customer:       extractMany2OneName(r["partner_id"]),
 			Company:        extractMany2OneName(r["company_id"]),
+			CompanyID:      extractMany2OneID(r["company_id"]),
 			Stage:          extractMany2OneName(r["stage_id"]),
 			ProjectManager: extractMany2OneName(r["user_id"]),
 			ExtraFields:    x.extractExtraFields("project", r),
@@ -333,6 +334,7 @@ func (x *XMLRPCClient) listTasks(projectID int64, filtered bool, search string) 
 			Project:   extractMany2OneName(r["project_id"]),
 			ProjectID: extractMany2OneID(r["project_id"]),
 			Company:   extractMany2OneName(r["company_id"]),
+			CompanyID: extractMany2OneID(r["company_id"]),
 			Stage:     extractMany2OneName(r["stage_id"]),
 		}
 		if id, ok := r["id"].(int64); ok {

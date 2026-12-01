@@ -40,10 +40,12 @@ Dates are `YYYY-MM-DD`, weeks are ISO weeks `YYYY-Www` (`2026-W38`). Hours are d
 
 ### Names instead of IDs
 
-`--project` and `--task` of `entries add` and `entries update`, and `--project` (or the argument) of `tasks`, take an ID or a name. A number is an ID. Else a configured alias applies (the user's `[aliases]` table, e.g. a short name for a project and task; see `config --merged`). Else the text is matched against the names, ignoring case: the one record named exactly so, else the one whose name contains it. Tasks are matched within the project (for `update` without `--project`: the entry's project). Nothing is written when this fails:
+`--project` and `--task` of `entries add` and `entries update`, and `--project` (or the argument) of `tasks`, take an ID or a name. A number is an ID. Else a configured alias applies, which therefore wins over a project or task named exactly like it (an alias whose target does not exist is `not_found` and named) (the user's `[aliases]` table, e.g. a short name for a project and task; see `config --merged`). Else the text is matched against the names, ignoring case: the one record named exactly so, else the one whose name contains it. Tasks are matched within the project (for `update` without `--project`: the entry's project). Nothing is written when this fails:
 
 - no match: `not_found`;
-- several: `ambiguous`; the error has `candidates` (`id`, `name`). Ask the user which one is meant and pass its ID.
+- several: `ambiguous`; the error has `candidates` (`id`, `name`, and `company`, `company_id` when the record has one). Ask the user which one is meant and pass its ID.
+
+The result of `entries add` and `update` (and of the dry run) has `resolved_by`: `{"project": …, "task": …}` with `id`, `alias`, `exact` or `substring`, or `null` for one you did not refer to. Check `substring` matches against what the user asked for.
 
 A name may match a different record later (a new project appears), so confirm the resolved `project` and `task` of the `--dry-run` output with the user.
 
@@ -159,7 +161,7 @@ If your host connects to MCP servers, you can use the same commands as MCP tools
 
 Use this to try commands or rehearse a workflow. Never use it for the user's real bookings.
 
-- **Fake backend:** `ODOO_WORK_CLI_BACKEND=fake` (or `--backend fake`) runs every command against an offline fake: no network, no config, no 1Password. Its projects, tasks, entries and attendance records are **made up** and have nothing to do with the user's Odoo. Writes persist in a state file (`ODOO_WORK_CLI_FAKE_STATE`, default `$TMPDIR/odoo-work-cli-fake-state.json`), so list → add → list works across calls. Delete the file to reset to the seed data. Error kinds match the real backend (`not_found`, `conflict`, `validation`). Differences: `worked_hours` has no lunch deduction, configured filters are ignored, no access rights.
+- **Fake backend:** `ODOO_WORK_CLI_BACKEND=fake` (or `--backend fake`) runs every command against an offline fake: no network, no config discovery, no 1Password (only the `[aliases]` of a `--config FILE` are read). Its projects, tasks, entries and attendance records are **made up** and have nothing to do with the user's Odoo. Writes persist in a state file (`ODOO_WORK_CLI_FAKE_STATE`, default `$TMPDIR/odoo-work-cli-fake-state.json`), so list → add → list works across calls. Delete the file to reset to the seed data. Error kinds match the real backend (`not_found`, `conflict`, `validation`). Differences: `worked_hours` has no lunch deduction, configured filters are ignored, no access rights.
 - **Real Odoo without 1Password:** when the env vars `ODOO_URL`, `ODOO_DATABASE`, `ODOO_USERNAME`, `ODOO_PASSWORD` (and, for plain `clock in|out`, `ODOO_WEB_PASSWORD`, `ODOO_TOTP_SECRET`) are set, 1Password is not asked for them. `ODOO_WORK_CLI_NO_OP=1` ignores `[op_secrets]` completely; a missing field is then a `config` error that names the env var.
 
 ## Pitfalls

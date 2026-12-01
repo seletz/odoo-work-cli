@@ -52,7 +52,9 @@ odoo-work-cli entries add --project alpha --task implementation \
 The text is read in this order:
 
 1. A **number** is an ID.
-2. An **[alias](#aliases)** from your configuration.
+2. An **[alias](#aliases)** from your configuration. It **wins over a name**:
+   with an alias `meetings`, `--project meetings` means the alias target, even
+   if a project is named exactly "Meetings". Use its ID to reach that one.
 3. A **name**, ignoring case: the project or task named exactly so, else the
    one whose name contains the text. The customer is not matched. A task is
    matched within the project, so a task name needs a project (`entries
@@ -66,18 +68,42 @@ $ odoo-work-cli entries add --project demo --hours 1 --description x --json
 {
   "error": {
     "kind": "ambiguous",
-    "message": "project \"demo\" is ambiguous: 2 matches: 1 Demo Project Alpha, 2 Demo Project Beta",
+    "message": "project \"demo\" is ambiguous: 2 matches: 1 Demo Project Alpha (Example Co fake), 2 Demo Project Beta (Example Co fake)",
     "candidates": [
-      { "id": 1, "name": "Demo Project Alpha" },
-      { "id": 2, "name": "Demo Project Beta" }
+      { "id": 1, "name": "Demo Project Alpha", "company": "Example Co fake", "company_id": 1 },
+      { "id": 2, "name": "Demo Project Beta", "company": "Example Co fake", "company_id": 1 }
     ]
   }
 }
 ```
 
+The company tells records with the same name apart.
+
 Names are matched against what `projects` and `tasks` list, so
 [configured filters](#filters) apply. IDs and aliases reach any project.
-Use `--dry-run` to see which project and task a name resolved to. In scripts
+### See how a name was resolved { #resolved-by }
+
+Use `--dry-run` to see which project and task a name resolved to. The table
+notes how: `Demo Project Alpha (1), by substring`. With `--json` the result
+of `entries add` and `entries update`, dry run or not (and so of the MCP
+tools `entries_add` and `entries_update`), has `resolved_by`:
+
+```json
+"resolved_by": { "project": "alias", "task": "substring" }
+```
+
+| Value | The ID comes from |
+| --- | --- |
+| `id` | a number, `--project-id` or `--task-id` |
+| `alias` | an alias (also the task of a project alias, and the project of a task alias used alone) |
+| `exact` | a name equal to your text, ignoring case |
+| `substring` | the only name that contains your text |
+
+`null` means you did not refer to that one, for example the project when
+`update --task NAME` uses the entry's project. Without any project or task
+flag there is no `resolved_by`.
+
+In scripts
 that must keep booking on the same target, use IDs or aliases: a new project
 can make a name ambiguous.
 
@@ -100,7 +126,17 @@ odoo-work-cli tasks --project alpha
 
 An alias with a task sets both when used as `--project`; `--task` or
 `--task-id` replaces its task. `--task standup` works too and brings the
-project with it. Details: [`[aliases]`](../reference/40-configuration.md#aliases).
+project with it.
+
+The target of an alias must exist (filters do not matter). Else the command
+fails with `not_found` and names the alias:
+`alias "standup" -> project 999 does not exist`. Archived records count as
+missing. The `entries` list filters do not check this; they only select by ID.
+
+To try aliases without Odoo, give the
+[fake backend](70-test-without-odoo.md) a config file with `--config`.
+
+Details: [`[aliases]`](../reference/40-configuration.md#aliases).
 
 ## Narrow down what you see by default { #filters }
 

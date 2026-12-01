@@ -6,6 +6,7 @@ import (
 	"github.com/seletz/odoo-work-cli/internal/app"
 	"github.com/seletz/odoo-work-cli/internal/config"
 	"github.com/seletz/odoo-work-cli/internal/odoo"
+	"github.com/seletz/odoo-work-cli/internal/output"
 	"github.com/seletz/odoo-work-cli/internal/resolve"
 	"github.com/spf13/cobra"
 )
@@ -48,6 +49,8 @@ func resolveRefs(cmd *cobra.Command, deps *app.Deps, client odoo.Client, ops *su
 	if cmd.Flags().Changed("task-id") {
 		q.TaskID = ops.taskID
 	}
+	// --task-id 0 asks for no task, not for that of a project alias.
+	q.NoTask = cmd.Flags().Changed("task-id")
 	target, err := resolve.New(client, cfg.Aliases).Resolve(q)
 	if err != nil {
 		return resolve.Target{}, err
@@ -58,17 +61,35 @@ func resolveRefs(cmd *cobra.Command, deps *app.Deps, client odoo.Client, ops *su
 	return target, nil
 }
 
+// idFlags is resolved_by when only --project-id and --task-id refer to
+// project and task: those need no resolver.
+func idFlags(cmd *cobra.Command, ops *subOps) resolve.How {
+	var by resolve.How
+	if cmd.Flags().Changed("project-id") && ops.projectID != 0 {
+		by.Project = resolve.ByID
+	}
+	if cmd.Flags().Changed("task-id") && ops.taskID != 0 {
+		by.Task = resolve.ByID
+	}
+	return by
+}
+
+func resolvedBy(by resolve.How) *output.ResolvedBy {
+	return output.NewResolvedBy(string(by.Project), string(by.Task))
+}
+
 // applyRefs resolves --project and --task of an update of existing and
 // adds the resulting project_id and task_id to fields. The project is
-// written when it was named, or when a task alias moves the entry.
+// written when it was named, or when a task alias moves the entry. It
+// returns how project and task were resolved.
 func applyRefs(cmd *cobra.Command, deps *app.Deps, client odoo.Client, ops *subOps,
-	existing odoo.TimesheetEntry, fields map[string]interface{}) error {
+	existing odoo.TimesheetEntry, fields map[string]interface{}) (resolve.How, error) {
 	if ops.project == "" && ops.task == "" {
-		return nil
+		return idFlags(cmd, ops), nil
 	}
 	target, err := resolveRefs(cmd, deps, client, ops, existing.ProjectID)
 	if err != nil {
-		return err
+		return resolve.How{}, err
 	}
 	named := ops.project != "" || cmd.Flags().Changed("project-id")
 	if target.ProjectID != 0 && (named || target.ProjectID != existing.ProjectID) {
@@ -77,7 +98,7 @@ func applyRefs(cmd *cobra.Command, deps *app.Deps, client odoo.Client, ops *subO
 	if target.TaskID != 0 || cmd.Flags().Changed("task-id") {
 		fields["task_id"] = target.TaskID
 	}
-	return nil
+	return target.By, nil
 }
 
 // filterByRefs handles the references among the --project and --task list

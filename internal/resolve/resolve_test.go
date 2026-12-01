@@ -15,6 +15,20 @@ type stub struct {
 	err          error
 	projectCalls int
 	taskCalls    []int64
+	allProjects  int
+	allTasks     []int64
+}
+
+// ListAllProjects also knows project 69, which configured filters hide.
+func (s *stub) ListAllProjects() ([]odoo.ProjectInfo, error) {
+	s.allProjects++
+	return []odoo.ProjectInfo{{ID: 1, Name: "Demo Alpha"}, {ID: 69, Name: "Hidden"}}, s.err
+}
+
+func (s *stub) ListAllTasks(projectID int64) ([]odoo.TaskInfo, error) {
+	s.allTasks = append(s.allTasks, projectID)
+	all := map[int64][]odoo.TaskInfo{69: {{ID: 928, Name: "Info", ProjectID: 69}}}
+	return all[projectID], s.err
 }
 
 func (s *stub) ListProjects() ([]odoo.ProjectInfo, error) {
@@ -93,6 +107,7 @@ func TestResolve(t *testing.T) {
 				if err != nil {
 					t.Fatalf("unexpected error: %v", err)
 				}
+				got.By = resolve.How{} // see TestResolve_ResolvedBy
 				if got != tt.want {
 					t.Errorf("target = %+v, want %+v", got, tt.want)
 				}
@@ -118,33 +133,34 @@ func TestResolve(t *testing.T) {
 	}
 }
 
-// Numbers and aliases need no lookup; names are listed once per resolver,
-// so resolving many lines (a batch) costs one call per list.
+// Numbers need no lookup. Each list is fetched once per resolver, so
+// resolving many lines (a batch) costs one call per list.
 func TestResolve_ListsLazilyAndOnce(t *testing.T) {
 	s := &stub{}
 	r := resolve.New(s, aliases)
-	for _, q := range []resolve.Query{{Project: "69", Task: "1"}, {Project: "infomeeting"}} {
-		if _, err := r.Resolve(q); err != nil {
-			t.Fatal(err)
-		}
+	if _, err := r.Resolve(resolve.Query{Project: "69", Task: "1"}); err != nil {
+		t.Fatal(err)
 	}
-	if s.projectCalls != 0 || len(s.taskCalls) != 0 {
-		t.Fatalf("listed without names: %d, %v", s.projectCalls, s.taskCalls)
+	if s.projectCalls+s.allProjects != 0 || len(s.taskCalls)+len(s.allTasks) != 0 {
+		t.Fatalf("listed for numbers: %+v", s)
 	}
 	for range 3 {
-		if _, err := r.Resolve(resolve.Query{Project: "alpha", Task: "build"}); err != nil {
-			t.Fatal(err)
+		for _, q := range []resolve.Query{{Project: "alpha", Task: "build"}, {Project: "infomeeting"}} {
+			if _, err := r.Resolve(q); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
-	if s.projectCalls != 1 || !reflect.DeepEqual(s.taskCalls, []int64{1}) {
-		t.Errorf("calls = %d projects, tasks %v; want 1 and [1]", s.projectCalls, s.taskCalls)
+	if s.projectCalls != 1 || !reflect.DeepEqual(s.taskCalls, []int64{1}) ||
+		s.allProjects != 1 || !reflect.DeepEqual(s.allTasks, []int64{69}) {
+		t.Errorf("calls = %+v", s)
 	}
 }
 
 func TestResolve_ClientErrorPassesThrough(t *testing.T) {
 	boom := errors.New("boom")
-	for _, q := range []resolve.Query{{Project: "alpha"}, {ProjectID: 1, Task: "build"}} {
-		if _, err := resolve.New(&stub{err: boom}, nil).Resolve(q); !errors.Is(err, boom) {
+	for _, q := range []resolve.Query{{Project: "alpha"}, {ProjectID: 1, Task: "build"}, {Project: "go4"}} {
+		if _, err := resolve.New(&stub{err: boom}, aliases).Resolve(q); !errors.Is(err, boom) {
 			t.Errorf("%+v: err = %v, want boom", q, err)
 		}
 	}
@@ -164,6 +180,7 @@ func TestLookup(t *testing.T) {
 	}
 	for _, tt := range tests {
 		got, ok := resolve.Lookup(aliases, tt.in)
+		got.By = resolve.How{}
 		if ok != tt.ok || got != tt.want {
 			t.Errorf("Lookup(%q) = %+v, %v", tt.in, got, ok)
 		}
@@ -191,6 +208,10 @@ func (many) ListProjects() (out []odoo.ProjectInfo, _ error) {
 
 func (many) ListTasks(int64) ([]odoo.TaskInfo, error) { return nil, nil }
 
+func (m many) ListAllProjects() ([]odoo.ProjectInfo, error) { return m.ListProjects() }
+
+func (many) ListAllTasks(int64) ([]odoo.TaskInfo, error) { return nil, nil }
+
 // LookupTask reads a number as a task ID and only takes aliases with a task.
 func TestLookupTask(t *testing.T) {
 	tests := []struct {
@@ -206,8 +227,129 @@ func TestLookupTask(t *testing.T) {
 	}
 	for _, tt := range tests {
 		got, ok := resolve.LookupTask(aliases, tt.in)
+		got.By = resolve.How{}
 		if ok != tt.ok || got != tt.want {
 			t.Errorf("LookupTask(%q) = %+v, %v", tt.in, got, ok)
+		}
+	}
+}
+
+func TestResolve_ResolvedBy(t *testing.T) {
+	type q = resolve.Query
+	const (
+		none, id, al, exact, sub = resolve.Method(""), resolve.ByID, resolve.ByAlias, resolve.ByExact, resolve.BySubstring
+	)
+	tests := []struct {
+		name          string
+		query         q
+		project, task resolve.Method
+	}{
+		{"ids", q{ProjectID: 1, TaskID: 11}, id, id},
+		{"numeric refs", q{Project: "1", Task: "11"}, id, id},
+		{"substring and exact", q{Project: "alpha", Task: "design"}, sub, exact},
+		{"exact ignores case", q{Project: "DEMO ALPHA", Task: "buil"}, exact, sub},
+		{"project alias", q{Project: "go4"}, al, none},
+		{"project/task alias", q{Project: "infomeeting"}, al, al},
+		{"task alias brings the project", q{Task: "infomeeting"}, al, al},
+		{"named project, task alias", q{Project: "69", Task: "infomeeting"}, id, al},
+		{"default project is not a reference", q{Task: "buil", DefaultProjectID: 1}, none, sub},
+		{"numeric task alone", q{Task: "11"}, none, id},
+		{"no task wanted", q{Project: "infomeeting", NoTask: true}, al, none},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := resolve.New(&stub{}, aliases).Resolve(tt.query)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := (resolve.How{Project: tt.project, Task: tt.task}); got.By != want {
+				t.Errorf("by = %+v, want %+v", got.By, want)
+			}
+		})
+	}
+}
+
+// An alias is looked up before the names, so it also wins over a project or
+// task named exactly like it.
+func TestResolve_AliasWinsOverExactName(t *testing.T) {
+	got, err := resolve.New(&stub{}, map[string]string{"meetings": "69/928"}).Resolve(resolve.Query{Project: "Meetings"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.ProjectID != 69 || got.By.Project != resolve.ByAlias {
+		t.Errorf("target = %+v, want the alias, not project 3 \"Meetings\"", got)
+	}
+}
+
+// A dead alias is reported with its configured name.
+func TestResolve_DeadAlias(t *testing.T) {
+	dead := map[string]string{"Foo": "999", "bar": "69/777", "wrong": "1/928"}
+	tests := []struct {
+		name  string
+		query resolve.Query
+		msg   string
+	}{
+		{"project", resolve.Query{Project: "foo"}, `alias "Foo" -> project 999 does not exist`},
+		{"project with a task name", resolve.Query{Project: "foo", Task: "x"}, `alias "Foo" -> project 999 does not exist`},
+		{"task", resolve.Query{Project: "bar"}, `alias "bar" -> task 777 does not exist in project 69`},
+		{"task alias", resolve.Query{Task: "bar"}, `alias "bar" -> task 777 does not exist in project 69`},
+		{"task of another project", resolve.Query{Task: "wrong"}, `alias "wrong" -> task 928 does not exist in project 1`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := resolve.New(&stub{}, dead).Resolve(tt.query)
+			if err == nil || err.Error() != tt.msg || apperr.KindOf(err) != apperr.KindNotFound {
+				t.Errorf("err = %v, want not_found %q", err, tt.msg)
+			}
+		})
+	}
+}
+
+// The task of an alias that is not used is not checked.
+func TestResolve_ReplacedAliasTaskIsNotChecked(t *testing.T) {
+	for _, q := range []resolve.Query{
+		{Project: "bar", TaskID: 5}, {Project: "bar", Task: "5"}, {Project: "bar", NoTask: true},
+	} {
+		if _, err := resolve.New(&stub{}, map[string]string{"bar": "69/777"}).Resolve(q); err != nil {
+			t.Errorf("%+v: %v", q, err)
+		}
+	}
+}
+
+type twins struct{ many }
+
+func (twins) ListProjects() ([]odoo.ProjectInfo, error) {
+	return []odoo.ProjectInfo{
+		{ID: 1, Name: "Intern", Company: "Co A", CompanyID: 10},
+		{ID: 3, Name: "Intern", Company: "Co B", CompanyID: 20},
+	}, nil
+}
+
+func (twins) ListTasks(int64) ([]odoo.TaskInfo, error) {
+	return []odoo.TaskInfo{{ID: 7, Name: "Admin", Company: "Co A", CompanyID: 10}, {ID: 8, Name: "Admin"}}, nil
+}
+
+// Same-named records of different companies are told apart by the company.
+func TestAmbiguous_CandidatesCarryTheCompany(t *testing.T) {
+	tests := []struct {
+		query resolve.Query
+		want  []apperr.Candidate
+		msg   string
+	}{
+		{resolve.Query{Project: "intern"},
+			[]apperr.Candidate{{ID: 1, Name: "Intern", Company: "Co A", CompanyID: 10}, {ID: 3, Name: "Intern", Company: "Co B", CompanyID: 20}},
+			"1 Intern (Co A), 3 Intern (Co B)"},
+		{resolve.Query{ProjectID: 1, Task: "admin"},
+			[]apperr.Candidate{{ID: 7, Name: "Admin", Company: "Co A", CompanyID: 10}, {ID: 8, Name: "Admin"}},
+			"7 Admin (Co A), 8 Admin"},
+	}
+	for _, tt := range tests {
+		_, err := resolve.New(twins{}, nil).Resolve(tt.query)
+		if got := apperr.CandidatesOf(err); !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("candidates = %+v, want %+v", got, tt.want)
+		}
+		if err == nil || !strings.HasSuffix(err.Error(), tt.msg) {
+			t.Errorf("message = %v, want suffix %q", err, tt.msg)
 		}
 	}
 }

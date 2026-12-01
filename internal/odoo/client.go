@@ -18,6 +18,7 @@ type ProjectInfo struct {
 	Active         bool
 	Customer       string
 	Company        string
+	CompanyID      int64
 	Stage          string
 	ProjectManager string
 	ExtraFields    map[string]string
@@ -30,6 +31,7 @@ type TaskInfo struct {
 	Project   string
 	ProjectID int64
 	Company   string
+	CompanyID int64
 	Stage     string
 	Active    bool
 }

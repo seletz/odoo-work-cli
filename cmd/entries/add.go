@@ -26,7 +26,16 @@ its tasks. Name them with --project and --task, or give IDs with
 and else the text is matched against the names, ignoring case: the one
 named exactly so, else the one whose name contains it. Tasks are matched
 within the project. No match fails with not_found; several fail with
-ambiguous and are listed as candidates. Nothing is written then.
+ambiguous and are listed as candidates, with their company. Nothing is
+written then.
+
+An alias wins over a project or task named exactly like it. An alias whose
+project or task does not exist fails with not_found, naming the alias.
+
+With --json the written (or proposed) entry has resolved_by, which says how
+the project and the task you referred to became IDs: id, alias, exact or
+substring (null for one you did not refer to). The --dry-run table notes it
+for names and aliases.
 
 --hours takes decimal hours (2.5) or H:MM (2:30) and must be greater than
 zero. The input is checked before any connection is made.
@@ -86,19 +95,21 @@ entry with id null, dry_run true and duplicates (entry_dry_run.schema.json).`,
 				return err
 			}
 
+			by := idFlags(cmd, ops)
 			if refs {
 				target, err := resolveRefs(cmd, deps, client, ops, 0)
 				if err != nil {
 					return err
 				}
 				params.ProjectID, params.TaskID = target.ProjectID, target.TaskID
+				by = target.By
 			}
 
 			if dryRun {
 				return writeDryRun(cmd.OutOrStdout(), format, client, "create", odoo.TimesheetEntry{
 					Date: params.Date, ProjectID: params.ProjectID, TaskID: params.TaskID,
 					Name: params.Name, Hours: params.Hours,
-				})
+				}, by)
 			}
 
 			id, err := client.CreateTimesheet(params)
@@ -112,7 +123,9 @@ entry with id null, dry_run true and duplicates (entry_dry_run.schema.json).`,
 				if err != nil {
 					return fmt.Errorf("entry %d was created, but reading it back failed: %w", id, err)
 				}
-				return output.WriteObject(w, format, output.NewEntry(*entry))
+				result := output.NewEntry(*entry)
+				result.ResolvedBy = resolvedBy(by)
+				return output.WriteObject(w, format, result)
 			}
 			_, _ = fmt.Fprintf(w, "Created entry %d\n", id)
 			return nil

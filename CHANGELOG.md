@@ -16,11 +16,17 @@ release. See [Releases and docs](explanation/50-releases-and-docs.md).
   otherwise the text is the exact name, or a unique part of the name,
   ignoring case. A task is matched within its project. The MCP tools
   `entries_add`, `entries_update` and `tasks` have the matching `project`
-  and `task` arguments.
+  and `task` arguments. The written or proposed entry has `resolved_by`
+  (`id`, `alias`, `exact` or `substring` for project and task), also noted in
+  the `--dry-run` table.
 - **Error kind `ambiguous` (#123).** A name that matches several projects or
-  tasks fails without writing; `error.candidates` lists them (`id`, `name`).
+  tasks fails without writing; `error.candidates` lists them (`id`, `name`,
+  and `company`, `company_id` to tell same-named records apart).
 - **Config aliases (#123).** An `[aliases]` table names booking targets
-  (`standup = "3/31"`); aliases apply before names are matched.
+  (`standup = "3/31"`); aliases apply before names are matched, so an alias
+  wins over an exact name. Using an alias whose project or task does not
+  exist fails with `not_found`, naming the alias. The fake backend reads
+  `[aliases]` from a `--config` file.
 
 ### Changed
 

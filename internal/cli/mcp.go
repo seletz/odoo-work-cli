@@ -30,11 +30,11 @@ const mcpInstructions = `Odoo 17 timesheets (project/task bookings) and attendan
 	`Every tool runs the odoo-work-cli command of the same name with --json and returns its JSON unchanged; ` +
 	`the JSON fields are those of the CLI (see odoo-work-cli llm --skill). ` +
 	`Look IDs up, never guess them: projects (search) and tasks for project and task IDs, entries for entry IDs, clock_list for attendance IDs. ` +
-	`entries_add, entries_update and tasks also take project and task by name: an ID, a configured alias or a part of the name. ` +
+	`entries_add, entries_update and tasks also take project and task by name: an ID, a configured alias or a part of the name. The written entry says in resolved_by how each was resolved (id, alias, exact, substring). ` +
 	`Before you book, propose with entries_add dry_run=true (it resolves project and task and lists duplicates without writing), show the user, then call entries_add without dry_run. ` +
 	`Check state before writing (entries with date, clock_list) and ask the user before every tool that writes, above all entries_update, entries_delete and clock_edit, which overwrite or remove data. ` +
 	`A failed call is a tool result with isError true and {"error":{"kind":…,"message":…}}: branch on kind. ` +
-	`validation: fix the arguments; not_found: look the ID or name up again; ambiguous: the name matches several candidates (id, name in error.candidates), ask the user which one and pass its ID; conflict: re-read the state (clock_status, clock_list) and decide; ` +
+	`validation: fix the arguments; not_found: look the ID or name up again; ambiguous: the name matches several candidates (id, name, company in error.candidates), ask the user which one and pass its ID; conflict: re-read the state (clock_status, clock_list) and decide; ` +
 	`secrets_locked: stop and ask the user to unlock 1Password; auth, config, access_denied: ask the user; network: retry once. Never retry a write in a loop. ` +
 	`Results over 32 KiB come in pages: the second content item has next.cursor; pass it as cursor with the same other arguments.`
 
@@ -47,7 +47,7 @@ var (
 	pWeek  = mcp.Param{Name: "week", Type: "string", Description: "ISO week, e.g. 2026-W10 (default: the current week)"}
 	pHours = mcp.Param{Name: "hours", Type: "string", Number: true, Description: "hours worked: a number (2.5) or H:MM (\"2:30\")"}
 	// A reference may be given as a number: an ID.
-	pProjectRef = mcp.Param{Name: "project", Type: "string", Number: true, Description: "the project by ID, configured alias or a part of its name (one match); instead of project_id"}
+	pProjectRef = mcp.Param{Name: "project", Type: "string", Number: true, Description: "the project by ID, configured alias (wins over a name) or a part of its name (one match); instead of project_id"}
 	pTaskRef    = mcp.Param{Name: "task", Type: "string", Number: true, Description: "the task by ID, configured alias or a part of its name, matched within the project; instead of task_id"}
 	pDry        = mcp.Param{Name: "dry_run", Type: "boolean", Description: "resolve and validate, print the entry that would be written and its duplicates, write nothing"}
 	pAt         = mcp.Param{Name: "at", Type: "string", Description: "a past time (HH:MM or YYYY-MM-DD HH:MM) instead of now; needs attendance officer rights"}
@@ -99,7 +99,7 @@ func mcpTools() []mcp.Tool {
 				{Name: "week", Type: "string", Description: "an ISO week, e.g. 2026-W10; not together with date"}}}),
 
 		write(mcp.Tool{Name: "entries_add", Title: "Book a timesheet entry", Command: []string{"entries", "add"},
-			Description: "Create a timesheet entry and return it. Name the project (project or project_id) and, optionally, its task (task or task_id). With dry_run=true nothing is written: the entry that would be created comes back with dry_run true and the duplicates (same day, project, task and description). Propose with dry_run first. Same JSON as `odoo-work-cli entries add --json`.",
+			Description: "Create a timesheet entry and return it. Name the project (project or project_id) and, optionally, its task (task or task_id); resolved_by in the result says how each was resolved, and a configured alias wins over an exact name. With dry_run=true nothing is written: the entry that would be created comes back with dry_run true and the duplicates (same day, project, task and description). Propose with dry_run first. Same JSON as `odoo-work-cli entries add --json`.",
 			Params: []mcp.Param{
 				{Name: "project_id", Type: "integer", Description: "project ID (from projects)"},
 				pProjectRef,

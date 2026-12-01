@@ -75,11 +75,12 @@ would be, with dry_run true and duplicates (entry_dry_run.schema.json).`,
 			if err != nil {
 				return err
 			}
-			if err := applyRefs(cmd, deps, client, ops, *existing, fields); err != nil {
+			by, err := applyRefs(cmd, deps, client, ops, *existing, fields)
+			if err != nil {
 				return err
 			}
 			if dryRun {
-				return writeDryRun(cmd.OutOrStdout(), format, client, "update", mergeFields(*existing, fields))
+				return writeDryRun(cmd.OutOrStdout(), format, client, "update", mergeFields(*existing, fields), by)
 			}
 			if err := client.UpdateTimesheet(id, fields); err != nil {
 				return err
@@ -91,7 +92,9 @@ would be, with dry_run true and duplicates (entry_dry_run.schema.json).`,
 				if err != nil {
 					return fmt.Errorf("entry %d was updated, but reading it back failed: %w", id, err)
 				}
-				return output.WriteObject(w, format, output.NewEntry(*entry))
+				result := output.NewEntry(*entry)
+				result.ResolvedBy = resolvedBy(by)
+				return output.WriteObject(w, format, result)
 			}
 			_, _ = fmt.Fprintf(w, "Updated entry %d\n", id)
 			return nil

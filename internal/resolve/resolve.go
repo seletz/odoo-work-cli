@@ -5,14 +5,17 @@
 //
 //  1. A number is an ID. Nothing is looked up; Odoo rejects an unknown ID
 //     on write.
-//  2. An alias of the configuration, ignoring case.
+//  2. An alias of the configuration, ignoring case. An alias therefore wins
+//     over a project or task named exactly like it. Its target must exist,
+//     else the error (not_found) names the alias.
 //  3. A name, ignoring case: the one record named exactly so, else the one
 //     whose name contains the text. No match is not_found, several are
 //     ambiguous and listed as candidates.
 //
 // Tasks are matched within one project. Names are matched against the
 // lists with the configured filters, as the projects and tasks commands
-// show them; IDs and aliases are not restricted by filters.
+// show them; IDs and aliases are not restricted by filters. Target.By tells
+// which of these rules chose each ID.
 package resolve
 
 import (
@@ -32,6 +35,9 @@ const MaxCandidates = 25
 type Client interface {
 	ListProjects() ([]odoo.ProjectInfo, error)
 	ListTasks(projectID int64) ([]odoo.TaskInfo, error)
+	// The unfiltered lists check the targets of aliases.
+	ListAllProjects() ([]odoo.ProjectInfo, error)
+	ListAllTasks(projectID int64) ([]odoo.TaskInfo, error)
 }
 
 // Query is one booking target to resolve. For project and task, give the
@@ -44,12 +50,35 @@ type Query struct {
 	// DefaultProjectID is the project a task name is matched in when the
 	// query names none, e.g. that of the entry being updated.
 	DefaultProjectID int64
+	// NoTask drops the task of a project alias: the caller wants none, or
+	// only the project.
+	NoTask bool
 }
 
 // Target is a resolved booking target; 0 means the query does not
 // determine that ID.
 type Target struct {
 	ProjectID, TaskID int64
+	// By tells how each ID was chosen.
+	By How
+}
+
+// Method is the rule that turned a reference into an ID.
+type Method string
+
+// The methods, in the order they are tried. The string values are part of
+// the JSON output (resolved_by).
+const (
+	ByID        Method = "id"
+	ByAlias     Method = "alias"
+	ByExact     Method = "exact"
+	BySubstring Method = "substring"
+)
+
+// How holds the method of the project and of the task; "" when the query
+// did not refer to one (a DefaultProjectID is no reference).
+type How struct {
+	Project, Task Method
 }
 
 // Resolver resolves queries. It lists projects, and the tasks of a
@@ -60,6 +89,9 @@ type Resolver struct {
 	aliases  config.Aliases
 	projects []record
 	tasks    map[int64][]record
+	// allProjects and allTasks are the unfiltered lists, by ID.
+	allProjects map[int64]bool
+	allTasks    map[int64]map[int64]bool
 }
 
 type record = apperr.Candidate
@@ -70,12 +102,13 @@ type record = apperr.Candidate
 // :param aliases: the configured aliases, may be nil
 // :returns: the resolver
 func New(client Client, aliases config.Aliases) *Resolver {
-	return &Resolver{client: client, aliases: aliases, tasks: map[int64][]record{}}
+	return &Resolver{client: client, aliases: aliases,
+		tasks: map[int64][]record{}, allTasks: map[int64]map[int64]bool{}}
 }
 
 // Lookup resolves a reference that needs no list: a number, as
 // Target.ProjectID, or an alias. Callers resolving a task read a number as
-// the task ID.
+// the task ID. It does not check that the target exists.
 //
 // :param aliases: the configured aliases
 // :param ref: the reference
@@ -83,9 +116,10 @@ func New(client Client, aliases config.Aliases) *Resolver {
 func Lookup(aliases config.Aliases, ref string) (Target, bool) {
 	ref = strings.TrimSpace(ref)
 	if id, ok := number(ref); ok {
-		return Target{ProjectID: id}, true
+		return Target{ProjectID: id, By: How{Project: ByID}}, true
 	}
-	return alias(aliases, ref)
+	_, t, ok := alias(aliases, ref)
+	return t, ok
 }
 
 // LookupTask is Lookup for a task reference: a number is the task ID, and
@@ -97,16 +131,17 @@ func Lookup(aliases config.Aliases, ref string) (Target, bool) {
 func LookupTask(aliases config.Aliases, ref string) (Target, bool) {
 	ref = strings.TrimSpace(ref)
 	if id, ok := number(ref); ok {
-		return Target{TaskID: id}, true
+		return Target{TaskID: id, By: How{Task: ByID}}, true
 	}
-	t, ok := alias(aliases, ref)
+	_, t, ok := alias(aliases, ref)
 	if !ok || t.TaskID == 0 {
 		return Target{}, false
 	}
 	return t, true
 }
 
-func alias(aliases config.Aliases, ref string) (Target, bool) {
+// alias returns the alias ref names, with its configured name.
+func alias(aliases config.Aliases, ref string) (string, Target, bool) {
 	for name, target := range aliases {
 		if !strings.EqualFold(name, ref) {
 			continue
@@ -114,9 +149,13 @@ func alias(aliases config.Aliases, ref string) (Target, bool) {
 		// An invalid target (rejected by config.CheckAliases at load) is
 		// not an alias.
 		project, task, err := config.ParseAliasTarget(target)
-		return Target{ProjectID: project, TaskID: task}, err == nil
+		t := Target{ProjectID: project, TaskID: task, By: How{Project: ByAlias}}
+		if task != 0 {
+			t.By.Task = ByAlias
+		}
+		return name, t, err == nil
 	}
-	return Target{}, false
+	return "", Target{}, false
 }
 
 func number(ref string) (int64, bool) {
@@ -141,14 +180,21 @@ func (r *Resolver) Resolve(q Query) (Target, error) {
 		return Target{}, apperr.New(apperr.KindValidation, "give the task either by reference or by ID, not both")
 	}
 	t := Target{ProjectID: q.ProjectID, TaskID: q.TaskID}
+	if q.ProjectID != 0 {
+		t.By.Project = ByID
+	}
+	if q.TaskID != 0 {
+		t.By.Task = ByID
+	}
 	if q.Project != "" {
-		p, err := r.project(q.Project)
+		withTask := q.Task == "" && q.TaskID == 0 && !q.NoTask
+		p, err := r.project(q.Project, withTask)
 		if err != nil {
 			return Target{}, err
 		}
-		t.ProjectID = p.ProjectID
-		if q.Task == "" && q.TaskID == 0 {
-			t.TaskID = p.TaskID
+		t.ProjectID, t.By.Project = p.ProjectID, p.By.Project
+		if withTask {
+			t.TaskID, t.By.Task = p.TaskID, p.By.Task
 		}
 	}
 	if q.Task != "" {
@@ -180,13 +226,21 @@ func clean(what, ref string) (string, error) {
 	return ref, nil
 }
 
-func (r *Resolver) project(ref string) (Target, error) {
+// project resolves a project reference. withTask says that the task of an
+// alias is used too, so it must exist as well.
+func (r *Resolver) project(ref string, withTask bool) (Target, error) {
 	ref, err := clean("project", ref)
 	if err != nil {
 		return Target{}, err
 	}
-	if t, ok := Lookup(r.aliases, ref); ok {
-		return t, nil
+	if id, ok := number(ref); ok {
+		return Target{ProjectID: id, By: How{Project: ByID}}, nil
+	}
+	if name, t, ok := alias(r.aliases, ref); ok {
+		if !withTask {
+			t.TaskID, t.By.Task = 0, ""
+		}
+		return t, r.checkAlias(name, t)
 	}
 	if r.projects == nil {
 		list, err := r.client.ListProjects()
@@ -195,11 +249,48 @@ func (r *Resolver) project(ref string) (Target, error) {
 		}
 		r.projects = make([]record, 0, len(list))
 		for _, p := range list {
-			r.projects = append(r.projects, record{ID: p.ID, Name: p.Name})
+			r.projects = append(r.projects, record{ID: p.ID, Name: p.Name, Company: p.Company, CompanyID: p.CompanyID})
 		}
 	}
-	id, err := match(r.projects, ref, "project", "project")
-	return Target{ProjectID: id}, err
+	id, by, err := match(r.projects, ref, "project", "project")
+	return Target{ProjectID: id, By: How{Project: by}}, err
+}
+
+// checkAlias fails, naming the alias, when its project, or its task in
+// that project, does not exist. Filters do not apply.
+func (r *Resolver) checkAlias(name string, t Target) error {
+	if r.allProjects == nil {
+		list, err := r.client.ListAllProjects()
+		if err != nil {
+			return err
+		}
+		r.allProjects = make(map[int64]bool, len(list))
+		for _, p := range list {
+			r.allProjects[p.ID] = true
+		}
+	}
+	if !r.allProjects[t.ProjectID] {
+		return apperr.New(apperr.KindNotFound, "alias %q -> project %d does not exist", name, t.ProjectID)
+	}
+	if t.TaskID == 0 {
+		return nil
+	}
+	ids, ok := r.allTasks[t.ProjectID]
+	if !ok {
+		list, err := r.client.ListAllTasks(t.ProjectID)
+		if err != nil {
+			return err
+		}
+		ids = make(map[int64]bool, len(list))
+		for _, task := range list {
+			ids[task.ID] = task.ProjectID == t.ProjectID
+		}
+		r.allTasks[t.ProjectID] = ids
+	}
+	if !ids[t.TaskID] {
+		return apperr.New(apperr.KindNotFound, "alias %q -> task %d does not exist in project %d", name, t.TaskID, t.ProjectID)
+	}
+	return nil
 }
 
 // task adds the task ref to t, which holds the project of the query.
@@ -208,16 +299,19 @@ func (r *Resolver) task(t Target, ref string, defaultProject int64) (Target, err
 	if err != nil {
 		return Target{}, err
 	}
-	if a, ok := LookupTask(r.aliases, ref); ok {
-		if a.ProjectID == 0 { // a task ID
-			t.TaskID = a.TaskID
-			return t, nil
+	if id, ok := number(ref); ok {
+		t.TaskID, t.By.Task = id, ByID
+		return t, nil
+	}
+	if name, a, ok := alias(r.aliases, ref); ok && a.TaskID != 0 {
+		if t.ProjectID != 0 {
+			if t.ProjectID != a.ProjectID {
+				return Target{}, apperr.New(apperr.KindValidation,
+					"task alias %q belongs to project %d, not to project %d", ref, a.ProjectID, t.ProjectID)
+			}
+			a.By.Project = t.By.Project
 		}
-		if t.ProjectID != 0 && t.ProjectID != a.ProjectID {
-			return Target{}, apperr.New(apperr.KindValidation,
-				"task alias %q belongs to project %d, not to project %d", ref, a.ProjectID, t.ProjectID)
-		}
-		return a, nil
+		return a, r.checkAlias(name, a)
 	}
 	if t.ProjectID == 0 {
 		t.ProjectID = defaultProject
@@ -233,19 +327,19 @@ func (r *Resolver) task(t Target, ref string, defaultProject int64) (Target, err
 			return Target{}, err
 		}
 		for _, task := range tasks {
-			list = append(list, record{ID: task.ID, Name: task.Name})
+			list = append(list, record{ID: task.ID, Name: task.Name, Company: task.Company, CompanyID: task.CompanyID})
 		}
 		r.tasks[t.ProjectID] = list
 	}
-	t.TaskID, err = match(list, ref, "task", fmt.Sprintf("task of project %d", t.ProjectID))
+	t.TaskID, t.By.Task, err = match(list, ref, "task", fmt.Sprintf("task of project %d", t.ProjectID))
 	if err != nil {
 		return Target{}, err
 	}
 	return t, nil
 }
 
-// match returns the ID of the one record ref names.
-func match(records []record, ref, what, scope string) (int64, error) {
+// match returns the ID of the one record ref names, and how it matched.
+func match(records []record, ref, what, scope string) (int64, Method, error) {
 	needle := strings.ToLower(ref)
 	var exact, partial []record
 	for _, c := range records {
@@ -257,20 +351,23 @@ func match(records []record, ref, what, scope string) (int64, error) {
 			partial = append(partial, c)
 		}
 	}
-	found := partial
+	found, by := partial, BySubstring
 	if len(exact) > 0 {
-		found = exact
+		found, by = exact, ByExact
 	}
 	switch len(found) {
 	case 0:
-		return 0, apperr.New(apperr.KindNotFound, "no %s matches %q", scope, ref)
+		return 0, "", apperr.New(apperr.KindNotFound, "no %s matches %q", scope, ref)
 	case 1:
-		return found[0].ID, nil
+		return found[0].ID, by, nil
 	}
 	shown := found[:min(len(found), MaxCandidates)]
 	parts := make([]string, len(shown))
 	for i, c := range shown {
 		parts[i] = fmt.Sprintf("%d %s", c.ID, c.Name)
+		if c.Company != "" {
+			parts[i] += " (" + c.Company + ")"
+		}
 	}
 	list := strings.Join(parts, ", ")
 	if rest := len(found) - len(shown); rest > 0 {
@@ -278,5 +375,5 @@ func match(records []record, ref, what, scope string) (int64, error) {
 	}
 	e := apperr.New(apperr.KindAmbiguous, "%s %q is ambiguous: %d matches: %s", what, ref, len(found), list)
 	e.Candidates = shown
-	return 0, e
+	return 0, "", e
 }

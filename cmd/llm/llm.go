@@ -25,7 +25,7 @@ var kindHelp = map[apperr.Kind]string{
 	apperr.KindAuth:          "credentials rejected (API key, web password, TOTP). Do not retry; ask the user to fix the credentials.",
 	apperr.KindAccessDenied:  "Odoo access rules forbid it. For attendance writes see the Attendance Officer pitfall. Do not retry.",
 	apperr.KindNotFound:      "the record ID does not exist. Look the ID up again (`entries`, `clock list`, `projects`, `tasks`).",
-	apperr.KindAmbiguous:     "a project or task name matches several records; `candidates` lists them (`id`, `name`). Ask the user which one is meant, then pass its ID. Do not pick one yourself.",
+	apperr.KindAmbiguous:     "a project or task name matches several records; `candidates` lists them (`id`, `name`, `company`). Ask the user which one is meant, then pass its ID. Do not pick one yourself.",
 	apperr.KindValidation:    "bad flags, arguments or values (also: time in the future, unknown project ID). Fix the input; the message says what.",
 	apperr.KindConflict:      "contradicts the current state (already clocked in, not clocked in, `clock edit --create-only` on a day that has a record). Re-read the state with `clock list`/`clock status` and decide; do not blindly retry.",
 	apperr.KindNetwork:       "Odoo is not reachable. Retrying once is fine; if it persists, ask the user.",

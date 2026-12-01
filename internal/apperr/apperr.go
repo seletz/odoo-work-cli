@@ -41,6 +41,10 @@ type Error struct {
 type Candidate struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
+	// Company and CompanyID tell same-named records of different companies
+	// apart; absent for a record without a company.
+	Company   string `json:"company,omitempty"`
+	CompanyID int64  `json:"company_id,omitempty"`
 }
 
 // CandidatesOf returns the candidates of the first error in err's chain

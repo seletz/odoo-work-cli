@@ -147,6 +147,11 @@ Fields of entry.schema.json:
 `company`
 :   *string or null*
 
+`resolved_by`
+:   entries add and update only: how the referred project and task became IDs, {project, task}, each id, alias, exact, substring or null.
+
+    *object, may be absent*
+
 Fields of entry_dry_run.schema.json: those of entry.schema.json, except:
 
 `id`
@@ -224,7 +229,7 @@ Error kinds this command can fail with:
 :   The record does not exist or is not visible.
 
 `ambiguous`
-:   A project or task name matches several records; the JSON error lists them as candidates.
+:   A project or task name matches several records; the JSON error lists them as candidates, with their company.
 
 `validation`
 :   Invalid input: unknown flag, bad argument, malformed date, time or hours, a time in the future, an unknown project.

@@ -29,7 +29,16 @@ its tasks. Name them with --project and --task, or give IDs with
 and else the text is matched against the names, ignoring case: the one
 named exactly so, else the one whose name contains it. Tasks are matched
 within the project. No match fails with not_found; several fail with
-ambiguous and are listed as candidates. Nothing is written then.
+ambiguous and are listed as candidates, with their company. Nothing is
+written then.
+
+An alias wins over a project or task named exactly like it. An alias whose
+project or task does not exist fails with not_found, naming the alias.
+
+With --json the written (or proposed) entry has resolved_by, which says how
+the project and the task you referred to became IDs: id, alias, exact or
+substring (null for one you did not refer to). The --dry-run table notes it
+for names and aliases.
 
 --hours takes decimal hours (2.5) or H:MM (2:30) and must be greater than
 zero. The input is checked before any connection is made.
@@ -154,6 +163,11 @@ Fields of entry.schema.json:
 `company`
 :   *string or null*
 
+`resolved_by`
+:   entries add and update only: how the referred project and task became IDs, {project, task}, each id, alias, exact, substring or null.
+
+    *object, may be absent*
+
 Fields of entry_dry_run.schema.json: those of entry.schema.json, except:
 
 `id`
@@ -228,7 +242,7 @@ Error kinds this command can fail with:
 :   The record does not exist or is not visible.
 
 `ambiguous`
-:   A project or task name matches several records; the JSON error lists them as candidates.
+:   A project or task name matches several records; the JSON error lists them as candidates, with their company.
 
 `validation`
 :   Invalid input: unknown flag, bad argument, malformed date, time or hours, a time in the future, an unknown project.
@@ -290,7 +304,11 @@ $ odoo-work-cli entries add --project-id 3 --task-id 31 --date 2026-04-09 --hour
   "minutes": 30,
   "employee": "Alex Demo",
   "status": "draft",
-  "company": "Example Consulting"
+  "company": "Example Consulting",
+  "resolved_by": {
+    "project": "id",
+    "task": "id"
+  }
 }
 ```
 

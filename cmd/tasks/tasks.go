@@ -75,7 +75,7 @@ With --json the output is an array of tasks, [] if there are none.`,
 				if err != nil {
 					return err
 				}
-				target, err := resolve.New(client, cfg.Aliases).Resolve(resolve.Query{Project: ref})
+				target, err := resolve.New(client, cfg.Aliases).Resolve(resolve.Query{Project: ref, NoTask: true})
 				if err != nil {
 					return err
 				}

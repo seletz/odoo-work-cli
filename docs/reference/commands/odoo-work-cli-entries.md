@@ -142,6 +142,11 @@ Fields of entry.schema.json:
 `company`
 :   *string or null*
 
+`resolved_by`
+:   entries add and update only: how the referred project and task became IDs, {project, task}, each id, alias, exact, substring or null.
+
+    *object, may be absent*
+
 ## ENVIRONMENT
 
 `ODOO_URL`

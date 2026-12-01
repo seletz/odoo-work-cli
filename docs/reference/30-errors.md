@@ -28,10 +28,12 @@ $ odoo-work-cli entries add --project-id 1 --hours abc --description x --json
 change. Schema: `error.schema.json`.
 
 An `ambiguous` error also has `candidates`, the records the name matched, as
-`id` and `name` (the first 25; the message says how many there are):
+`id`, `name` and, for a record that belongs to a company, `company` and
+`company_id` (the first 25; the message says how many there are). Projects
+of different companies often share a name:
 
 ```json
-{"error":{"kind":"ambiguous","message":"project \"demo\" is ambiguous: 2 matches: 1 Demo Project Alpha, 2 Demo Project Beta","candidates":[{"id":1,"name":"Demo Project Alpha"},{"id":2,"name":"Demo Project Beta"}]}}
+{"error":{"kind":"ambiguous","message":"project \"intern\" is ambiguous: 2 matches: 1 Intern (Company A), 3 Intern (Company B)","candidates":[{"id":1,"name":"Intern","company":"Company A","company_id":10},{"id":3,"name":"Intern","company":"Company B","company_id":20}]}}
 ```
 
 Without JSON output, the error goes to stderr as `Error: …`; usage errors add

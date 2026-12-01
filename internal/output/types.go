@@ -36,6 +36,27 @@ type Task struct {
 	Active    bool    `json:"active"`
 }
 
+// ResolvedBy says how entries add/update turned the project and the task
+// the caller referred to into IDs: id, alias, exact or substring. nil
+// means that one was not referred to.
+type ResolvedBy struct {
+	Project *string `json:"project"`
+	Task    *string `json:"task"`
+}
+
+// NewResolvedBy returns the resolved_by object of a write, or nil (absent
+// in the output) when neither project nor task was referred to.
+//
+// :param project: the method of the project, "" for none
+// :param task: the method of the task, "" for none
+// :returns: the object or nil
+func NewResolvedBy(project, task string) *ResolvedBy {
+	if project == "" && task == "" {
+		return nil
+	}
+	return &ResolvedBy{Project: optString(project), Task: optString(task)}
+}
+
 // Entry is a timesheet line as printed by entries, timesheets and
 // the entries add/update/delete write commands.
 type Entry struct {
@@ -51,6 +72,8 @@ type Entry struct {
 	Employee    *string `json:"employee"`
 	Status      *string `json:"status"`
 	Company     *string `json:"company"`
+	// ResolvedBy is only set on the result of entries add and update.
+	ResolvedBy *ResolvedBy `json:"resolved_by,omitempty"`
 }
 
 // EntryDryRun is the result of entries add/update --dry-run: the entry as it
@@ -74,6 +97,8 @@ type EntryDryRun struct {
 	Company     *string `json:"company"`
 	DryRun      bool    `json:"dry_run"`
 	Duplicates  []Entry `json:"duplicates"`
+	// ResolvedBy is only set on the result of entries add and update.
+	ResolvedBy *ResolvedBy `json:"resolved_by,omitempty"`
 }
 
 // NewEntryDryRun converts the proposed entry. e.ID 0 means "not created yet".
