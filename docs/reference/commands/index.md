@@ -220,6 +220,9 @@ Error kinds (the kind field of the JSON error):
 `not_found`
 :   The record does not exist or is not visible.
 
+`ambiguous`
+:   A project or task name matches several records; the JSON error lists them as candidates, with their company.
+
 `validation`
 :   Invalid input: unknown flag, bad argument, malformed date, time or hours, a time in the future, an unknown project.
 

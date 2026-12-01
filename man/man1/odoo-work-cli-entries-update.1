@@ -4,13 +4,17 @@
 odoo\-work\-cli\-entries\-update \- Update an existing timesheet entry
 .SH SYNOPSIS
 .SY "odoo\-work\-cli entries update"
-[\-\-date\ YYYY\-MM\-DD] [\-\-description\ TEXT] [\-\-dry\-run] [\-\-hours\ H] [\-\-project\-id\ ID] [\-\-task\-id\ ID] [\-\-json\ |\ \-\-format\ FORMAT] ID
+[\-\-date\ YYYY\-MM\-DD] [\-\-description\ TEXT] [\-\-dry\-run] [\-\-hours\ H] [\-\-project\ NAME|ID] [\-\-project\-id\ ID] [\-\-task\ NAME|ID] [\-\-task\-id\ ID] [\-\-json\ |\ \-\-format\ FORMAT] ID
 .YS
 .SH DESCRIPTION
 Change the timesheet entry ID. Only the fields whose flags are given are
 written; at least one flag is required. \-\-description must not be empty.
 The entry is read first, so an unknown ID fails with not_found before
 anything is written. Odoo may refuse changes to validated entries (access_denied).
+.PP
+\-\-project and \-\-task take a NAME or an ID, resolved as for entries add. A
+task name is matched within the new project, or else within the entry's
+project.
 .PP
 With \-\-dry\-run the flags are merged into the entry, the result is
 validated (project and task are resolved) and printed; nothing is
@@ -38,10 +42,20 @@ New hours, decimal (2.5) or H:MM (2:30).
 .br
 \fIstring; optional\fR
 .TP
+\fB\-\-project\fR \fINAME|ID\fR
+Project to book on: NAME|ID, a part of the name or an alias.
+.br
+\fIstring; optional\fR
+.TP
 \fB\-\-project\-id\fR \fIID\fR
 New project ID.
 .br
 \fIinteger; optional\fR
+.TP
+\fB\-\-task\fR \fINAME|ID\fR
+Task of the project: NAME|ID, a part of the name or an alias.
+.br
+\fIstring; optional\fR
 .TP
 \fB\-\-task\-id\fR \fIID\fR
 New task ID.
@@ -116,6 +130,11 @@ Fields of entry.schema.json:
 .TP
 \fBcompany\fR
 \fIstring or null\fR
+.TP
+\fBresolved_by\fR
+entries add and update only: how the referred project and task became IDs, {project, task}, each id, alias, exact, substring or null.
+.br
+\fIobject, may be absent\fR
 .PP
 Fields of entry_dry_run.schema.json: those of entry.schema.json, except:
 .TP
@@ -189,6 +208,9 @@ Odoo's access rules forbid the operation, e.g. attendance writes without the Att
 \fBnot_found\fR
 The record does not exist or is not visible.
 .TP
+\fBambiguous\fR
+A project or task name matches several records; the JSON error lists them as candidates, with their company.
+.TP
 \fBvalidation\fR
 Invalid input: unknown flag, bad argument, malformed date, time or hours, a time in the future, an unknown project.
 .TP
@@ -216,6 +238,15 @@ Dry run: would update this entry; nothing was written.
   Task:        Code review (13)
   Hours:       2:00
   Description: Review fuzzy matching
+.fi
+.RE
+.PP
+Move an entry to a task by name:
+.PP
+.RS 4
+.nf
+$ odoo\-work\-cli entries update 4018 \-\-task design \-\-dry\-run
+Error: no task of project 1 matches "design"
 .fi
 .RE
 .PP

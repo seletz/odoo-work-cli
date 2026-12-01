@@ -17,6 +17,7 @@
     "minutes": { "$ref": "defs.schema.json#/$defs/minutes" },
     "employee": { "$ref": "defs.schema.json#/$defs/optional_string" },
     "status": { "$ref": "defs.schema.json#/$defs/optional_string" },
-    "company": { "$ref": "defs.schema.json#/$defs/optional_string" }
+    "company": { "$ref": "defs.schema.json#/$defs/optional_string" },
+    "resolved_by": { "$ref": "defs.schema.json#/$defs/resolved_by", "description": "entries add and update only: how the referred project and task became IDs, {project, task}, each id, alias, exact, substring or null" }
   }
 }

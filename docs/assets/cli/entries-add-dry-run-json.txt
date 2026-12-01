@@ -27,5 +27,9 @@
       "status": "draft",
       "company": "Example Consulting"
     }
-  ]
+  ],
+  "resolved_by": {
+    "project": "id",
+    "task": "id"
+  }
 }

@@ -58,6 +58,31 @@ totp_secret = "op://Employee/odoo/totp_secret"
 
 Which credential is needed when: [Secrets](../explanation/secrets.md).
 
+## `[aliases]` { #aliases }
+
+Short names for booking targets, used wherever a command takes a project or
+task as `NAME|ID` ([how to](../how-to/40-find-projects-and-tasks.md#aliases)).
+
+```toml
+[aliases]
+go4         = "69"       # "PROJECT": a project ID
+infomeeting = "69/928"   # "PROJECT/TASK": a task of a project
+```
+
+- An alias is looked up ignoring case, after IDs and **before names**, so it
+  wins over a project or task named exactly like it. It is a whole word:
+  `go` does not match the alias `go4`.
+- The project and task of an alias must exist; using a dead alias is a
+  `not_found` error that names it.
+- The target holds IDs only. A project alone may also be a bare number
+  (`go4 = 69`).
+- A name must not be a number, empty, or begin or end with a space; two names
+  must differ by more than case. An invalid table is a `config` error.
+- Across config files the tables are merged; a child file's alias of the same
+  name replaces the parent's.
+- The [fake backend](../how-to/70-test-without-odoo.md) reads `[aliases]`
+  from a file given with `--config`, and no other config.
+
 ## `[hours]` { #hours }
 
 Limits for the colours of day and week totals in the TUI.

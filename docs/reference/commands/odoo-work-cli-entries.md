@@ -14,7 +14,7 @@ odoo-work-cli-entries - List individual timesheet entries with full detail
 ## SYNOPSIS
 
 ```text
-odoo-work-cli entries [--week YYYY-Www | --date YYYY-MM-DD] [--project TEXT] [--task TEXT] [--status STATUS] [--json | --format FORMAT]
+odoo-work-cli entries [--week YYYY-Www | --date YYYY-MM-DD] [--project TEXT|ID] [--task TEXT|ID] [--status STATUS] [--json | --format FORMAT]
 odoo-work-cli entries add|update|delete [OPTIONS]
 ```
 
@@ -25,7 +25,9 @@ week) or of one day (--date, which takes precedence over --week), with the
 validation status of each entry and the total.
 
 --project and --task keep the entries whose project or task name contains
-the text, ignoring case; --status keeps the entries with exactly that
+the text, ignoring case. A number is an ID, and an [aliases] name of the
+configuration stands for its IDs (--project with a project/task alias
+filters by both). --status keeps the entries with exactly that
 validation status (draft or validated). The filters combine. The
 [models.timesheet] filters of the configuration apply as well.
 
@@ -49,8 +51,8 @@ Subcommands:
 
     *string; optional*
 
-`--project` *TEXT*
-:   Only entries whose project name contains TEXT (case-insensitive).
+`--project` *TEXT|ID*
+:   Only entries whose project name contains TEXT|ID (case-insensitive), or of that ID or alias.
 
     *string; optional*
 
@@ -59,8 +61,8 @@ Subcommands:
 
     *string; optional*
 
-`--task` *TEXT*
-:   Only entries whose task name contains TEXT (case-insensitive).
+`--task` *TEXT|ID*
+:   Only entries whose task name contains TEXT|ID (case-insensitive), or of that ID or alias.
 
     *string; optional*
 
@@ -139,6 +141,11 @@ Fields of entry.schema.json:
 
 `company`
 :   *string or null*
+
+`resolved_by`
+:   entries add and update only: how the referred project and task became IDs, {project, task}, each id, alias, exact, substring or null.
+
+    *object, may be absent*
 
 ## ENVIRONMENT
 
@@ -225,6 +232,21 @@ ID       Date         ProjID   Project                   TaskID   Task          
 4014     2026-04-08   1        Lighthouse Portal         12       Frontend                  4:00   draft      Result list layout
 
 Total: 8:00 (3 entries)
+```
+
+The entries of project 1 (a number is an ID):
+
+```console
+$ odoo-work-cli entries --week 2026-W15 --project 1
+Week: 2026-04-06 to 2026-04-12
+
+ID       Date         ProjID   Project                   TaskID   Task                      Hours  Status     Description
+-------- ------------ -------- ------------------------- -------- ------------------------- ------ ---------- ------------------------------
+4018     2026-04-09   1        Lighthouse Portal         13       Code review               1:30   draft      Review fuzzy matching
+4014     2026-04-08   1        Lighthouse Portal         12       Frontend                  4:00   draft      Result list layout
+4011     2026-04-07   1        Lighthouse Portal         11       Backend API               3:30   draft      Search: fuzzy matching
+
+Total: 9:00 (3 entries)
 ```
 
 The draft entries of a week on projects named like "portal", as JSON:
