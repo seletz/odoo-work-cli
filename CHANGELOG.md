@@ -8,6 +8,8 @@ release. See [Releases and docs](explanation/50-releases-and-docs.md).
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-01
+
 ### Added
 
 - **1Password timeout in the config (#140).** The new top-level key
