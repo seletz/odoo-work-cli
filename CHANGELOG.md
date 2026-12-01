@@ -8,6 +8,8 @@ release. See [Releases and docs](explanation/50-releases-and-docs.md).
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-01
+
 ### Added
 
 - **Batch lines and `[[mapping]]` take names (#131).** A line of
