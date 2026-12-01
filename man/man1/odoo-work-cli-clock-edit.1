@@ -135,7 +135,7 @@ Odoo login password, used for the web session of clock in and clock out.
 TOTP secret (base32 or otpauth:// URL) for accounts with two\-factor authentication.
 .TP
 \fBODOO_OP_TIMEOUT\fR
-Timeout of the 1Password call that resolves [op_secrets], a Go duration; default 5s.
+Timeout of the 1Password call that resolves [op_secrets], a Go duration of at most 5m; overrides op_timeout from the config files; default 5s. An invalid value is ignored with a warning.
 .TP
 \fBODOO_WORK_CLI_NO_OP\fR
 If 1, true, yes or on, [op_secrets] is ignored and the 1Password CLI is never called.

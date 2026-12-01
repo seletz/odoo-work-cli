@@ -30,7 +30,7 @@ var kindHelp = map[apperr.Kind]string{
 	apperr.KindConflict:      "contradicts the current state (already clocked in, not clocked in, `clock edit --create-only` on a day that has a record). Re-read the state with `clock list`/`clock status` and decide; do not blindly retry.",
 	apperr.KindNetwork:       "Odoo is not reachable. Retrying once is fine; if it persists, ask the user.",
 	apperr.KindConfig:        "local configuration is missing or invalid. Ask the user; see `odoo-work-cli config`.",
-	apperr.KindSecretsLocked: "1Password is locked or unreachable (fails after about 5 s, see `ODOO_OP_TIMEOUT`). Stop and ask the user to unlock it. Do not retry in a loop.",
+	apperr.KindSecretsLocked: "1Password is locked or unreachable (fails after its timeout, 5 s unless `op_timeout` or `ODOO_OP_TIMEOUT` says otherwise). Stop and ask the user to unlock it. Do not retry in a loop.",
 	apperr.KindInternal:      "unexpected failure or bug. Report the message to the user.",
 }
 

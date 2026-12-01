@@ -74,8 +74,10 @@ The MCP server avoids it: it resolves once and keeps the secrets.
 
 A locked 1Password makes `op inject` wait about 60 seconds for an unlock
 prompt. For a command line tool, and even more for an agent, that looks like
-a hang. The CLI bounds the call to 5 seconds (`ODOO_OP_TIMEOUT`) and fails
-with the error kind `secrets_locked`: unlock and retry. Other `op` failures,
+a hang. The CLI bounds the call to 5 seconds and fails with the error kind
+`secrets_locked`: unlock and retry. Approving a prompt can take longer than
+that, so the limit can be raised with `op_timeout` in the config or
+`ODOO_OP_TIMEOUT`. Other `op` failures,
 such as a wrong reference, stay `config` errors.
 
 `ODOO_WORK_CLI_NO_OP=1` ignores `[op_secrets]` completely, for example on a

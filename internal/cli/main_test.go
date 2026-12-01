@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"os"
 	"strings"
 	"testing"
 
@@ -9,6 +10,21 @@ import (
 
 	"github.com/seletz/odoo-work-cli/internal/manual"
 )
+
+// TestMain keeps the tests away from the global config file of the machine,
+// whose settings (such as [attendance]) would change what they see.
+func TestMain(m *testing.M) {
+	dir, err := os.MkdirTemp("", "cli-test-config")
+	if err != nil {
+		panic(err)
+	}
+	if err := os.Setenv("XDG_CONFIG_HOME", dir); err != nil {
+		panic(err)
+	}
+	code := m.Run()
+	_ = os.RemoveAll(dir)
+	os.Exit(code)
+}
 
 func TestIsCompletionCommand(t *testing.T) {
 	root := &cobra.Command{Use: "odoo-work-cli"}

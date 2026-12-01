@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 // TestDiscover_WebPasswordUnresolved: an op:// web password that is dropped
@@ -30,7 +31,7 @@ func TestDiscover_WebPasswordUnresolved(t *testing.T) {
 				t.Setenv(k, tt.env[k])
 			}
 			origRun, origAvail := opInject, opIsAvailable
-			opInject = func(string) (string, error) { return "password=resolved\n", nil }
+			opInject = func(time.Duration, string) (string, error) { return "password=resolved\n", nil }
 			opIsAvailable = func() bool { return tt.avail }
 			t.Cleanup(func() { opInject, opIsAvailable = origRun, origAvail })
 			path := filepath.Join(t.TempDir(), "config.toml")
@@ -77,9 +78,11 @@ func TestWebPasswordUnresolved_FromReport(t *testing.T) {
 				t.Setenv(k, "")
 			}
 			origRun, origAvail := opInject, opIsAvailable
-			opInject = tt.inject
-			if opInject == nil {
-				opInject = func(string) (string, error) { return "password=resolved\n", nil }
+			opInject = func(_ time.Duration, tmpl string) (string, error) {
+				if tt.inject != nil {
+					return tt.inject(tmpl)
+				}
+				return "password=resolved\n", nil
 			}
 			opIsAvailable = func() bool { return tt.avail }
 			t.Cleanup(func() { opInject, opIsAvailable = origRun, origAvail })

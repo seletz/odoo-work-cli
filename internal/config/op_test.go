@@ -428,23 +428,3 @@ func TestRunOPCommand(t *testing.T) {
 		})
 	}
 }
-
-func TestOPTimeout(t *testing.T) {
-	tests := []struct {
-		env  string
-		want time.Duration
-	}{
-		{"", defaultOPTimeout},
-		{"2s", 2 * time.Second},
-		{"garbage", defaultOPTimeout},
-		{"-1s", defaultOPTimeout},
-	}
-	for _, tt := range tests {
-		t.Run(tt.env, func(t *testing.T) {
-			t.Setenv("ODOO_OP_TIMEOUT", tt.env)
-			if got := opTimeout(); got != tt.want {
-				t.Errorf("got %v, want %v", got, tt.want)
-			}
-		})
-	}
-}

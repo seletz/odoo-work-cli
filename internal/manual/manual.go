@@ -114,7 +114,7 @@ var EnvHelp = map[string]string{
 	"ODOO_PASSWORD":       "Odoo API key, used for XML-RPC. Despite the name, not the login password.",
 	"ODOO_WEB_PASSWORD":   "Odoo login password, used for the web session of clock in and clock out.",
 	"ODOO_TOTP_SECRET":    "TOTP secret (base32 or otpauth:// URL) for accounts with two-factor authentication.",
-	"ODOO_OP_TIMEOUT":     "Timeout of the 1Password call that resolves [op_secrets], a Go duration; default 5s.",
+	"ODOO_OP_TIMEOUT":     "Timeout of the 1Password call that resolves [op_secrets], a Go duration of at most 5m; overrides op_timeout from the config files; default 5s. An invalid value is ignored with a warning.",
 	MCPSecretsEnv:         "When the MCP server resolves 1Password secrets: lazy (first tool call, default) or eager (at server start); mcp --secrets overrides it.",
 	config.NoOPEnvVar:     "If 1, true, yes or on, [op_secrets] is ignored and the 1Password CLI is never called.",
 	fake.BackendEnvVar:    "Backend, odoo (default) or fake; --backend overrides it.",
