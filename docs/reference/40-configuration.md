@@ -188,7 +188,7 @@ time of a total-recall category: one table per category.
 | `category` | yes | the category name as in the worktime JSON (case-sensitive), or a [glob](#mapping-glob) |
 | `project_id` or `project` | yes, unless `skip` | the Odoo project ID, greater than zero; or `project`, an ID, an [alias](#aliases) or (a part of) the project name |
 | `task_id` or `task` | no | a task ID of that project; or `task`, an ID, an alias or (a part of) the task name |
-| `description` | no | a [template](#mapping-description) of the booking text; default `{text}` |
+| `description` | no | a [template](#mapping-description) of the booking text; without it `--description-template`, else `{text}` |
 | `skip` | no | `true`: do not book the category; leave out the five keys above |
 
 ```toml
@@ -200,7 +200,7 @@ task_id = 982
 [[mapping]]
 category = "Category B"
 project_id = 7
-description = "{category}: {text}"
+description = "{category}[ ({refs})]: {text}"
 
 [[mapping]]
 category = "Category C"
@@ -213,8 +213,16 @@ skip = true                       # not booked
 
 ### Description templates { #mapping-description }
 
-`description` is the booking text of the entries of a mapping: fixed text,
-placeholders, or both.
+The booking text of an imported entry comes from the first of these:
+
+1. the `description` of its mapping;
+2. `entries import --description-template` (MCP: `description_template`);
+3. `{text}`, the booking text of the worktime.
+
+So the flag fills in for the mappings without a `description`; it does not
+replace one.
+
+A template is fixed text, placeholders, or both:
 
 | Placeholder | Value, for the category on that day |
 | --- | --- |
@@ -223,11 +231,24 @@ placeholders, or both.
 | `{projects}` | the names of its total-recall projects, comma-separated |
 | `{refs}` | its references, for example issue numbers, comma-separated |
 
-A placeholder without a value is empty; space around the result is removed.
-Any other placeholder, a single `{` or `}` and a blank template are `config`
-errors. `entries import --description-template` replaces the templates of all
-mappings for one run. A description of more than 500 characters is cut to 500,
-ending in `…`, and the import warns (`description_truncated`).
+Text in square brackets is an **optional section**. It is dropped, brackets and
+all, when any placeholder inside it has no value; otherwise it stays, without
+the brackets. Write `[[` and `]]` for a literal `[` and `]`, also inside a
+section; pairs are read from the left, and sections cannot be nested.
+
+| Template | With refs `#31` | Without refs |
+| --- | --- | --- |
+| `{category}[: {refs}]` | `Category A: #31` | `Category A` |
+| `{projects}[ ({refs})]` | `project-one (#31)` | `project-one` |
+| `{category} ({refs})` | `Category A (#31)` | `Category A ()` |
+| `[[{category}]] done` | `[Category A] done` | `[Category A] done` |
+
+Outside a section a placeholder without a value is just empty. Space at the
+start and end of the result is removed. An unknown placeholder, a single `{` or
+`}`, a section without a placeholder, unbalanced or nested brackets and a blank
+template are errors (`config` in a file, `validation` for the flag). A
+description of more than 500 characters is cut to 500, ending in `…`, and the
+import warns (`description_truncated`).
 
 ### Globs and `skip` { #mapping-glob }
 

@@ -119,8 +119,8 @@ func invalid(format string, args ...any) error {
 type Options struct {
 	// Date is the only day to import (YYYY-MM-DD); empty for every day.
 	Date string
-	// Template is the description template of every line, in place of those
-	// of the mappings (config.CheckDescriptionTemplate); empty for theirs.
+	// Template is the description template of the lines whose mapping has no
+	// description (config.CheckDescriptionTemplate); empty for {text}.
 	Template string
 }
 
@@ -162,7 +162,8 @@ type Skipped struct {
 }
 
 // Import maps the report to the lines of a batch: the category's project
-// and task, the description template (default: the category text) filled in
+// and task, the description template (the mapping's, else Options.Template,
+// else the category text) filled in
 // and cut to MaxDescription characters, and the rounded time as hours.
 // Categories without time are left out. Every category with time must be
 // mapped, by its exact name or by one glob (config.MatchMappings); a mapping
@@ -197,7 +198,7 @@ func (r *Report) Import(mapping []config.CategoryMapping, opts Options) (Result,
 				res.Uncategorized = append(res.Uncategorized, r.uncategorizedIn(d.Day, c, 0)...)
 				continue
 			}
-			text, length := describe(c, cmp.Or(opts.Template, m.Description, "{text}"))
+			text, length := describe(c, cmp.Or(m.Description, opts.Template, "{text}"))
 			if length > MaxDescription {
 				res.Truncated = append(res.Truncated, Truncated{Day: d.Day, Category: c.Category, Line: len(res.Lines) + 1, Length: length})
 			}
@@ -229,9 +230,9 @@ func describe(c Category, template string) (string, int) {
 			projects = append(projects, p.Project)
 		}
 	}
-	text := strings.TrimSpace(config.ExpandDescription(template, config.DescriptionFields{
+	text := config.ExpandDescription(template, config.DescriptionFields{
 		Text: c.Text, Category: c.Category, Projects: strings.Join(projects, ", "), Refs: strings.Join(c.Refs, ", "),
-	}))
+	})
 	runes := []rune(text)
 	if len(runes) <= MaxDescription {
 		return text, len(runes)

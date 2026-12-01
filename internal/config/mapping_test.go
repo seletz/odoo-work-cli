@@ -89,6 +89,7 @@ func TestLoadFromTOML_MappingErrors(t *testing.T) {
 		{"skip with task name", "[[mapping]]\ncategory=\"A\"\nskip=true\ntask=\"x\"\n", []string{"skip = true books nothing"}},
 		{"skip false without project", "[[mapping]]\ncategory=\"A\"\nskip=false\n", []string{"give the project as project or project_id, or set skip = true"}},
 		{"unknown placeholder", "[[mapping]]\ncategory=\"A\"\nproject_id=1\ndescription=\"{title}\"\n", []string{`mapping 1 ("A"): description: unknown placeholder "{title}"`}},
+		{"section without placeholder", "[[mapping]]\ncategory=\"A\"\nproject_id=1\ndescription=\"[x]\"\n", []string{`description: the section "[x]" has no placeholder`}},
 		{"blank description", "[[mapping]]\ncategory=\"A\"\nproject_id=1\ndescription=\" \"\n", []string{"description: the template must not be blank"}},
 		{"skip with description", "[[mapping]]\ncategory=\"A\"\nskip=true\ndescription=\"x\"\n", []string{"skip = true books nothing"}},
 		{"every problem", "[[mapping]]\ncategory=\"A\"\n[[mapping]]\nproject_id=1\n", []string{"mapping 1", "mapping 2"}},

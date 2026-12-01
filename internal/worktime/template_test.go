@@ -13,17 +13,18 @@ func TestImport_DescriptionTemplate(t *testing.T) {
 		"projects":[{"project":"project-one","key":"1"},{"project":"project-two","key":"2"},{"project":"project-one","key":"3"}],
 		"refs":["#31","#32"]}]}]}`
 	tests := []struct {
-		name     string
-		mapping  string // the template of the mapping
-		override string
-		want     string
+		name    string
+		mapping string // the template of the mapping
+		option  string
+		want    string
 	}{
 		{name: "the default is the text", want: "Fix it"},
 		{name: "of the mapping", mapping: "{category}: {text}", want: "Category A: Fix it"},
 		{name: "projects and refs", mapping: "{projects} ({refs})", want: "project-one, project-two (#31, #32)"},
 		{name: "fixed text", mapping: "Development", want: "Development"},
-		{name: "the override wins", mapping: "Development", override: "[{refs}] {text}", want: "[#31, #32] Fix it"},
-		{name: "the override without a mapping template", override: "x {text}", want: "x Fix it"},
+		{name: "the mapping wins over the option", mapping: "Development", option: "[[{refs}]] {text}", want: "Development"},
+		{name: "the option without a mapping template", option: "[[{refs}]] {text}", want: "[#31, #32] Fix it"},
+		{name: "a section", mapping: "{category}[: {refs}]", want: "Category A: #31, #32"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -32,7 +33,7 @@ func TestImport_DescriptionTemplate(t *testing.T) {
 				t.Fatal(err)
 			}
 			res, err := r.Import([]config.CategoryMapping{{Category: "Category A", ProjectID: 1, Description: tt.mapping}},
-				Options{Template: tt.override})
+				Options{Template: tt.option})
 			if err != nil {
 				t.Fatal(err)
 			}

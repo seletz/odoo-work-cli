@@ -29,7 +29,9 @@ func TestEntriesImport_DescriptionTemplates(t *testing.T) {
 		want  string
 	}{
 		{"per mapping", nil, "Category A: project-one: Fix the importer (#31)|project-two: Review & <docs>"},
-		{"the flag overrides every mapping", []string{"--description-template", "{projects} {refs}"}, "project-one #31|Category B"},
+		// Category A has its own description, Category B has none.
+		{"the flag is for mappings without a description", []string{"--description-template", "{projects}[ ({refs})]"},
+			"Category A: project-one: Fix the importer (#31)|Category B"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -55,6 +57,8 @@ func TestEntriesImport_TemplateErrors(t *testing.T) {
 	}{
 		{"flag with an unknown placeholder", importArgs(t, "--description-template", "{title}", "--worktime", missing), "validation",
 			`--description-template: unknown placeholder "{title}"`},
+		{"flag with a section without a placeholder", importArgs(t, "--description-template", "{text} [x]", "--worktime", missing), "validation",
+			`--description-template: the section "[x]" has no placeholder`},
 		{"empty flag", importArgs(t, "--description-template", "", "--worktime", missing), "validation", "--description-template: the template must not be blank"},
 		{"config", []string{"--config", mappingFile(t, "[[mapping]]\ncategory=\"A\"\nproject_id=1\ndescription=\"{title}\"\n"), "entries", "import", "--worktime", worktimeSample},
 			"config", `unknown placeholder "{title}"`},

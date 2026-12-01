@@ -220,7 +220,7 @@ Each category of a day becomes one entry:
 | --- | --- |
 | date | the day |
 | project, task | the `[[mapping]]` of the category; names and aliases are resolved, and one that matches no or several projects or tasks fails like a line of a file |
-| description | the booking text of the category (`text`), or a [template](#descriptions) |
+| description | the [template](#descriptions) of the mapping, else of `--description-template`, else the booking text of the category (`text`) |
 | hours | the rounded time (`rounded_seconds`), as it is |
 
 Categories without time are left out. If a category with time has no mapping,
@@ -237,17 +237,21 @@ $ odoo-work-cli entries import --worktime worktime.json --dry-run
 The booking text of total-recall is raw: session titles and notes. A mapping
 may shape it with a `description`, a fixed text or a
 [template](../reference/40-configuration.md#mapping-description) with
-`{text}`, `{category}`, `{projects}` and `{refs}`:
+`{text}`, `{category}`, `{projects}` and `{refs}`. Put text that only makes
+sense with a value in square brackets: it is dropped when a placeholder inside
+is empty. This one gives `Development (#31)`, or just `Development` on a day
+without references:
 
 ```toml
 [[mapping]]
 category = "Category A"
 project = "portal"
-description = "Development {refs}"
+description = "Development[ ({refs})]"
 ```
 
-For one run, `--description-template` does the same for every entry, whatever
-the mappings say:
+For the mappings **without** a `description`, `--description-template` sets one
+for a run. A mapping's own `description` wins; without either, the description
+is the booking text (`{text}`):
 
 ```sh
 odoo-work-cli entries import --worktime worktime.json --description-template "{category}: {text}" --dry-run

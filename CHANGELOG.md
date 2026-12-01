@@ -27,10 +27,14 @@ release. See [Releases and docs](explanation/50-releases-and-docs.md).
   category: `entries import` lists its time per day, and in `skipped` of the
   JSON.
 - **Description templates for imported entries (#138).** A `[[mapping]]` may
-  set `description` with `{text}`, `{category}`, `{projects}` and `{refs}`
-  (default `{text}`); `entries import --description-template` (MCP:
-  `description_template`) replaces them for one run. Unknown placeholders are
-  errors. Descriptions over 500 characters are cut, with a
+  set `description` with `{text}`, `{category}`, `{projects}` and `{refs}`;
+  `entries import --description-template` (MCP: `description_template`) sets
+  one for the mappings without their own. The order is the mapping's
+  `description`, then the flag, then `{text}`. Text in `[...]` is an optional
+  section, dropped when a placeholder inside it is empty
+  (`{projects}[ ({refs})]`); `[[` and `]]` are literal brackets. Unknown
+  placeholders, sections without a placeholder and unbalanced brackets are
+  errors. The result is trimmed; over 500 characters it is cut, with a
   `description_truncated` warning.
 
 ## [0.10.1] - 2026-12-01

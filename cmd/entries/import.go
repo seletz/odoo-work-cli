@@ -54,15 +54,19 @@ validation error naming them. A mapping with skip = true instead of a
 project deliberately does not book its categories: their time is listed as
 skipped, in the output and with --json in skipped.
 
-The description of an entry is the booking text of the category. A mapping
-may give a description template instead, text with the placeholders {text}
-(the booking text), {category}, {projects} (the total-recall projects of the
-day's category, comma-separated) and {refs} (its references), e.g.
-"{category}: {text}", or a fixed text. --description-template applies one
-template to every entry, in place of those of the mappings. Any other
-placeholder, or a single brace, is an error. Space around the result is
-removed, and a description longer than 500 characters is cut, with a
-warning.
+The description of an entry comes from the first of these: the description
+template of its mapping, the --description-template flag, and else {text},
+the booking text of the category. So the flag is for the mappings without a
+description. A template is text with the placeholders {text} (the booking
+text), {category}, {projects} (the total-recall projects of the day's
+category, comma-separated) and {refs} (its references), e.g.
+"{category}: {text}", or a fixed text. Text in square brackets is an
+optional section: it is dropped when a placeholder inside it is empty, as in
+"{category}[: {refs}]" or "{projects}[ ({refs})]". [[ and ]] are literal
+brackets. An unknown placeholder, a single brace, a section without a
+placeholder and unbalanced or nested brackets are errors. Space around the
+result is removed, and a description longer than 500 characters is cut, with
+a warning.
 
 The entries are then booked like a batch of entries add --file: every line
 goes through every check before the first write and all invalid lines are
@@ -166,8 +170,8 @@ are the lines of this batch.`,
 	cmd.Flags().BoolVar(&ops.emitBatch, "emit-batch", false, "print the batch as JSON Lines for entries add --file; nothing is booked and Odoo is not asked")
 	cmd.Flags().BoolVar(&ops.allOrNothing, "all-or-nothing", false, "when a write fails, delete the entries this run created")
 	cmd.Flags().BoolVar(&ops.ifUnbooked, "if-unbooked", false, ifUnbookedFlagUsage)
-	cmd.Flags().StringVar(&ops.template, "description-template", "", "the description of every entry, a `TEMPLATE` with {text}, {category}, {projects} and {refs}, in place of those of the [[mapping]]")
-	manual.SetFlagDefault(cmd.Flags(), "description-template", "the description of the mapping, else {text}")
+	cmd.Flags().StringVar(&ops.template, "description-template", "", "the description of entries whose [[mapping]] has none: a `TEMPLATE` with {text}, {category}, {projects}, {refs} and [optional sections]")
+	manual.SetFlagDefault(cmd.Flags(), "description-template", "{text}")
 	if err := cmd.MarkFlagRequired("worktime"); err != nil {
 		panic(err)
 	}
