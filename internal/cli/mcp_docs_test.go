@@ -2,12 +2,13 @@ package cli
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
 
 // mcpToolsPage is the generated reference page of the MCP tools.
-const mcpToolsPage = "../../docs/reference/60-mcp-tools.md"
+var mcpToolsPage = filepath.Join(pkgDir, "../../docs/reference/60-mcp-tools.md")
 
 // TestMCPToolsReferenceUpToDate is the stale check of the generated MCP
 // tool reference, like docs:check for the command reference.

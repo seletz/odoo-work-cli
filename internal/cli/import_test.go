@@ -16,7 +16,7 @@ import (
 	"github.com/seletz/odoo-work-cli/internal/output/outputtest"
 )
 
-const worktimeSample = "../worktime/testdata/worktime.json"
+var worktimeSample = filepath.Join(pkgDir, "../worktime/testdata/worktime.json")
 
 // mappingFile writes a config file with the TOML body and returns its path.
 func mappingFile(t *testing.T, body string) string {
