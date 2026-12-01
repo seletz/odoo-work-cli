@@ -34,12 +34,15 @@ the time.
 [Clock in and out → Permissions](30-clock-in-out.md#permissions). Plain
 `clock in` and `clock out` are not affected.
 
-## `secrets_locked` after 5 seconds
+## `secrets_locked` after the 1Password timeout
 
 1Password is locked or not reachable, so the `op://` references in
-`[op_secrets]` could not be resolved. Unlock 1Password and retry. Set
-`ODOO_OP_TIMEOUT=10s` for a longer wait, or provide the credentials as
-environment variables; then `op` is not called for them.
+`[op_secrets]` could not be resolved. Unlock 1Password and retry. The message
+names the timeout used (5 seconds by default). If the approval prompt needs
+longer, set `op_timeout = "30s"` at the top of your config file
+([details](87-1password-prompts.md#give-the-prompt-more-time)) or
+`ODOO_OP_TIMEOUT=30s`, which wins. Or provide the credentials as environment
+variables; then `op` is not called for them.
 
 `odoo-work-cli doctor` shows which secrets are affected and where each one
 comes from, without connecting and without printing values. Only the secrets

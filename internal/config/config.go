@@ -113,6 +113,9 @@ type Config struct {
 	Aliases               Aliases                `toml:"aliases"`        // short name → "PROJECT" or "PROJECT/TASK" IDs
 	Mapping               []CategoryMapping      `toml:"mapping,omitempty"`
 	Attendance            AttendanceConfig       `toml:"attendance"` // pinned attendance employee (#134)
+	// OPTimeout is the timeout of the op inject call, a Go duration;
+	// ODOO_OP_TIMEOUT overrides it (ResolveOPTimeout).
+	OPTimeout string `toml:"op_timeout,omitempty"`
 }
 
 func (c *Config) OdooURL() string         { return c.URL }
@@ -194,6 +197,11 @@ func LoadFromTOML(path string) (*Config, error) {
 	if err := validateMappings(meta, cfg.Mapping); err != nil {
 		return nil, fmt.Errorf("config file %s: %w", path, err)
 	}
+	if meta.IsDefined("op_timeout") {
+		if _, err := parseOPTimeout(cfg.OPTimeout); err != nil {
+			return nil, fmt.Errorf("config file %s: op_timeout = %q: %w", path, cfg.OPTimeout, err)
+		}
+	}
 	if err := cfg.Attendance.Check(); err != nil {
 		return nil, fmt.Errorf("config file %s: %w", path, err)
 	}
@@ -225,6 +233,9 @@ func (c *Config) Merge(other *Config) {
 	}
 	if other.Bundesland != "" {
 		c.Bundesland = other.Bundesland
+	}
+	if other.OPTimeout != "" {
+		c.OPTimeout = other.OPTimeout
 	}
 	// The table is replaced as a whole: employee_id and company exclude
 	// each other, so a closer file's pin replaces the other kind too.

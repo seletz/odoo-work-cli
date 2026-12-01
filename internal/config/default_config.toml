@@ -13,6 +13,11 @@ username = "user@example.com"
 # NOTE: password/API key must NOT be stored as plain text here.
 # Use [op_secrets] below for 1Password, or set ODOO_PASSWORD env var.
 
+# How long to wait for 1Password (the approval prompt) when resolving
+# [op_secrets]: a Go duration, at most 5m; default 5s. The environment
+# variable ODOO_OP_TIMEOUT wins over this value.
+# op_timeout = "20s"
+
 # 1Password secret references (requires `op` CLI installed and signed in).
 # Values are op:// URIs resolved at runtime via `op read`.
 # [op_secrets]

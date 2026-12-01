@@ -212,6 +212,11 @@ with made-up data; nothing leaves the machine.`,
 			*started = true
 			// From here on errors are runtime failures, not usage errors.
 			cmd.SilenceUsage = true
+			if mayCallOP(cmd) {
+				if warning := config.OPTimeoutEnvWarning(); warning != "" {
+					_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "Warning: "+warning)
+				}
+			}
 			if !isNoneSetupCommand(cmd) {
 				needs, err := manual.SecretNeeds(cmd)
 				if err != nil {
@@ -258,6 +263,16 @@ with made-up data; nothing leaves the machine.`,
 	rootCmd.SetHelpTemplate(rootCmd.HelpTemplate() + helpFooter)
 
 	return rootCmd, started
+}
+
+// mayCallOP reports whether cmd may resolve [op_secrets]: every command
+// with a setup, the MCP server, and the offline doctor and config.
+func mayCallOP(cmd *cobra.Command) bool {
+	switch cmd.Name() {
+	case "doctor", "config", "mcp":
+		return true
+	}
+	return !isNoneSetupCommand(cmd)
 }
 
 // isNoneSetupCommand reports whether cmd runs without config, secrets

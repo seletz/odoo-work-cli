@@ -450,6 +450,12 @@ type Doctor struct {
 type DoctorOP struct {
 	State   string  `json:"state"`
 	Message *string `json:"message"`
+	// Timeout is the effective timeout of the op call, a Go duration;
+	// TimeoutSource says where it comes from: env, config or default.
+	Timeout       string `json:"timeout"`
+	TimeoutSource string `json:"timeout_source"`
+	// TimeoutWarning says why ODOO_OP_TIMEOUT is ignored.
+	TimeoutWarning *string `json:"timeout_warning"`
 }
 
 // DoctorSecret is the state of one secret: where it came from, whether it

@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // opSecretsTOML references every field [op_secrets] can set.
@@ -200,6 +201,12 @@ func TestNoOPEnabled(t *testing.T) {
 
 // stubOP makes op look available and routes op inject to run.
 func stubOP(t *testing.T, run opInjectRunner) {
+	t.Helper()
+	stubOPTimeout(t, func(_ time.Duration, tmpl string) (string, error) { return run(tmpl) })
+}
+
+// stubOPTimeout is stubOP for a run that also sees the timeout.
+func stubOPTimeout(t *testing.T, run opInjectFunc) {
 	t.Helper()
 	origRun, origAvail := opInject, opIsAvailable
 	opInject = run

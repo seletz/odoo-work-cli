@@ -119,7 +119,8 @@ func discover(configFlag string, needs Needs, tolerant bool) (*DiscoverResult, e
 	}
 	cfg := result.Config
 	envCfg := LoadFromEnv()
-	rep := &SecretReport{OP: OPUnused}
+	timeout := ResolveOPTimeout(cfg.OPTimeout)
+	rep := &SecretReport{OP: OPUnused, Timeout: timeout}
 	result.Secrets = rep
 
 	// Values from config file fields, before [op_secrets] overrides them.
@@ -162,7 +163,9 @@ func discover(configFlag string, needs Needs, tolerant bool) (*DiscoverResult, e
 		applyPlain(cfg, pending)
 	default:
 		cfg.OPSecrets = pending
-		err := resolveOPSecrets(cfg, opInject)
+		err := resolveOPSecrets(cfg, func(tmpl string) (string, error) {
+			return opInject(timeout.Value, tmpl)
+		})
 		cfg.OPSecrets = origRefs
 		if err != nil {
 			if !tolerant {

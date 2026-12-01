@@ -3,7 +3,10 @@
   "config_files": [],
   "op": {
     "state": "unused",
-    "message": null
+    "message": null,
+    "timeout": "5s",
+    "timeout_source": "default",
+    "timeout_warning": null
   },
   "secrets": [],
   "ready": {

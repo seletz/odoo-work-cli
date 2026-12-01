@@ -31,6 +31,22 @@ process without an approved terminal can prompt. See the
 for how approval and its timeout work. odoo-work-cli does not cache secrets
 across processes, on disk or in a keychain.
 
+## Give the prompt more time
+
+Each `op inject` call may take 5 seconds. If you often need longer to approve
+the prompt and commands fail with `secrets_locked`, raise the timeout in your
+config file, above the first `[table]`:
+
+```toml
+op_timeout = "30s"
+```
+
+The value is a Go duration of at most `5m`. It applies to the CLI and the MCP
+server (restart a running server). `ODOO_OP_TIMEOUT` overrides it for one
+shell or process. `odoo-work-cli doctor` shows the timeout in effect and
+where it comes from, and the `secrets_locked` message names it. An MCP client
+has its own tool timeout, which a long `op_timeout` should stay below.
+
 ## Check before you start
 
 ```bash

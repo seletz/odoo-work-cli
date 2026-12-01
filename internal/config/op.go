@@ -28,24 +28,9 @@ type OPSecrets struct {
 // It takes a template string and returns the resolved output.
 type opInjectRunner func(template string) (string, error)
 
-// defaultOPTimeout bounds the op inject call. A locked 1Password otherwise
-// blocks for about 60 s before op gives up with "authorization timeout".
-const defaultOPTimeout = 5 * time.Second
-
 // errOPLocked marks an op failure caused by a locked or unreachable
 // 1Password (timeout or an explicit "not signed in"/"authorization" error).
 var errOPLocked = errors.New("1password locked or unreachable")
-
-// opTimeout returns the op inject timeout: ODOO_OP_TIMEOUT (a Go duration
-// such as "10s") if set and valid, else defaultOPTimeout.
-func opTimeout() time.Duration {
-	if v := os.Getenv("ODOO_OP_TIMEOUT"); v != "" {
-		if d, err := time.ParseDuration(v); err == nil && d > 0 {
-			return d
-		}
-	}
-	return defaultOPTimeout
-}
 
 // lockedMarkers are lowercase stderr fragments by which op reports a locked
 // or signed-out vault.
@@ -84,17 +69,20 @@ func runOPCommand(timeout time.Duration, bin string, args []string, stdin string
 	return stdout.String(), nil
 }
 
-// defaultOPInjectRunner calls the real op inject CLI with a timeout, so a
-// locked 1Password fails fast instead of hanging.
-func defaultOPInjectRunner(template string) (string, error) {
-	return runOPCommand(opTimeout(), "op", []string{"inject"}, template)
+// opInjectFunc is the op inject call bounded by a timeout.
+type opInjectFunc func(timeout time.Duration, template string) (string, error)
+
+// defaultOPInject calls the real op inject CLI with a timeout, so a locked
+// 1Password fails fast instead of hanging.
+func defaultOPInject(timeout time.Duration, template string) (string, error) {
+	return runOPCommand(timeout, "op", []string{"inject"}, template)
 }
 
 // opInject and opIsAvailable are the op seams used by Discover; tests
 // replace them.
 var (
-	opInject      opInjectRunner = defaultOPInjectRunner
-	opIsAvailable                = opAvailable
+	opInject      opInjectFunc = defaultOPInject
+	opIsAvailable              = opAvailable
 )
 
 // NoOPEnvVar is the environment variable that disables 1Password: when it
@@ -191,7 +179,8 @@ func resolveOPSecrets(cfg *Config, runner opInjectRunner) error {
 	if err != nil {
 		if errors.Is(err, errOPLocked) {
 			return apperr.Wrapf(apperr.KindSecretsLocked, err,
-				"1Password is locked or not reachable: unlock it and retry")
+				"1Password is locked or not reachable: unlock it and retry; %s",
+				ResolveOPTimeout(cfg.OPTimeout).Hint())
 		}
 		return err
 	}
