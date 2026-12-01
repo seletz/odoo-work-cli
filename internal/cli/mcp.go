@@ -129,7 +129,7 @@ func mcpTools() []mcp.Tool {
 				"a line names project and task by ID (project_id, task_id) or like entries_add by name, alias or ID (project, task), resolved once for the whole call. " +
 				"All invalid lines come in one validation error with details per line (kind validation, not_found, or ambiguous with candidates), and nothing is written. With dry_run=true nothing is written: an object comes back with entries " +
 				"(the proposals with their line, resolved_by and duplicates: existing entries or {\"line\": N} for another line of the call) and days (hours of the call, already booked, attended, unbooked after it, per day). " +
-				"Propose with dry_run first. If a write fails midway the error details name the entries already created; all_or_nothing deletes them again. Same JSON as `odoo-work-cli entries add --entries JSON --json`.",
+				"Propose with dry_run first. If a write fails midway the error details name the entries already created; all_or_nothing deletes them again. Same JSON as `odoo-work-cli entries add --entries JSON --json`. The dry run also has days[].already_booked and warnings (already_booked: the day has entries, which the batch adds to, even when no duplicate is listed): show them to the user, because the result of a write does not carry them. if_unbooked writes only the days without entries.",
 			Params: []mcp.Param{
 				{Name: "entries", Type: "array", Required: true, Items: batchLineSchema,
 					Description: "the entries, one object per entry: date, project (name, alias or ID) or project_id, task or task_id (optional), hours, description"},
@@ -137,12 +137,13 @@ func mcpTools() []mcp.Tool {
 				pIfUnbooked,
 				pDry}}),
 		write(mcp.Tool{Name: "entries_import", Title: "Book the working time of total-recall", Command: []string{"entries", "import"}, Destructive: true,
-			Description: "Book the working time estimated by total-recall: one entry per day and category of its worktime JSON, with project and task from the [[mapping]] of the configuration (by ID, or by name or alias, resolved like entries_add_batch: a mapping that matches no or several projects or tasks fails per line), the category text as description and the rounded hours. " +
+			Description: "Book the working time estimated by total-recall: one entry per day and category of its worktime JSON, with project and task from the [[mapping]] of the configuration (by ID, or by name or alias, resolved like entries_add_batch: a mapping that matches no or several projects or tasks fails per line), the description (the description template of the mapping with {text}, {category}, {projects} and {refs}; default the category text; cut after 500 characters with a description_truncated warning) and the rounded hours. " +
 				"A mapping's category is the exact name or a glob (* and ?); the exact name wins, and a category matched by several globs is a validation error naming them. A mapping with skip = true does not book its categories. A category without a mapping is a validation error naming all of them: ask the user, never map by guessing. With dry_run=true nothing is written: the proposals come back, each with dry_run true and its duplicates. " +
 				"Propose with dry_run first. The estimate lacks meetings: book those with entries_add_batch. Writes behave like entries_add_batch (all_or_nothing). The result is an object with dry_run, entries, days, warnings, skipped and uncategorized (entries, days and warnings as of entries_add_batch; days is [] after a write); skipped lists the time (day, category, hours) that is deliberately not booked: show it to the user; uncategorized is a warning about time of projects without a category rule in total-recall (day, project, category, hours, text, line; line null: not booked): show it to the user before writing. Same JSON as `odoo-work-cli entries import --json`.",
 			Params: []mcp.Param{
 				{Name: "worktime", Type: "string", Required: true, Description: "path of a file with the output of `total-recall stats --worktime --json` (not \"-\")"},
 				{Name: "date", Type: "string", Description: "import only this day of the file, YYYY-MM-DD (default: every day in it)"},
+				{Name: "description_template", Type: "string", Description: "description of every entry, with {text}, {category}, {projects} and {refs}, in place of the description of the [[mapping]] (default: that, else {text})"},
 				{Name: "all_or_nothing", Type: "boolean", Description: "when a write fails, delete the entries this call created"},
 				pIfUnbooked,
 				pDry}}),

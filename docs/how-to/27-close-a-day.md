@@ -49,7 +49,8 @@ $ odoo-work-cli day --date 2026-04-08
 ```
 
 *Unbooked* is what the day still needs. Entries that are already listed must
-not be booked a second time.
+not be booked a second time. The dry run of step 5 warns again when the day has
+entries.
 
 ## 3. Turn the working time into a batch
 
@@ -76,7 +77,11 @@ to book that time:
 ```
 
 If a category has no mapping, the command fails and names every unmapped one;
-see [Import the day](25-book-a-day.md#import).
+see [Import the day](25-book-a-day.md#import). Time of a mapping with
+[`skip = true`](25-book-a-day.md#patterns) is not in the batch and is listed on
+standard error (`Skipped (skip = true): …`), which the agent shows too. The
+descriptions come from the booking texts or from the
+[description templates](25-book-a-day.md#descriptions) of the mappings.
 
 ## 4. Add what total-recall cannot see
 
@@ -99,7 +104,10 @@ $ odoo-work-cli entries add --file day.jsonl --dry-run
 --8<-- "docs/assets/cli/close-day-dry-run.txt"
 ```
 
-Check the possible duplicates, if any are listed, and the last line: the batch,
+Check for a warning that the day is
+[already booked](25-book-a-day.md#already-booked) ("already booked 10:30, this
+adds 9:30"): it shows a day booked before even when no description matches.
+Then check the possible duplicates, if any are listed, and the last line: the batch,
 what is already booked, the attendance and what stays unbooked after the batch.
 Here the day comes out exactly. A negative last number means more booked than
 attended. The agent shows this output to the user and waits for approval.
@@ -111,7 +119,8 @@ $ odoo-work-cli entries add --file day.jsonl
 --8<-- "docs/assets/cli/close-day-book.txt"
 ```
 
-Add `--all-or-nothing` to have the entries of this run deleted again if a later
+When the day was empty in step 2, add `--if-unbooked`: if entries have appeared
+since, nothing of that day is written. Add `--all-or-nothing` to have the entries of this run deleted again if a later
 write fails. Do not run the command a second time without looking at the day:
 it would book everything twice.
 
@@ -135,4 +144,6 @@ Over [MCP](85-mcp.md) the tools are `doctor`, `day`, `entries_import` and
 `entries_import` with `dry_run` to get the proposals, and after approval either
 import the file as it is and book the missing entries with
 `entries_add_batch`, or send all lines in one `entries_add_batch` call. The
-second way needs one write, so it is the one that can be all or nothing.
+second way needs one write, so it is the one that can be all or nothing. Both
+tools take `if_unbooked` and return the `warnings`; `entries_import` also
+returns `skipped`.

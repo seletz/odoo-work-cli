@@ -85,9 +85,12 @@ func TestLoadFromTOML_MappingErrors(t *testing.T) {
 		{"negative project", "[[mapping]]\ncategory=\"A\"\nproject_id=-3\n", []string{"project_id must be a positive ID"}},
 		{"negative task", "[[mapping]]\ncategory=\"A\"\nproject_id=1\ntask_id=-1\n", []string{"task_id must be a positive ID"}},
 		{"misspelt key", "[[mapping]]\ncategory=\"A\"\nproject_id=1\ntaks=5\n", []string{"unknown key mapping.taks"}},
-		{"skip with project", "[[mapping]]\ncategory=\"A\"\nskip=true\nproject_id=1\n", []string{`mapping 1 ("A"): skip = true books nothing: leave out project, project_id, task and task_id`}},
+		{"skip with project", "[[mapping]]\ncategory=\"A\"\nskip=true\nproject_id=1\n", []string{`mapping 1 ("A"): skip = true books nothing: leave out project, project_id, task, task_id and description`}},
 		{"skip with task name", "[[mapping]]\ncategory=\"A\"\nskip=true\ntask=\"x\"\n", []string{"skip = true books nothing"}},
 		{"skip false without project", "[[mapping]]\ncategory=\"A\"\nskip=false\n", []string{"give the project as project or project_id, or set skip = true"}},
+		{"unknown placeholder", "[[mapping]]\ncategory=\"A\"\nproject_id=1\ndescription=\"{title}\"\n", []string{`mapping 1 ("A"): description: unknown placeholder "{title}"`}},
+		{"blank description", "[[mapping]]\ncategory=\"A\"\nproject_id=1\ndescription=\" \"\n", []string{"description: the template must not be blank"}},
+		{"skip with description", "[[mapping]]\ncategory=\"A\"\nskip=true\ndescription=\"x\"\n", []string{"skip = true books nothing"}},
 		{"every problem", "[[mapping]]\ncategory=\"A\"\n[[mapping]]\nproject_id=1\n", []string{"mapping 1", "mapping 2"}},
 	}
 	for _, tt := range tests {

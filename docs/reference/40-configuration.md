@@ -188,7 +188,8 @@ time of a total-recall category: one table per category.
 | `category` | yes | the category name as in the worktime JSON (case-sensitive), or a [glob](#mapping-glob) |
 | `project_id` or `project` | yes, unless `skip` | the Odoo project ID, greater than zero; or `project`, an ID, an [alias](#aliases) or (a part of) the project name |
 | `task_id` or `task` | no | a task ID of that project; or `task`, an ID, an alias or (a part of) the task name |
-| `skip` | no | `true`: do not book the category; leave out the four keys above |
+| `description` | no | a [template](#mapping-description) of the booking text; default `{text}` |
+| `skip` | no | `true`: do not book the category; leave out the five keys above |
 
 ```toml
 [[mapping]]
@@ -199,6 +200,7 @@ task_id = 982
 [[mapping]]
 category = "Category B"
 project_id = 7
+description = "{category}: {text}"
 
 [[mapping]]
 category = "Category C"
@@ -208,6 +210,24 @@ project = "standup"           # an alias, or a name
 category = "~/Work/*/scratch-*"   # a glob
 skip = true                       # not booked
 ```
+
+### Description templates { #mapping-description }
+
+`description` is the booking text of the entries of a mapping: fixed text,
+placeholders, or both.
+
+| Placeholder | Value, for the category on that day |
+| --- | --- |
+| `{text}` | the booking text of the worktime |
+| `{category}` | the category name (for a glob mapping the name, not the pattern) |
+| `{projects}` | the names of its total-recall projects, comma-separated |
+| `{refs}` | its references, for example issue numbers, comma-separated |
+
+A placeholder without a value is empty; space around the result is removed.
+Any other placeholder, a single `{` or `}` and a blank template are `config`
+errors. `entries import --description-template` replaces the templates of all
+mappings for one run. A description of more than 500 characters is cut to 500,
+ending in `…`, and the import warns (`description_truncated`).
 
 ### Globs and `skip` { #mapping-glob }
 

@@ -25,6 +25,12 @@ release. See [Releases and docs](explanation/50-releases-and-docs.md).
   naming them. `skip = true` instead of a project deliberately does not book a
   category: `entries import` lists its time per day, and in `skipped` of the
   JSON.
+- **Description templates for imported entries (#138).** A `[[mapping]]` may
+  set `description` with `{text}`, `{category}`, `{projects}` and `{refs}`
+  (default `{text}`); `entries import --description-template` (MCP:
+  `description_template`) replaces them for one run. Unknown placeholders are
+  errors. Descriptions over 500 characters are cut, with a
+  `description_truncated` warning.
 
 ## [0.10.1] - 2026-12-01
 

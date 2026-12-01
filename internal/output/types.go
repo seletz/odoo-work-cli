@@ -366,6 +366,8 @@ type BatchDryRun struct {
 const (
 	// WarnAlreadyBooked: the day has entries in Odoo before this batch.
 	WarnAlreadyBooked = "already_booked"
+	// WarnDescriptionTruncated: entries import cut a long description.
+	WarnDescriptionTruncated = "description_truncated"
 )
 
 // Warning is something about a batch that is no error but should be seen

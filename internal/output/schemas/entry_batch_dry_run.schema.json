@@ -194,9 +194,10 @@
         "properties": {
           "kind": {
             "enum": [
-              "already_booked"
+              "already_booked",
+              "description_truncated"
             ],
-            "description": "already_booked: the day has entries in Odoo before this batch"
+            "description": "already_booked: the day has entries in Odoo before this batch; description_truncated: entries import cut the description of the line"
           },
           "date": {
             "$ref": "defs.schema.json#/$defs/date"

@@ -11,6 +11,7 @@ import (
 	"github.com/seletz/odoo-work-cli/internal/app"
 	"github.com/seletz/odoo-work-cli/internal/apperr"
 	"github.com/seletz/odoo-work-cli/internal/booking"
+	"github.com/seletz/odoo-work-cli/internal/config"
 	"github.com/seletz/odoo-work-cli/internal/manual"
 	"github.com/seletz/odoo-work-cli/internal/output"
 	"github.com/seletz/odoo-work-cli/internal/tui"
@@ -25,6 +26,7 @@ type importOps struct {
 	emitBatch    bool
 	allOrNothing bool
 	ifUnbooked   bool
+	template     string
 }
 
 func importCmd(deps *app.Deps) *cobra.Command {
@@ -39,8 +41,8 @@ report that covers several.
 
 Every category of a day becomes one entry: the [[mapping]] table of the
 configuration for that category gives the project and optionally the task (by ID, or by name or alias, resolved like the lines
-of entries add --file; --emit-batch keeps the names), the booking text of the category is the description,
-and the rounded time is booked as it is. Categories without time are
+of entries add --file; --emit-batch keeps the names), the booking text of the
+category is the description (but see below), and the rounded time is booked as it is. Categories without time are
 left out. A category with time but without a mapping is never guessed: all
 unmapped categories are listed in one validation error, and nothing is
 written.
@@ -51,6 +53,16 @@ exact name wins over every glob. A category that several globs match is a
 validation error naming them. A mapping with skip = true instead of a
 project deliberately does not book its categories: their time is listed as
 skipped, in the output and with --json in skipped.
+
+The description of an entry is the booking text of the category. A mapping
+may give a description template instead, text with the placeholders {text}
+(the booking text), {category}, {projects} (the total-recall projects of the
+day's category, comma-separated) and {refs} (its references), e.g.
+"{category}: {text}", or a fixed text. --description-template applies one
+template to every entry, in place of those of the mappings. Any other
+placeholder, or a single brace, is an error. Space around the result is
+removed, and a description longer than 500 characters is cut, with a
+warning.
 
 The entries are then booked like a batch of entries add --file: every line
 goes through every check before the first write and all invalid lines are
@@ -101,7 +113,8 @@ one object per uncategorized time with day, project, category, hours, text
 and line (null: not booked); and warnings, [] or one object per warning
 (kind, date, line, message), also after a write; and skipped, [] or one
 object (day, category, hours) per category and day that is not booked
-because of skip = true. In the table output a "Skipped (skip = true):" line
+because of skip = true. A cut description is a warning of the kind
+description_truncated, with its line. In the table output a "Skipped (skip = true):" line
 each, before the entries.
 
 With --emit-batch one JSON object per entry (JSON Lines), the input of
@@ -132,15 +145,16 @@ are the lines of this batch.`,
 					return err
 				}
 				// Standard output is the batch and nothing else.
-				reportUnbooked(cmd.ErrOrStderr(), res)
+				reportImport(cmd.ErrOrStderr(), res)
 				return writeBatch(cmd.OutOrStdout(), res.Lines)
 			}
 			if !format.IsMachine() {
 				// Before anything else, so it is seen before the write.
-				reportUnbooked(cmd.OutOrStdout(), res)
+				reportImport(cmd.OutOrStdout(), res)
 			}
 			in := booking.Batch{Lines: res.Lines, Total: len(res.Lines)}
-			opts := bookOpts{dryRun: ops.dryRun, allOrNothing: ops.allOrNothing, ifUnbooked: ops.ifUnbooked}
+			opts := bookOpts{dryRun: ops.dryRun, allOrNothing: ops.allOrNothing, ifUnbooked: ops.ifUnbooked,
+				warnings: truncationWarnings(res.Truncated)}
 			return bookLines(cmd.OutOrStdout(), format, depsSource(deps), in, opts, importResultWriter(res))
 		},
 	}
@@ -152,6 +166,8 @@ are the lines of this batch.`,
 	cmd.Flags().BoolVar(&ops.emitBatch, "emit-batch", false, "print the batch as JSON Lines for entries add --file; nothing is booked and Odoo is not asked")
 	cmd.Flags().BoolVar(&ops.allOrNothing, "all-or-nothing", false, "when a write fails, delete the entries this run created")
 	cmd.Flags().BoolVar(&ops.ifUnbooked, "if-unbooked", false, ifUnbookedFlagUsage)
+	cmd.Flags().StringVar(&ops.template, "description-template", "", "the description of every entry, a `TEMPLATE` with {text}, {category}, {projects} and {refs}, in place of those of the [[mapping]]")
+	manual.SetFlagDefault(cmd.Flags(), "description-template", "the description of the mapping, else {text}")
 	if err := cmd.MarkFlagRequired("worktime"); err != nil {
 		panic(err)
 	}
@@ -180,8 +196,14 @@ func importResultWriter(res worktime.Result) resultWriter {
 	}
 }
 
-// checkImportFlags rejects the flags --emit-batch has no use for.
+// checkImportFlags checks --description-template and rejects the flags
+// --emit-batch has no use for.
 func checkImportFlags(cmd *cobra.Command, ops *importOps) error {
+	if cmd.Flags().Changed("description-template") {
+		if err := config.CheckDescriptionTemplate(ops.template); err != nil {
+			return apperr.New(apperr.KindValidation, "--description-template: %v", err)
+		}
+	}
 	if !ops.emitBatch {
 		return nil
 	}
@@ -216,7 +238,7 @@ func importReport(stdin io.Reader, deps *app.Deps, ops *importOps) (worktime.Res
 	if err != nil {
 		return worktime.Result{}, err
 	}
-	return report.Import(cfg.Mapping, worktime.Options{Date: ops.date})
+	return report.Import(cfg.Mapping, worktime.Options{Date: ops.date, Template: ops.template})
 }
 
 // writeBatch prints lines as JSON Lines, the input of entries add --file.
@@ -231,9 +253,21 @@ func writeBatch(w io.Writer, lines []booking.Line) error {
 	return nil
 }
 
-// reportUnbooked tells what to look at before booking: the uncategorized
-// time and the time that is skipped.
-func reportUnbooked(w io.Writer, res worktime.Result) {
+// truncationWarnings warns about every description that was cut.
+func truncationWarnings(cut []worktime.Truncated) []output.Warning {
+	warnings := make([]output.Warning, 0, len(cut))
+	for _, t := range cut {
+		warnings = append(warnings, output.Warning{Kind: output.WarnDescriptionTruncated, Date: t.Day, Line: &t.Line,
+			Message: fmt.Sprintf("%s: line %d: the description of %q was cut from %d to %d characters",
+				t.Day, t.Line, t.Category, t.Length, worktime.MaxDescription)})
+	}
+	return warnings
+}
+
+// reportImport tells what to look at before booking: the uncategorized time,
+// the time that is skipped and the descriptions that are cut.
+func reportImport(w io.Writer, res worktime.Result) {
+	defer printWarnings(w, truncationWarnings(res.Truncated))
 	warnUncategorized(w, res.Uncategorized)
 	for _, s := range res.Skipped {
 		_, _ = fmt.Fprintf(w, "Skipped (skip = true): %s  %s  %s\n", s.Day, tui.FormatHours(float64(s.Seconds)/3600), s.Category)

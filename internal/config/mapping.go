@@ -22,6 +22,9 @@ type CategoryMapping struct {
 	TaskID    int64  `toml:"task_id,omitempty"`    // Odoo task ID of that project; 0 is no task
 	Task      string `toml:"task,omitempty"`       // task by reference instead of TaskID
 	Skip      bool   `toml:"skip,omitempty"`       // do not book the category
+	// Description is the template of the booking text
+	// (CheckDescriptionTemplate); empty is {text}.
+	Description string `toml:"description,omitempty"`
 }
 
 // validateMappings checks the [[mapping]] tables of one file: no misspelt
@@ -31,7 +34,7 @@ func validateMappings(meta toml.MetaData, mappings []CategoryMapping) error {
 	var problems []error
 	for _, key := range meta.Undecoded() {
 		if len(key) > 1 && key[0] == "mapping" {
-			problems = append(problems, fmt.Errorf("unknown key %s: a mapping has category, and either project or project_id with an optional task or task_id, or skip = true", key))
+			problems = append(problems, fmt.Errorf("unknown key %s: a mapping has category, and either project or project_id with an optional task or task_id and description, or skip = true", key))
 		}
 	}
 	seen := make(map[string]bool, len(mappings))
@@ -47,10 +50,15 @@ func validateMappings(meta toml.MetaData, mappings []CategoryMapping) error {
 			name = fmt.Sprintf("%s (%q)", name, m.Category)
 		}
 		if m.Skip {
-			if m.ProjectID != 0 || m.Project != "" || m.TaskID != 0 || m.Task != "" {
-				problems = append(problems, fmt.Errorf("%s: skip = true books nothing: leave out project, project_id, task and task_id", name))
+			if m.ProjectID != 0 || m.Project != "" || m.TaskID != 0 || m.Task != "" || m.Description != "" {
+				problems = append(problems, fmt.Errorf("%s: skip = true books nothing: leave out project, project_id, task, task_id and description", name))
 			}
 			continue
+		}
+		if m.Description != "" {
+			if err := CheckDescriptionTemplate(m.Description); err != nil {
+				problems = append(problems, fmt.Errorf("%s: description: %w", name, err))
+			}
 		}
 		switch {
 		case m.ProjectID != 0 && m.Project != "":

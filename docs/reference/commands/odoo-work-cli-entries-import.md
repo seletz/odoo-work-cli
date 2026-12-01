@@ -14,7 +14,7 @@ odoo-work-cli-entries-import - Book the working time estimated by total-recall
 ## SYNOPSIS
 
 ```text
-odoo-work-cli entries import --worktime FILE [--all-or-nothing] [--date YYYY-MM-DD] [--dry-run] [--emit-batch] [--if-unbooked] [--json | --format FORMAT]
+odoo-work-cli entries import --worktime FILE [--all-or-nothing] [--date YYYY-MM-DD] [--description-template TEMPLATE] [--dry-run] [--emit-batch] [--if-unbooked] [--json | --format FORMAT]
 ```
 
 ## DESCRIPTION
@@ -26,8 +26,8 @@ report that covers several.
 
 Every category of a day becomes one entry: the [[mapping]] table of the
 configuration for that category gives the project and optionally the task (by ID, or by name or alias, resolved like the lines
-of entries add --file; --emit-batch keeps the names), the booking text of the category is the description,
-and the rounded time is booked as it is. Categories without time are
+of entries add --file; --emit-batch keeps the names), the booking text of the
+category is the description (but see below), and the rounded time is booked as it is. Categories without time are
 left out. A category with time but without a mapping is never guessed: all
 unmapped categories are listed in one validation error, and nothing is
 written.
@@ -38,6 +38,16 @@ exact name wins over every glob. A category that several globs match is a
 validation error naming them. A mapping with skip = true instead of a
 project deliberately does not book its categories: their time is listed as
 skipped, in the output and with --json in skipped.
+
+The description of an entry is the booking text of the category. A mapping
+may give a description template instead, text with the placeholders {text}
+(the booking text), {category}, {projects} (the total-recall projects of the
+day's category, comma-separated) and {refs} (its references), e.g.
+"{category}: {text}", or a fixed text. --description-template applies one
+template to every entry, in place of those of the mappings. Any other
+placeholder, or a single brace, is an error. Space around the result is
+removed, and a description longer than 500 characters is cut, with a
+warning.
 
 The entries are then booked like a batch of entries add --file: every line
 goes through every check before the first write and all invalid lines are
@@ -75,6 +85,11 @@ only from the file named with --config, like [aliases].
 :   Import only this day of the report, YYYY-MM-DD.
 
     *string; optional; default: every day of the report*
+
+`--description-template` *TEMPLATE*
+:   The description of every entry, a TEMPLATE with {text}, {category}, {projects} and {refs}, in place of those of the [[mapping]].
+
+    *string; optional; default: the description of the mapping, else {text}*
 
 `--dry-run`
 :   Validate and print the entry that would be written, without writing it.
@@ -135,7 +150,8 @@ one object per uncategorized time with day, project, category, hours, text
 and line (null: not booked); and warnings, [] or one object per warning
 (kind, date, line, message), also after a write; and skipped, [] or one
 object (day, category, hours) per category and day that is not booked
-because of skip = true. In the table output a "Skipped (skip = true):" line
+because of skip = true. A cut description is a warning of the kind
+description_truncated, with its line. In the table output a "Skipped (skip = true):" line
 each, before the entries.
 
 With --emit-batch one JSON object per entry (JSON Lines), the input of

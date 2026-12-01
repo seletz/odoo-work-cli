@@ -212,6 +212,9 @@ type bookOpts struct {
 	allOrNothing bool
 	// ifUnbooked refuses the lines of days that already have entries.
 	ifUnbooked bool
+	// warnings are what the producer of the lines warns about. It prints
+	// them itself; they are for the machine output.
+	warnings []output.Warning
 }
 
 // batchSource gives a batch its connection and, only when a line names a
@@ -295,8 +298,7 @@ func bookLines(w io.Writer, format output.Format, src batchSource, in booking.Ba
 		if err != nil {
 			return err
 		}
-		warnings := alreadyBooked(summary)
-		return writeBatchDryRun(w, format, props, summary, warnings, write)
+		return writeBatchDryRun(w, format, props, summary, opts.warnings, write)
 	}
 
 	// Before the first write, so it is about the entries that were there.
@@ -304,10 +306,11 @@ func bookLines(w io.Writer, format output.Format, src batchSource, in booking.Ba
 	if err != nil {
 		return err
 	}
-	warnings := alreadyBooked(totals)
+	booked := alreadyBooked(totals)
 	if !format.IsMachine() {
-		printWarnings(w, warnings)
+		printWarnings(w, booked)
 	}
+	warnings := append(slices.Clone(opts.warnings), booked...)
 
 	ids := make([]int64, 0, len(props))
 	for i, p := range props {
@@ -486,9 +489,11 @@ func signedHours(h float64) string {
 
 // writeBatchDryRun prints the proposals and the summary per day: one
 // entry_batch_dry_run object, or one line per entry and per day.
-func writeBatchDryRun(w io.Writer, format output.Format, props []proposal, days []output.BatchDay, warnings []output.Warning, write resultWriter) error {
+func writeBatchDryRun(w io.Writer, format output.Format, props []proposal, days []output.BatchDay, produced []output.Warning, write resultWriter) error {
+	booked := alreadyBooked(days)
 	if format.IsMachine() {
-		out := output.BatchDryRun{DryRun: true, Entries: make([]output.BatchProposal, 0, len(props)), Days: days, Warnings: warnings}
+		out := output.BatchDryRun{DryRun: true, Entries: make([]output.BatchProposal, 0, len(props)), Days: days,
+			Warnings: append(append([]output.Warning{}, produced...), booked...)}
 		for _, p := range props {
 			bp := output.NewBatchProposal(p.line, p.entry, p.dups, p.dupLines)
 			bp.ResolvedBy = resolvedBy(p.by)
@@ -496,7 +501,7 @@ func writeBatchDryRun(w io.Writer, format output.Format, props []proposal, days 
 		}
 		return write(w, format, batchResult{dryRun: &out})
 	}
-	printWarnings(w, warnings)
+	printWarnings(w, booked)
 	var total float64
 	for _, p := range props {
 		total += p.entry.Hours

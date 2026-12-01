@@ -214,7 +214,7 @@ Each category of a day becomes one entry:
 | --- | --- |
 | date | the day |
 | project, task | the `[[mapping]]` of the category; names and aliases are resolved, and one that matches no or several projects or tasks fails like a line of a file |
-| description | the booking text of the category (`text`) |
+| description | the booking text of the category (`text`), or a [template](#descriptions) |
 | hours | the rounded time (`rounded_seconds`), as it is |
 
 Categories without time are left out. If a category with time has no mapping,
@@ -225,6 +225,31 @@ mappings and run again. With only `Category A` mapped:
 $ odoo-work-cli entries import --worktime worktime.json --dry-run
 --8<-- "docs/assets/cli/import-unmapped.txt"
 ```
+
+### Descriptions { #descriptions }
+
+The booking text of total-recall is raw: session titles and notes. A mapping
+may shape it with a `description`, a fixed text or a
+[template](../reference/40-configuration.md#mapping-description) with
+`{text}`, `{category}`, `{projects}` and `{refs}`:
+
+```toml
+[[mapping]]
+category = "Category A"
+project = "portal"
+description = "Development {refs}"
+```
+
+For one run, `--description-template` does the same for every entry, whatever
+the mappings say:
+
+```sh
+odoo-work-cli entries import --worktime worktime.json --description-template "{category}: {text}" --dry-run
+```
+
+A description of more than 500 characters is cut, and the import warns. To
+rewrite single descriptions, edit the [`--emit-batch`](#add-what-total-recall-cannot-see)
+file.
 
 ### Patterns and skipped categories { #patterns }
 
@@ -268,7 +293,7 @@ book, or a rule that is missing. So every import warns, before anything is
 written, as in the first line of the [dry run above](#preview-and-book).
 
 `(NOT booked)` marks time that no line books, for example because it rounds to
-zero. The warning is no error. With `--json` it is in `uncategorized`, with
+zero or its category is [skipped](#patterns). The warning is no error. With `--json` it is in `uncategorized`, with
 `--emit-batch` on standard error.
 
 ### Add what total-recall cannot see

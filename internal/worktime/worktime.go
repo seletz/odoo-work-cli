@@ -4,6 +4,7 @@
 package worktime
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -65,6 +66,8 @@ type Category struct {
 	// Text is the booking text of the cell.
 	Text     string    `json:"text"`
 	Projects []Project `json:"projects"`
+	// Refs are the references of the cell, e.g. issue numbers.
+	Refs []string `json:"refs"`
 }
 
 // Parse reads and checks a worktime report. Fields an import does not use
@@ -116,6 +119,23 @@ func invalid(format string, args ...any) error {
 type Options struct {
 	// Date is the only day to import (YYYY-MM-DD); empty for every day.
 	Date string
+	// Template is the description template of every line, in place of those
+	// of the mappings (config.CheckDescriptionTemplate); empty for theirs.
+	Template string
+}
+
+// MaxDescription is the most characters a description of a line may have; a
+// longer one is cut.
+const MaxDescription = 500
+
+// Truncated is a description that was cut to MaxDescription characters.
+type Truncated struct {
+	Day      string
+	Category string
+	// Line is the number of the batch line.
+	Line int
+	// Length is the number of characters before the cut.
+	Length int
 }
 
 // Result is a report mapped to a batch.
@@ -128,6 +148,8 @@ type Result struct {
 	// Skipped is the time that a mapping with skip = true does not book, in
 	// report order.
 	Skipped []Skipped
+	// Truncated are the lines whose description was cut.
+	Truncated []Truncated
 }
 
 // Skipped is the time of a category on one day that is deliberately not
@@ -140,7 +162,8 @@ type Skipped struct {
 }
 
 // Import maps the report to the lines of a batch: the category's project
-// and task, the category text as description and the rounded time as hours.
+// and task, the description template (default: the category text) filled in
+// and cut to MaxDescription characters, and the rounded time as hours.
 // Categories without time are left out. Every category with time must be
 // mapped, by its exact name or by one glob (config.MatchMappings); a mapping
 // with skip = true puts it into Result.Skipped instead.
@@ -174,9 +197,13 @@ func (r *Report) Import(mapping []config.CategoryMapping, opts Options) (Result,
 				res.Uncategorized = append(res.Uncategorized, r.uncategorizedIn(d.Day, c, 0)...)
 				continue
 			}
+			text, length := describe(c, cmp.Or(opts.Template, m.Description, "{text}"))
+			if length > MaxDescription {
+				res.Truncated = append(res.Truncated, Truncated{Day: d.Day, Category: c.Category, Line: len(res.Lines) + 1, Length: length})
+			}
 			res.Lines = append(res.Lines, booking.Line{
 				N: len(res.Lines) + 1, Date: d.Day, ProjectID: m.ProjectID, Project: m.Project, TaskID: m.TaskID, Task: m.Task,
-				Hours: hours(*c.RoundedSeconds), Description: c.Text,
+				Hours: hours(*c.RoundedSeconds), Description: text,
 			})
 			res.Uncategorized = append(res.Uncategorized, r.uncategorizedIn(d.Day, c, len(res.Lines))...)
 		}
@@ -189,6 +216,27 @@ func (r *Report) Import(mapping []config.CategoryMapping, opts Options) (Result,
 	}
 	res.Uncategorized = append(res.Uncategorized, r.uncategorizedElsewhere()...)
 	return res, nil
+}
+
+// describe fills template with the values of the day's category and cuts the
+// result to MaxDescription characters.
+//
+// :returns: the description and its length before the cut
+func describe(c Category, template string) (string, int) {
+	var projects []string
+	for _, p := range c.Projects {
+		if !slices.Contains(projects, p.Project) {
+			projects = append(projects, p.Project)
+		}
+	}
+	text := strings.TrimSpace(config.ExpandDescription(template, config.DescriptionFields{
+		Text: c.Text, Category: c.Category, Projects: strings.Join(projects, ", "), Refs: strings.Join(c.Refs, ", "),
+	}))
+	runes := []rune(text)
+	if len(runes) <= MaxDescription {
+		return text, len(runes)
+	}
+	return strings.TrimRight(string(runes[:MaxDescription-1]), " ") + "…", len(runes)
 }
 
 // mappingProblems collects the categories without exactly one mapping, each
