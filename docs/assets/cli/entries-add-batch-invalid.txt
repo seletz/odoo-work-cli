@@ -26,12 +26,14 @@
           {
             "id": 1,
             "name": "Lighthouse Portal",
-            "company": "Example Consulting"
+            "company": "Example Consulting",
+            "company_id": 1
           },
           {
             "id": 2,
             "name": "Orchard Mobile App",
-            "company": "Example Consulting"
+            "company": "Example Consulting",
+            "company_id": 1
           }
         ]
       }

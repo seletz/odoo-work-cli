@@ -1,0 +1,1 @@
+Warning: uncategorized in total-recall (no [worktime] rule): 2026-04-08  0:30  scratch-repo  "scratch-repo: Try the parser" (booked by line 3)

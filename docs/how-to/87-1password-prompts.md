@@ -39,7 +39,22 @@ odoo-work-cli doctor --require web --json   # fails with secrets_locked while lo
 ```
 
 `doctor` asks 1Password once and reports, per secret, its source (`env`,
-`op`, `config`, `none`) and whether it resolved, never the value. With a
+`op`, `config`, `none`) and whether it resolved, never the value. Here the
+server settings come from `config.toml` (given with `--config`), the API key
+from `ODOO_PASSWORD`, and no login password is set:
+
+```console
+$ odoo-work-cli doctor
+--8<-- "docs/assets/cli/doctor-secrets.txt"
+```
+
+```console
+$ odoo-work-cli doctor --require web --json
+--8<-- "docs/assets/cli/doctor-require-web.txt"
+```
+
+Nothing is configured for the password here, so the kind is `config`; with a
+reference that 1Password cannot deliver it is `secrets_locked`. With a
 locked 1Password it still exits 0 and shows `locked`; `--require api|web`
 turns that into an error. Over MCP, the `doctor` tool is the one prompt of
 the session: when 1Password answers, the server keeps the secrets for all

@@ -59,29 +59,35 @@ example `odoo-work-cli --config ~/work.toml mcp`.
 claude mcp add --scope user odoo-work-cli -- odoo-work-cli mcp --read-only
 ```
 
-`--read-only` serves only the read tools (`whoami`, `projects`, `tasks`,
-`entries`, `timesheets`, `clock_status`, `clock_list`, `day`). The write tools are
+`--read-only` serves only the read tools (`whoami`, `doctor`, `projects`,
+`tasks`, `entries`, `timesheets`, `clock_status`, `clock_list`, `day`). The
+write tools are
 not listed and cannot be called. `mcp print --read-only` adds the flag to the
 printed configuration.
 
 ## What the agent sees
 
-- **Annotations.** Read tools carry `readOnlyHint`. `entries_update`,
-  `entries_delete` and `clock_edit` carry `destructiveHint`: they overwrite or
-  remove data. Clients use these to decide what needs a confirmation; let the
+- **Annotations.** Read tools carry `readOnlyHint`. `entries_add_batch`,
+  `entries_import`, `entries_update`, `entries_delete` and `clock_edit` carry
+  `destructiveHint`: they can overwrite or remove data. Clients use these to decide what needs a confirmation; let the
   read tools run freely and confirm every write.
+- **Names.** `entries_add`, `entries_update` and `tasks` take `project` (the
+  first two also `task`) as a name, [alias](40-find-projects-and-tasks.md#aliases)
+  or ID; several matches fail with `ambiguous` and the candidates.
 - **Dry runs.** `entries_add` and `entries_update` take `dry_run: true`: the
   entry is resolved and checked, duplicates are listed, nothing is written.
   The server instructions tell the agent to propose with a dry run first.
 - **A whole day.** `entries_add_batch` books several entries in one call:
   `entries` is an array of `{date, project_id, task_id, hours, description}`,
-  with `dry_run` and `all_or_nothing` as in
+  where `project` and `task` (a name, alias or ID) may replace `project_id`
+  and `task_id`, with `dry_run` and `all_or_nothing` as in
   [Book a day in one go](25-book-a-day.md). It is annotated as destructive,
   because `all_or_nothing` deletes entries again.
 - **Import.** `entries_import` books the working time of
   [total-recall](25-book-a-day.md#import): `worktime` is the path of a file
   with its JSON (the server cannot read it from standard input), with `date`,
-  `dry_run` and `all_or_nothing`. It is annotated as destructive too.
+  `dry_run` and `all_or_nothing`. It is annotated as destructive too. The
+  whole flow is in [Close a day as an agent](27-close-a-day.md).
 - **Errors.** A failed call is a normal tool result with `isError: true` and
   the [error envelope](../reference/30-errors.md):
   `{"error":{"kind":"not_found","message":"timesheet entry 424242 not found"}}`.

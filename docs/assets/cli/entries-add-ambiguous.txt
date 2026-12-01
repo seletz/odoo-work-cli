@@ -1,0 +1,20 @@
+{
+  "error": {
+    "kind": "ambiguous",
+    "message": "project \"or\" is ambiguous: 2 matches: 1 Lighthouse Portal (Example Consulting), 2 Orchard Mobile App (Example Consulting)",
+    "candidates": [
+      {
+        "id": 1,
+        "name": "Lighthouse Portal",
+        "company": "Example Consulting",
+        "company_id": 1
+      },
+      {
+        "id": 2,
+        "name": "Orchard Mobile App",
+        "company": "Example Consulting",
+        "company_id": 1
+      }
+    ]
+  }
+}

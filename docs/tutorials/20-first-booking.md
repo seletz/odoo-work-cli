@@ -73,7 +73,8 @@ odoo-work-cli projects --search portal
 odoo-work-cli tasks 42
 ```
 
-Note the project ID and, if you book on a task, the task ID.
+Note the project ID and, if you book on a task, the task ID. Later you can
+skip this step and [book by name](../how-to/40-find-projects-and-tasks.md#names).
 
 ## 7. Preview the entry
 

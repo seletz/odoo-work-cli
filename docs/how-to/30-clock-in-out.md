@@ -38,7 +38,15 @@ button uses: the employee of your **current company** in Odoo. Only if you
 have none there, it takes the first record linked to your login.
 
 `whoami` lists your records, marks the one in use (`used`) and the button's
-(`web`), and warns when there are several or the two differ. `clock status`
+(`web`), and warns when there are several or the two differ. The demo user has
+one:
+
+```console
+$ odoo-work-cli whoami
+--8<-- "docs/assets/cli/whoami.txt"
+```
+
+`clock status`
 and `clock list` show only the record in use. To work with another, switch
 your current (default) company in Odoo.
 

@@ -12,10 +12,13 @@ Recipes for specific tasks: short and to the point. New here? Start with the
   from source, shell completions.
 - [Book time](20-book-time.md): add, change and delete timesheet entries.
 - [Book a day in one go](25-book-a-day.md): many entries from one file, one
-  dry run, one write.
+  dry run, one write, also from total-recall.
+- [Close a day as an agent](27-close-a-day.md): check the secrets, import, add
+  meetings, preview, book, verify.
 - [Clock in and out](30-clock-in-out.md): attendance now, backdated, fixed or
   added for a missed day.
-- [Find projects and tasks](40-find-projects-and-tasks.md): the IDs you book on.
+- [Find projects and tasks](40-find-projects-and-tasks.md): search them, book
+  by name, define aliases.
 - [Preview a write with --dry-run](50-dry-run.md).
 - [Script with JSON output](60-json-output.md): `--json`, `jq`, error handling.
 - [Test without Odoo](70-test-without-odoo.md): the fake backend, and real Odoo

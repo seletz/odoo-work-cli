@@ -88,8 +88,9 @@ weekends. It also hides a forgotten workday, so leave it off when you look
 for one. `--totals` adds the total of all days. The total is net: an
 overbooked day offsets unbooked time of another, so check the days as well.
 
-```sh
-odoo-work-cli day --week 2026-W15 --skip-empty --totals
+```console
+$ odoo-work-cli day --week 2026-W14 --skip-empty --totals
+--8<-- "docs/assets/cli/day-week-totals.txt"
 ```
 
 *Attended* is counted like [`clock status`](30-clock-in-out.md): Odoo's
@@ -120,7 +121,10 @@ odoo-work-cli entries delete 4019
 A wrong ID fails with `not_found` before anything is deleted. With `--json`
 the output is the entry as it was, so you can book it again if needed.
 
-## Book many entries from a script
+## Book many entries at once
 
-Use `--json` and stop on the first error; see
-[Script with JSON output](60-json-output.md).
+Don't call `entries add` once per entry: put them into a file and book it with
+`entries add --file`, which checks every line before the first write; see
+[Book a day in one go](25-book-a-day.md). To import the working time of
+total-recall, see [Close a day as an agent](27-close-a-day.md). For other
+scripting, see [Script with JSON output](60-json-output.md).

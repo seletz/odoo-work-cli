@@ -15,7 +15,7 @@
       "Active": true,
       "Customer": "Example Harbor Ltd",
       "Company": "Example Consulting",
-      "CompanyID": 0,
+      "CompanyID": 1,
       "Stage": "In Progress",
       "ProjectManager": "Alex Demo",
       "ExtraFields": null
@@ -26,7 +26,7 @@
       "Active": true,
       "Customer": "Example Orchard Inc",
       "Company": "Example Consulting",
-      "CompanyID": 0,
+      "CompanyID": 1,
       "Stage": "In Progress",
       "ProjectManager": "Alex Demo",
       "ExtraFields": null
@@ -37,7 +37,7 @@
       "Active": true,
       "Customer": "",
       "Company": "Example Consulting",
-      "CompanyID": 0,
+      "CompanyID": 1,
       "Stage": "In Progress",
       "ProjectManager": "Alex Demo",
       "ExtraFields": null
@@ -48,7 +48,7 @@
       "Active": true,
       "Customer": "Example River Co",
       "Company": "Wildflower Labs",
-      "CompanyID": 0,
+      "CompanyID": 2,
       "Stage": "In Progress",
       "ProjectManager": "Alex Demo",
       "ExtraFields": null
@@ -61,7 +61,7 @@
       "Project": "Lighthouse Portal",
       "ProjectID": 1,
       "Company": "Example Consulting",
-      "CompanyID": 0,
+      "CompanyID": 1,
       "Stage": "In Progress",
       "Active": true
     },
@@ -71,7 +71,7 @@
       "Project": "Lighthouse Portal",
       "ProjectID": 1,
       "Company": "Example Consulting",
-      "CompanyID": 0,
+      "CompanyID": 1,
       "Stage": "In Progress",
       "Active": true
     },
@@ -81,7 +81,7 @@
       "Project": "Lighthouse Portal",
       "ProjectID": 1,
       "Company": "Example Consulting",
-      "CompanyID": 0,
+      "CompanyID": 1,
       "Stage": "In Progress",
       "Active": true
     },
@@ -91,7 +91,7 @@
       "Project": "Orchard Mobile App",
       "ProjectID": 2,
       "Company": "Example Consulting",
-      "CompanyID": 0,
+      "CompanyID": 1,
       "Stage": "In Progress",
       "Active": true
     },
@@ -101,7 +101,7 @@
       "Project": "Orchard Mobile App",
       "ProjectID": 2,
       "Company": "Example Consulting",
-      "CompanyID": 0,
+      "CompanyID": 1,
       "Stage": "In Progress",
       "Active": true
     },
@@ -111,7 +111,7 @@
       "Project": "Internal",
       "ProjectID": 3,
       "Company": "Example Consulting",
-      "CompanyID": 0,
+      "CompanyID": 1,
       "Stage": "In Progress",
       "Active": true
     },
@@ -121,7 +121,7 @@
       "Project": "Internal",
       "ProjectID": 3,
       "Company": "Example Consulting",
-      "CompanyID": 0,
+      "CompanyID": 1,
       "Stage": "In Progress",
       "Active": true
     },
@@ -131,7 +131,7 @@
       "Project": "Riverbank Data Migration",
       "ProjectID": 4,
       "Company": "Wildflower Labs",
-      "CompanyID": 0,
+      "CompanyID": 2,
       "Stage": "In Progress",
       "Active": true
     }

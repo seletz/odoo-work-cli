@@ -1,0 +1,1 @@
+Error: unmapped categories "Category B", "scratch-repo"; nothing was written: add a [[mapping]] with category and project or project_id (task or task_id optional) for each to the configuration

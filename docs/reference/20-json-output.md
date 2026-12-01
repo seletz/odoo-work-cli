@@ -126,6 +126,17 @@ With `--totals` the output is `{"days": [...], "total": {...}}`. `total` has
 `attended_hours`, `booked_hours`, `unbooked_hours`, the matching `..._minutes`
 and `overbooked` for all days together.
 
+### doctor
+
+```console
+$ odoo-work-cli doctor --json
+--8<-- "docs/assets/cli/doctor-json.txt"
+```
+
+The fake backend needs no secrets, so `secrets` is empty. With Odoo it has one
+object per secret; see the fields below and the
+[table form](../how-to/87-1password-prompts.md#check-before-you-start).
+
 ### Other objects
 
 | Object | Fields |

@@ -1,0 +1,3 @@
+url = "https://odoo.example.invalid"
+database = "odoo"
+username = "alex.demo@example.invalid"

@@ -40,6 +40,19 @@ odoo-work-cli clock list --date 2026-01-07 --json
 odoo-work-cli tui
 ```
 
+`doctor` needs no secret here and reports both groups as ready; for a report
+with real sources see [1Password prompts](87-1password-prompts.md#check-before-you-start).
+
+```console
+$ odoo-work-cli doctor
+--8<-- "docs/assets/cli/doctor.txt"
+```
+
+```console
+$ odoo-work-cli doctor --json
+--8<-- "docs/assets/cli/doctor-json.txt"
+```
+
 To try aliases:
 
 ```sh

@@ -74,13 +74,14 @@ configured nowhere is `config`. Nothing reaches Odoo half-configured.
 
 | Command | Needs |
 | --- | --- |
-| `projects`, `tasks`, `entries`, `entries add`, `entries update`, `entries delete`, `timesheets`, `day`, `fields`, `whoami` | `api` |
+| `projects`, `tasks`, `entries`, `entries add`, `entries update`, `entries delete`, `entries import`, `timesheets`, `day`, `fields`, `whoami` | `api` |
 | `clock status`, `clock list`, `clock add`, `clock edit` | `api` |
 | `clock in`, `clock out` | `api`, `web` |
 | `clock in --at`, `clock out --at` | `api` (XML-RPC write, no web session) |
 | `tui` | `api`; `web` is resolved when configured but not required (only the clock toggle uses it) |
 | `mcp` | `api` and `web`, resolved once per server; each tool call checks what its command needs |
 | `doctor` | none: it reports every secret, see below |
+| `entries import --emit-batch` | none (offline) |
 | `config`, `llm`, `completion`, `mcp print` | none (offline) |
 
 `odoo-work-cli doctor` shows, per secret, whether it has a value and where it

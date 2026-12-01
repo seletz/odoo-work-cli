@@ -1,0 +1,13 @@
+[[mapping]]
+category = "Category A"
+project_id = 1
+task_id = 12
+
+[[mapping]]
+category = "Category B"
+project_id = 2
+task_id = 22
+
+[[mapping]]
+category = "scratch-repo"
+project_id = 3
