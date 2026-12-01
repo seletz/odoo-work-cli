@@ -8,6 +8,8 @@ release. See [Releases and docs](explanation/50-releases-and-docs.md).
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-01
+
 ### Added
 
 - `whoami` lists the user's employee records (ID, name, company), marks the
