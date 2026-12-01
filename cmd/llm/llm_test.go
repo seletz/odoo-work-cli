@@ -36,7 +36,7 @@ func TestGuide_ListsFieldsOfEverySchema(t *testing.T) {
 	}
 	for _, name := range []string{
 		output.SchemaProject, output.SchemaTask, output.SchemaEntry, output.SchemaUser,
-		output.SchemaAttendance, output.SchemaClockStatus, output.SchemaAttendanceEdit,
+		output.SchemaAttendance, output.SchemaClockStatus, output.SchemaAttendanceEdit, output.SchemaDay,
 	} {
 		if !strings.Contains(g, "`"+name+"`") {
 			t.Errorf("guide does not describe schema %q", name)

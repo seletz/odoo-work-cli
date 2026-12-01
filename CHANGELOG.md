@@ -8,6 +8,14 @@ release. See [Releases and docs](explanation/50-releases-and-docs.md).
 
 ## [Unreleased]
 
+### Added
+
+- `odoo-work-cli day [--date D | --since D [--until D]]`: attendance periods,
+  timesheet entries grouped by project and task, and the totals attended,
+  booked and unbooked (attended minus booked) of a day, or of every day of a
+  range, as a table or with `--json` (#121).
+- MCP read tool `day`, also served with `--read-only` (#121).
+
 ## [0.9.1] - 2026-11-10
 
 ### Fixed

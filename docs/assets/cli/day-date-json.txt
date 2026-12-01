@@ -1,0 +1,105 @@
+{
+  "date": "2026-04-08",
+  "periods": [
+    {
+      "id": 4606,
+      "employee_id": 7,
+      "employee": "Alex Demo",
+      "check_in": "2026-04-08T08:30:00+02:00",
+      "check_out": "2026-04-08T12:00:00+02:00",
+      "running": false,
+      "worked_hours": 3.5,
+      "worked_minutes": 210
+    },
+    {
+      "id": 4607,
+      "employee_id": 7,
+      "employee": "Alex Demo",
+      "check_in": "2026-04-08T12:30:00+02:00",
+      "check_out": "2026-04-08T17:00:00+02:00",
+      "running": false,
+      "worked_hours": 4.5,
+      "worked_minutes": 270
+    }
+  ],
+  "groups": [
+    {
+      "project_id": 3,
+      "project": "Internal",
+      "task_id": 32,
+      "task": "Training",
+      "hours": 1.5,
+      "minutes": 90,
+      "entries": [
+        {
+          "id": 4016,
+          "date": "2026-04-08",
+          "project_id": 3,
+          "project": "Internal",
+          "task_id": 32,
+          "task": "Training",
+          "description": "Accessibility workshop",
+          "hours": 1.5,
+          "minutes": 90,
+          "employee": "Alex Demo",
+          "status": "draft",
+          "company": "Example Consulting"
+        }
+      ]
+    },
+    {
+      "project_id": 1,
+      "project": "Lighthouse Portal",
+      "task_id": 12,
+      "task": "Frontend",
+      "hours": 4,
+      "minutes": 240,
+      "entries": [
+        {
+          "id": 4014,
+          "date": "2026-04-08",
+          "project_id": 1,
+          "project": "Lighthouse Portal",
+          "task_id": 12,
+          "task": "Frontend",
+          "description": "Result list layout",
+          "hours": 4,
+          "minutes": 240,
+          "employee": "Alex Demo",
+          "status": "draft",
+          "company": "Example Consulting"
+        }
+      ]
+    },
+    {
+      "project_id": 2,
+      "project": "Orchard Mobile App",
+      "task_id": 22,
+      "task": "Support",
+      "hours": 2.5,
+      "minutes": 150,
+      "entries": [
+        {
+          "id": 4015,
+          "date": "2026-04-08",
+          "project_id": 2,
+          "project": "Orchard Mobile App",
+          "task_id": 22,
+          "task": "Support",
+          "description": "Crash report on login",
+          "hours": 2.5,
+          "minutes": 150,
+          "employee": "Alex Demo",
+          "status": "draft",
+          "company": "Example Consulting"
+        }
+      ]
+    }
+  ],
+  "attended_hours": 8,
+  "attended_minutes": 480,
+  "booked_hours": 8,
+  "booked_minutes": 480,
+  "unbooked_hours": 0,
+  "unbooked_minutes": 0
+}

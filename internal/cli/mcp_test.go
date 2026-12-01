@@ -92,7 +92,7 @@ func fakeSession(t *testing.T, readOnly bool) *mcpSession {
 }
 
 var (
-	readTools  = []string{"whoami", "projects", "tasks", "entries", "timesheets", "clock_status", "clock_list"}
+	readTools  = []string{"whoami", "projects", "tasks", "entries", "timesheets", "clock_status", "clock_list", "day"}
 	writeTools = []string{"entries_add", "entries_update", "entries_delete", "clock_in", "clock_out", "clock_add", "clock_edit"}
 )
 
@@ -272,6 +272,8 @@ func TestMCPEveryTool(t *testing.T) {
 		{"clock_add", map[string]any{"date": "2026-01-09", "in": "08:00", "out": "12:00"}},
 		{"clock_edit", map[string]any{"date": "2026-01-12", "in": "09:00", "out": "17:00", "create_only": true}},
 		{"clock_list", map[string]any{"week": "2026-W03"}},
+		{"day", map[string]any{"date": "2026-01-09"}},
+		{"day", map[string]any{"since": "2026-01-05", "until": "2026-01-09"}},
 		{"entries_delete", map[string]any{"id": created.ID}},
 	}
 	for _, c := range calls {

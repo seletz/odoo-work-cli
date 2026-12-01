@@ -41,6 +41,42 @@ $ odoo-work-cli timesheets --week 2026-W15
 `--project` and `--task` match a part of the name, ignoring case. `--status`
 is Odoo's validation status (`draft`, `validated`).
 
+## Check a day before and after booking
+
+`day` shows one day in one call: the attendance, what is booked per project
+and task, and the time that is still unbooked.
+
+```sh
+odoo-work-cli day                        # today
+odoo-work-cli day --date 2026-04-08
+```
+
+1. **Before booking**, look at *Unbooked* and at the entries that are already
+   there, so you don't book something twice.
+2. **Book** the missing time with `entries add` (add `--dry-run` to preview).
+3. **After booking**, run `day` again. *Unbooked* is attended minus booked
+   time: `0:00` means everything is booked, a negative value means more is
+   booked than attended (a double booking, or attendance that is missing).
+
+```console
+$ odoo-work-cli day --date 2026-04-08
+--8<-- "docs/assets/cli/day-date.txt"
+```
+
+A range prints one block per day, also for days without records, which shows
+forgotten days:
+
+```sh
+odoo-work-cli day --since 2026-04-07 --until 2026-04-08
+odoo-work-cli day --since 2026-04-07            # until today
+```
+
+*Attended* is counted like [`clock status`](30-clock-in-out.md): Odoo's
+worked hours, which exclude the lunch break, plus the time until now of a
+running record. See [The attendance model](../explanation/attendance-model.md).
+With `--json` a single day is an object and `--since` gives an array; see
+[JSON output](../reference/20-json-output.md#day).
+
 ## Change an entry
 
 Only the flags you pass are sent:

@@ -39,6 +39,8 @@ output.
 | `projects` | array of projects | `project.schema.json` |
 | `tasks [project-id]` | array of tasks | `task.schema.json` |
 | `entries`, `timesheets` | array of entries | `entry.schema.json` |
+| `day` | one day summary | `day.schema.json` |
+| `day --since` (`--until`) | array of day summaries, oldest first | `day.schema.json` |
 | `entries add` / `update ID` | the created / updated entry | `entry.schema.json` |
 | `entries delete ID` | the entry as it was before deletion | `entry.schema.json` |
 | `entries add` / `update` with `--dry-run` | the entry that would be written, plus `dry_run` and `duplicates` | `entry_dry_run.schema.json` |
@@ -88,6 +90,18 @@ $ odoo-work-cli clock list --date 2026-04-08 --json
 ```
 
 `running` is `true` and `check_out` `null` while the record is open.
+
+### day
+
+```console
+$ odoo-work-cli day --date 2026-04-08 --json
+--8<-- "docs/assets/cli/day-date-json.txt"
+```
+
+`periods` are [attendance](#attendance) objects and `entries` are
+[entry](#entry) objects. `attended_hours` counts a running period until now,
+although its own `worked_hours` is `0`. `unbooked_hours` is attended minus
+booked and negative when more is booked than attended.
 
 ### Other objects
 

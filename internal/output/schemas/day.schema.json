@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "day.schema.json",
+  "title": "Day summary (day; an array of these with --since/--until)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["date", "periods", "groups", "attended_hours", "attended_minutes", "booked_hours", "booked_minutes", "unbooked_hours", "unbooked_minutes"],
+  "properties": {
+    "date": { "$ref": "defs.schema.json#/$defs/date" },
+    "periods": { "type": "array", "items": { "$ref": "attendance.schema.json" }, "description": "attendance records of the day, oldest first" },
+    "groups": {
+      "type": "array",
+      "description": "timesheet entries by project and task, each with project_id, project, task_id, task, the subtotal in hours and minutes, and entries",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["project_id", "project", "task_id", "task", "hours", "minutes", "entries"],
+        "properties": {
+          "project_id": { "$ref": "defs.schema.json#/$defs/optional_id" },
+          "project": { "$ref": "defs.schema.json#/$defs/optional_string" },
+          "task_id": { "$ref": "defs.schema.json#/$defs/optional_id" },
+          "task": { "$ref": "defs.schema.json#/$defs/optional_string" },
+          "hours": { "$ref": "defs.schema.json#/$defs/hours" },
+          "minutes": { "$ref": "defs.schema.json#/$defs/minutes" },
+          "entries": { "type": "array", "items": { "$ref": "entry.schema.json" } }
+        }
+      }
+    },
+    "attended_hours": { "$ref": "defs.schema.json#/$defs/hours", "description": "worked hours of the periods; a running one counts until now" },
+    "attended_minutes": { "$ref": "defs.schema.json#/$defs/minutes" },
+    "booked_hours": { "$ref": "defs.schema.json#/$defs/hours", "description": "sum of the timesheet entries" },
+    "booked_minutes": { "$ref": "defs.schema.json#/$defs/minutes" },
+    "unbooked_hours": { "type": "number", "description": "attended_hours minus booked_hours; negative when more is booked than attended" },
+    "unbooked_minutes": { "type": "integer", "description": "attended_minutes minus booked_minutes" }
+  }
+}
