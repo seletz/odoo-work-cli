@@ -1,6 +1,7 @@
 package odoo
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
@@ -61,6 +62,14 @@ type attendanceWriteMock struct {
 	attSearch  []string
 	createResp string
 	writeResp  string
+	// userResp answers the res.users search_read ("" is no record) and
+	// employeeResp the hr.employee one ("" is employeeResponse, ID 7).
+	userResp     string
+	employeeResp string
+
+	userReads      int
+	employeeReads  int
+	attQueryBodies []string
 
 	createBody string
 	writeBody  string
@@ -80,8 +89,12 @@ func (m *attendanceWriteMock) server() *httptest.Server {
 			_, _ = fmt.Fprint(w, authenticateResponse)
 		case "/xmlrpc/2/object":
 			switch {
+			case strings.Contains(body, "<string>res.users</string>"):
+				m.userReads++
+				_, _ = fmt.Fprint(w, cmp.Or(m.userResp, emptyArrayResponse))
 			case strings.Contains(body, "<string>hr.employee</string>"):
-				_, _ = fmt.Fprint(w, employeeResponse)
+				m.employeeReads++
+				_, _ = fmt.Fprint(w, cmp.Or(m.employeeResp, employeeResponse))
 			case strings.Contains(body, "<string>hr.attendance</string>"):
 				switch {
 				case strings.Contains(body, "<string>create</string>"):
@@ -101,6 +114,7 @@ func (m *attendanceWriteMock) server() *httptest.Server {
 					}
 					_, _ = fmt.Fprint(w, m.writeResp)
 				case strings.Contains(body, "<string>search_read</string>"):
+					m.attQueryBodies = append(m.attQueryBodies, body)
 					if len(m.attSearch) == 0 {
 						m.t.Error("unexpected hr.attendance search_read call")
 						_, _ = fmt.Fprint(w, emptyArrayResponse)

@@ -2,6 +2,18 @@ package odoo
 
 import "time"
 
+// UserEmployee is an hr.employee record linked to the user.
+type UserEmployee struct {
+	ID      int64
+	Name    string
+	Company string
+	// Used marks the record attendance commands act on.
+	Used bool
+	// WebController marks res.users.employee_id, the record Odoo's
+	// attendance button (the systray controller) acts on.
+	WebController bool
+}
+
 // UserInfo holds identity information for the current Odoo user.
 type UserInfo struct {
 	ID      int64
@@ -9,6 +21,10 @@ type UserInfo struct {
 	Login   string
 	Email   string
 	Company string
+	// Employees are the hr.employee records linked to the user.
+	Employees []UserEmployee `json:"-"`
+	// EmployeeError says why Employees could not be read.
+	EmployeeError string `json:"-"`
 }
 
 // ProjectInfo holds summary information for an Odoo project.

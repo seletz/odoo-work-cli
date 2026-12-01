@@ -68,7 +68,7 @@ func mcpTools() []mcp.Tool {
 	}
 	return []mcp.Tool{
 		read(mcp.Tool{Name: "whoami", Title: "Current Odoo user", Command: []string{"whoami"},
-			Description: "The Odoo user the server acts as: id, name, login, email, company. Same JSON as `odoo-work-cli whoami --json`."}),
+			Description: "The Odoo user the server acts as: id, name, login, email, company, and its employee records (used: attendance acts on it; web_controller: Odoo's attendance button does) with a warning when they are ambiguous. Same JSON as `odoo-work-cli whoami --json`."}),
 		read(mcp.Tool{Name: "projects", Title: "List projects", Command: []string{"projects"}, Units: []string{""},
 			Description: "Projects (with the configured filters), with id, name, customer, company, stage. Use search to find the project ID to book on. Same JSON as `odoo-work-cli projects --json`." + pagingNote,
 			Params: []mcp.Param{pCursor,

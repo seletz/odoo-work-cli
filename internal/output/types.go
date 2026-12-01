@@ -122,6 +122,21 @@ type User struct {
 	Login   string  `json:"login"`
 	Email   *string `json:"email"`
 	Company *string `json:"company"`
+	// Employees are the employee records linked to the user.
+	Employees []Employee `json:"employees"`
+	// Warning is set when attendance may act on another record than expected.
+	Warning *string `json:"warning"`
+}
+
+// Employee is an employee record of the user as printed by whoami.
+type Employee struct {
+	ID      int64   `json:"id"`
+	Name    string  `json:"name"`
+	Company *string `json:"company"`
+	// Used: attendance commands act on this record.
+	Used bool `json:"used"`
+	// WebController: Odoo's attendance button acts on this record.
+	WebController bool `json:"web_controller"`
 }
 
 // Attendance is an attendance record as printed by clock in/out/edit
@@ -236,12 +251,21 @@ func NewEntries(es []odoo.TimesheetEntry) []Entry {
 
 // NewUser converts an odoo.UserInfo.
 func NewUser(u odoo.UserInfo) User {
+	employees := make([]Employee, 0, len(u.Employees))
+	for _, e := range u.Employees {
+		employees = append(employees, Employee{
+			ID: e.ID, Name: e.Name, Company: optString(e.Company),
+			Used: e.Used, WebController: e.WebController,
+		})
+	}
 	return User{
-		ID:      u.ID,
-		Name:    u.Name,
-		Login:   u.Login,
-		Email:   optString(u.Email),
-		Company: optString(u.Company),
+		ID:        u.ID,
+		Name:      u.Name,
+		Login:     u.Login,
+		Email:     optString(u.Email),
+		Company:   optString(u.Company),
+		Employees: employees,
+		Warning:   optString(u.EmployeeWarning()),
 	}
 }
 
