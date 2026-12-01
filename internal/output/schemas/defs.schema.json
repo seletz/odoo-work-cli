@@ -10,6 +10,16 @@
     "datetime": { "type": "string", "format": "date-time" },
     "optional_datetime": { "type": ["string", "null"], "format": "date-time" },
     "hours": { "type": "number", "minimum": 0 },
-    "minutes": { "type": "integer", "minimum": 0 }
+    "minutes": { "type": "integer", "minimum": 0 },
+    "resolved_by": {
+      "type": "object",
+      "description": "entries add/update only: how the referred project and task became IDs; null for one that was not referred to",
+      "additionalProperties": false,
+      "required": ["project", "task"],
+      "properties": {
+        "project": { "enum": ["id", "alias", "exact", "substring", null] },
+        "task": { "enum": ["id", "alias", "exact", "substring", null] }
+      }
+    }
   }
 }

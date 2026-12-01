@@ -58,6 +58,8 @@ type ErrorBody struct {
 	Kind apperr.Kind `json:"kind"`
 	// Message is the human-readable message; not stable.
 	Message string `json:"message"`
+	// Candidates lists the records of an ambiguous name (kind ambiguous).
+	Candidates []apperr.Candidate `json:"candidates,omitempty"`
 }
 
 // ErrorEnvelope is the single JSON object printed on failure:
@@ -74,7 +76,8 @@ type ErrorEnvelope struct {
 // :param err: the error to render
 func WriteError(w io.Writer, f Format, err error) {
 	_ = encoder(w, f).Encode(ErrorEnvelope{Error: ErrorBody{
-		Kind:    apperr.KindOf(err),
-		Message: err.Error(),
+		Kind:       apperr.KindOf(err),
+		Message:    err.Error(),
+		Candidates: apperr.CandidatesOf(err),
 	}})
 }

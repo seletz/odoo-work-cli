@@ -21,8 +21,8 @@ the configuration restrict the list; its extra_fields add columns (and
 the extra_fields object of the JSON output).
 
 --search TEXT keeps the projects whose name or customer contains TEXT,
-ignoring case. The ID column is what entries add --project-id and the
-argument of tasks take.`,
+ignoring case. The ID column is what entries add --project and
+tasks --project take (they accept a name, too).`,
 		Example: `  # All projects
   odoo-work-cli projects
 

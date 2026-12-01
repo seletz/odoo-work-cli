@@ -24,6 +24,7 @@ func TestCommandSecretNeeds(t *testing.T) {
 		want config.Needs
 	}{
 		{[]string{"whoami", "--json"}, config.NeedAPI},
+		{[]string{"day", "--json"}, config.NeedAPI},
 		{[]string{"projects", "--json"}, config.NeedAPI},
 		{[]string{"tasks", "--json"}, config.NeedAPI},
 		{[]string{"entries", "--json"}, config.NeedAPI},

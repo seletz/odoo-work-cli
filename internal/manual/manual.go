@@ -403,6 +403,7 @@ var KindHelp = map[apperr.Kind]string{
 	apperr.KindAuth:          "Authentication failed: wrong API key or login password, TOTP rejected.",
 	apperr.KindAccessDenied:  "Odoo's access rules forbid the operation, e.g. attendance writes without the Attendance Officer right.",
 	apperr.KindNotFound:      "The record does not exist or is not visible.",
+	apperr.KindAmbiguous:     "A project or task name matches several records; the JSON error lists them as candidates, with their company.",
 	apperr.KindValidation:    "Invalid input: unknown flag, bad argument, malformed date, time or hours, a time in the future, an unknown project.",
 	apperr.KindConflict:      "The request contradicts the current state, e.g. clock in while clocked in, or an overlapping attendance record.",
 	apperr.KindNetwork:       "Odoo cannot be reached: DNS, connection refused, timeout, TLS.",

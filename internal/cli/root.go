@@ -12,6 +12,7 @@ import (
 
 	"github.com/seletz/odoo-work-cli/cmd/clock"
 	configcmd "github.com/seletz/odoo-work-cli/cmd/config"
+	daycmd "github.com/seletz/odoo-work-cli/cmd/day"
 	"github.com/seletz/odoo-work-cli/cmd/entries"
 	"github.com/seletz/odoo-work-cli/cmd/fields"
 	"github.com/seletz/odoo-work-cli/cmd/llm"
@@ -245,6 +246,7 @@ with made-up data; nothing leaves the machine.`,
 	rootCmd.AddCommand(tui.CMD(deps))
 	rootCmd.AddCommand(entries.CMD(deps))
 	rootCmd.AddCommand(clock.CMD(deps))
+	rootCmd.AddCommand(daycmd.CMD(deps))
 	rootCmd.AddCommand(llm.CMD())
 	rootCmd.AddCommand(mcpCMD(mcpStages, &cfgFile, &backend))
 	documentCompletion(rootCmd)

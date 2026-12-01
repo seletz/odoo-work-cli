@@ -70,6 +70,7 @@ scripts/release.sh            # Interactive semver release script
 - `timesheets --week` — weekly summary
 - `entries` (+ `add`, `update`, `delete`) — timesheet entries with `--week/--date/--project/--task/--status` filters
 - `clock in|out|status` — attendance clock in/out and daily status
+- `day [--date | --since/--until]` — per-day summary: attendance, entries by project/task, unbooked hours
 - `tui --week` — interactive weekly grid view
 - `whoami`, `fields <model>`, `config [--merged]`, `config install`
 

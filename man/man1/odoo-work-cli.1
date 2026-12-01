@@ -34,6 +34,9 @@ with made\-up data; nothing leaves the machine.
 .SH COMMANDS
 .SS Timesheets
 .TP
+\fBodoo\-work\-cli\-day\fR(1)
+Summarize a day: attendance, timesheets and the unbooked time.
+.TP
 \fBodoo\-work\-cli\-entries\fR(1)
 List individual timesheet entries with full detail.
 .TP
@@ -198,6 +201,9 @@ Odoo's access rules forbid the operation, e.g. attendance writes without the Att
 .TP
 \fBnot_found\fR
 The record does not exist or is not visible.
+.TP
+\fBambiguous\fR
+A project or task name matches several records; the JSON error lists them as candidates, with their company.
 .TP
 \fBvalidation\fR
 Invalid input: unknown flag, bad argument, malformed date, time or hours, a time in the future, an unknown project.

@@ -55,7 +55,7 @@ func findOverlaps(records []odoo.AttendanceRecord, in, out time.Time) []odoo.Att
 // formatSpan renders a check-in/check-out span; a check-out on a later day
 // carries its date (as in clock list).
 func formatSpan(in, out time.Time) string {
-	return in.Local().Format(dayTimeLayout) + " - " + formatCheckOut(&odoo.AttendanceRecord{CheckIn: in, CheckOut: &out})
+	return in.Local().Format(dayTimeLayout) + " - " + FormatCheckOut(&odoo.AttendanceRecord{CheckIn: in, CheckOut: &out})
 }
 
 // overlapConflict is the error for clock add when the new span overlaps

@@ -21,4 +21,6 @@ const (
 	SchemaAttendanceEdit = "attendance_edit"
 	SchemaError          = "error"
 	SchemaDoctor         = "doctor"
+	SchemaDay            = "day"
+	SchemaDayTotals      = "day_totals"
 )

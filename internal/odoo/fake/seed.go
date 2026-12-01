@@ -8,8 +8,9 @@ import (
 )
 
 const (
-	fakeCompany = "Example Co fake"
-	fakeUser    = "Fake User"
+	fakeCompanyID = 1
+	fakeCompany   = "Example Co fake"
+	fakeUser      = "Fake User"
 )
 
 // Seed returns a fresh fake database. All names are made up. Timesheet
@@ -27,15 +28,15 @@ func Seed(now time.Time) *State {
 			Email: "fake.user@example.invalid", Company: fakeCompany,
 		},
 		Projects: []odoo.ProjectInfo{
-			{ID: 1, Name: "Demo Project Alpha", Active: true, Customer: "Example Customer A", Company: fakeCompany, Stage: "In Progress", ProjectManager: fakeUser},
-			{ID: 2, Name: "Demo Project Beta", Active: true, Customer: "Example Customer B", Company: fakeCompany, Stage: "In Progress", ProjectManager: fakeUser},
-			{ID: 3, Name: "Internal (fake)", Active: true, Company: fakeCompany, Stage: "In Progress", ProjectManager: fakeUser},
+			{ID: 1, Name: "Demo Project Alpha", Active: true, Customer: "Example Customer A", Company: fakeCompany, CompanyID: fakeCompanyID, Stage: "In Progress", ProjectManager: fakeUser},
+			{ID: 2, Name: "Demo Project Beta", Active: true, Customer: "Example Customer B", Company: fakeCompany, CompanyID: fakeCompanyID, Stage: "In Progress", ProjectManager: fakeUser},
+			{ID: 3, Name: "Internal (fake)", Active: true, Company: fakeCompany, CompanyID: fakeCompanyID, Stage: "In Progress", ProjectManager: fakeUser},
 		},
 		Tasks: []odoo.TaskInfo{
-			{ID: 11, Name: "Alpha: Design", Project: "Demo Project Alpha", ProjectID: 1, Company: fakeCompany, Stage: "In Progress", Active: true},
-			{ID: 12, Name: "Alpha: Implementation", Project: "Demo Project Alpha", ProjectID: 1, Company: fakeCompany, Stage: "In Progress", Active: true},
-			{ID: 21, Name: "Beta: Support", Project: "Demo Project Beta", ProjectID: 2, Company: fakeCompany, Stage: "In Progress", Active: true},
-			{ID: 31, Name: "Meetings", Project: "Internal (fake)", ProjectID: 3, Company: fakeCompany, Stage: "In Progress", Active: true},
+			{ID: 11, Name: "Alpha: Design", Project: "Demo Project Alpha", ProjectID: 1, Company: fakeCompany, CompanyID: fakeCompanyID, Stage: "In Progress", Active: true},
+			{ID: 12, Name: "Alpha: Implementation", Project: "Demo Project Alpha", ProjectID: 1, Company: fakeCompany, CompanyID: fakeCompanyID, Stage: "In Progress", Active: true},
+			{ID: 21, Name: "Beta: Support", Project: "Demo Project Beta", ProjectID: 2, Company: fakeCompany, CompanyID: fakeCompanyID, Stage: "In Progress", Active: true},
+			{ID: 31, Name: "Meetings", Project: "Internal (fake)", ProjectID: 3, Company: fakeCompany, CompanyID: fakeCompanyID, Stage: "In Progress", Active: true},
 		},
 	}
 
