@@ -126,22 +126,24 @@ Say once where each category is booked, in a
 [config file](../reference/40-configuration.md#mapping):
 
 ```toml
-[[mapping]]
-category = "Category A"
-project_id = 1
-task_id = 13
-
-[[mapping]]
-category = "Category B"
-project_id = 2
+--8<-- "internal/docsgen/fixtures/mapping.toml"
 ```
 
 ### Preview and book
 
 ```sh
-total-recall stats --worktime --since 2026-04-10 --until 2026-04-10 --json > worktime.json
+total-recall stats --worktime --since 2026-04-08 --until 2026-04-08 --json > worktime.json
 odoo-work-cli entries import --worktime worktime.json --dry-run
 odoo-work-cli entries import --worktime worktime.json
+```
+
+For a day with 8:00 of attendance and nothing booked yet, the dry run is
+(on the [fake backend](70-test-without-odoo.md) add `--config` with the
+mapping file):
+
+```console
+$ odoo-work-cli entries import --worktime worktime.json --dry-run
+--8<-- "docs/assets/cli/import-dry-run.txt"
 ```
 
 `--worktime -` reads the JSON from standard input. If the report covers
@@ -158,7 +160,13 @@ Each category of a day becomes one entry:
 
 Categories without time are skipped. If a category with time has no mapping,
 nothing is written and the error lists **every** unmapped category; add the
-mappings and run again. The category name must match exactly.
+mappings and run again. The category name must match exactly. With only
+`Category A` mapped:
+
+```console
+$ odoo-work-cli entries import --worktime worktime.json --dry-run
+--8<-- "docs/assets/cli/import-unmapped.txt"
+```
 
 From here the import is a batch like any other: the same checks, dry run with
 possible duplicates, `--all-or-nothing` and JSON output as above. Line numbers
@@ -173,11 +181,7 @@ A project without a `[worktime]` rule in total-recall is its own category,
 named like the project; the report lists it under `uncategorized`. Its time is
 mapped and booked like any other, but it may be something you did not mean to
 book, or a rule that is missing. So every import warns, before anything is
-written:
-
-```text
-Warning: uncategorized in total-recall (no [worktime] rule): 2026-04-10  1:30  scratch-repo  "scratch-repo: Try the parser" (booked by line 3)
-```
+written, as in the first line of the [dry run above](#preview-and-book).
 
 `(NOT booked)` marks time that no line books, for example because it rounds to
 zero. The warning is no error. With `--json` it is in `uncategorized`, with
@@ -190,12 +194,14 @@ bound. Print the batch instead of booking it, add lines, then book the file:
 
 ```sh
 odoo-work-cli entries import --worktime worktime.json --emit-batch > day.jsonl
-echo '{"date":"2026-04-10","project_id":1,"hours":"0:30","description":"Planning meeting"}' >> day.jsonl
+echo '{"date":"2026-04-08","project_id":3,"task_id":31,"hours":"1:00","description":"Planning meeting"}' >> day.jsonl
 odoo-work-cli entries add --file day.jsonl --dry-run
 odoo-work-cli entries add --file day.jsonl
 ```
 
-`--emit-batch` asks neither Odoo nor 1Password.
+`--emit-batch` asks neither Odoo nor 1Password. The whole flow with its
+output, from the secrets check to the closed day, is in
+[Close a day as an agent](27-close-a-day.md).
 
 ## Agents
 

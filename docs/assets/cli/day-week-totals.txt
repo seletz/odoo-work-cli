@@ -1,0 +1,73 @@
+Monday 2026-03-30
+
+Attendance:
+  Check In         Check Out        Duration
+  08:30            16:45            8:15
+
+Timesheets:
+  1:30  Internal / Meetings
+        1:30  #4002  Sprint planning
+  4:00  Lighthouse Portal / Backend API
+        4:00  #4001  Pagination for the search endpoint
+  2:30  Orchard Mobile App / Support
+        2:30  #4003  Ticket triage
+
+Attended:    8:15
+Booked:      8:00
+Unbooked:    0:15
+
+Tuesday 2026-03-31
+
+Attendance:
+  Check In         Check Out        Duration
+  08:15            16:30            8:15
+
+Timesheets:
+  5:00  Lighthouse Portal / Frontend
+        5:00  #4004  Filter sidebar
+  3:00  Riverbank Data Migration / Data mapping
+        3:00  #4005  Map legacy customer fields
+
+Attended:    8:15
+Booked:      8:00
+Unbooked:    0:15
+
+Wednesday 2026-04-01
+
+Attendance:
+  Check In         Check Out        Duration
+  08:20            16:20            8:00
+
+Timesheets:
+  1:30  Lighthouse Portal / Code review
+        1:30  #4007  Review search endpoint
+  2:00  Orchard Mobile App / Release 2.4
+        2:00  #4006  Release notes
+  4:30  Riverbank Data Migration / Data mapping
+        4:30  #4008  Map legacy order fields
+
+Attended:    8:00
+Booked:      8:00
+Unbooked:    0:00
+
+Thursday 2026-04-02
+
+Attendance:
+  Check In         Check Out        Duration
+  08:00            15:00            7:00
+
+Timesheets:
+  1:00  Internal / Meetings
+        1:00  #4010  Retro
+  6:00  Lighthouse Portal / Backend API
+        6:00  #4009  Rate limiting
+
+Attended:    7:00
+Booked:      7:00
+Unbooked:    0:00
+
+Total 2026-03-30 to 2026-04-05
+
+Attended:   31:30
+Booked:     31:00
+Unbooked:    0:30

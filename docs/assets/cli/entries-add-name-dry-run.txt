@@ -1,0 +1,6 @@
+Dry run: would create this entry; nothing was written.
+  Date:        2026-04-09
+  Project:     Lighthouse Portal (1), by substring
+  Task:        Code review (13), by substring
+  Hours:       0:30
+  Description: Review ranking

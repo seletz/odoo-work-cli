@@ -123,6 +123,9 @@ var (
 	demoClockIn = "2026-04-09 08:41"
 )
 
+// demoCompanyIDs are the res.company IDs of the demo world.
+var demoCompanyIDs = map[string]int64{demoCompany: 1, demoLabCompany: 2}
+
 // DemoState returns the demo database of the fake backend. It is built
 // from the tables above, so it is the same on every call.
 //
@@ -138,6 +141,7 @@ func DemoState() *fake.State {
 	projects := map[int64]odoo.ProjectInfo{}
 	for _, p := range demoProjects {
 		p.Active, p.Stage, p.ProjectManager = true, "In Progress", DemoUser
+		p.CompanyID = demoCompanyIDs[p.Company]
 		st.Projects = append(st.Projects, p)
 		projects[p.ID] = p
 	}
@@ -145,6 +149,7 @@ func DemoState() *fake.State {
 	for _, t := range demoTasks {
 		p := projects[t.ProjectID]
 		t.Project, t.Company, t.Stage, t.Active = p.Name, p.Company, "In Progress", true
+		t.CompanyID = p.CompanyID
 		st.Tasks = append(st.Tasks, t)
 		tasks[t.ID] = t
 	}

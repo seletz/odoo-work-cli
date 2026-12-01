@@ -10,6 +10,10 @@ and coding agents, and a TUI for the weekly grid.
 ## Features
 
 - **Timesheets:** list, add, update and delete entries; `--dry-run` previews a write
+- **Book by name:** projects and tasks by name, `[aliases]` or ID
+- **A day in one go:** `entries add --file` books many entries after one dry
+  run; `entries import` builds them from
+  [total-recall](https://github.com/seletz/total-recall) working time
 - **Day summary:** attendance, booked and unbooked time of a day or range in
   one call (`day`)
 - **Attendance:** clock in/out, also for non-admin users and with 2FA (TOTP);
@@ -17,7 +21,9 @@ and coding agents, and a TUI for the weekly grid.
 - **TUI:** weekly grid with holidays, colour-coded totals, attendance per day,
   search, inline add/edit, configurable keys
 - **For scripts and agents:** `--json`/`--format jsonl` output with JSON
-  Schemas, stable error kinds, `llm --skill` guide
+  Schemas, stable error kinds, `llm --skill` guide, an MCP server (`mcp`)
+- **Secrets up front:** `doctor` says which secrets resolve, without
+  connecting or printing them; each command asks only for what it needs
 - **Offline:** a built-in fake backend runs every command without Odoo
 
 ## Install

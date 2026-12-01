@@ -1,0 +1,13 @@
+{
+  "backend": "fake",
+  "config_files": [],
+  "op": {
+    "state": "unused",
+    "message": null
+  },
+  "secrets": [],
+  "ready": {
+    "api": true,
+    "web": true
+  }
+}

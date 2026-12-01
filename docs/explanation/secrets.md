@@ -11,7 +11,7 @@ commands you use, because the commands talk to Odoo in two different ways
 
 | Credential | `[op_secrets]` key | Environment variable | Needed for |
 | --- | --- | --- | --- |
-| **API key** | `api-key` | `ODOO_PASSWORD` | everything that reads or writes models: `projects`, `tasks`, `entries`, `timesheets`, `whoami`, `fields`, `clock status`, `clock list`, `clock in/out --at`, `clock edit`, `clock add`, the TUI |
+| **API key** | `api-key` | `ODOO_PASSWORD` | everything that reads or writes models: `projects`, `tasks`, `entries` (all subcommands), `timesheets`, `day`, `whoami`, `fields`, `clock status`, `clock list`, `clock in/out --at`, `clock edit`, `clock add`, the TUI |
 | **Login password** | `password` | `ODOO_WEB_PASSWORD` | `clock in` / `clock out` without `--at` (and ++c++ in the TUI) |
 | **TOTP secret** | `totp_secret` | `ODOO_TOTP_SECRET` | the 2FA step of that login, only if 2FA is enabled |
 

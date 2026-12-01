@@ -32,8 +32,9 @@ An `ambiguous` error also has `candidates`, the records the name matched, as
 `company_id` (the first 25; the message says how many there are). Projects
 of different companies often share a name:
 
-```json
-{"error":{"kind":"ambiguous","message":"project \"intern\" is ambiguous: 2 matches: 1 Intern (Company A), 3 Intern (Company B)","candidates":[{"id":1,"name":"Intern","company":"Company A","company_id":10},{"id":3,"name":"Intern","company":"Company B","company_id":20}]}}
+```console
+$ odoo-work-cli entries add --project or --date 2026-04-09 --hours 1 --description "Review ranking" --dry-run --json
+--8<-- "docs/assets/cli/entries-add-ambiguous.txt"
 ```
 
 Without JSON output, the error goes to stderr as `Error: …`; usage errors add
@@ -41,7 +42,8 @@ the command's usage.
 
 ### Batch details
 
-A batch (`entries add --file` / `--entries`, the MCP tool `entries_add_batch`)
+A batch (`entries add --file` / `--entries`, `entries import`, the MCP tools
+`entries_add_batch` and `entries_import`)
 adds `details` to the envelope: one object per input line concerned, with
 `line` (1-based line, or array element), `message`, and `kind` when the line
 failed. Other errors have no `details`.

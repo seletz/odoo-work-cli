@@ -1,0 +1,6 @@
+Backend:    fake
+Config:     (none)
+1Password:  unused
+
+Ready for api (all Odoo commands):         yes
+Ready for web (clock in/out without --at): yes

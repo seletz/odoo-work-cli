@@ -1,0 +1,43 @@
+{
+  "timezone": "Europe/Berlin",
+  "grid_seconds": 900,
+  "rounding": "up",
+  "rounding_scope": "category",
+  "days": [
+    {
+      "day": "2026-04-08",
+      "categories": [
+        {
+          "category": "Category A",
+          "raw_seconds": 13920,
+          "rounded_seconds": 14400,
+          "projects": [
+            {"project": "project-one", "key": "project-one", "raw_seconds": 13920, "rounded_seconds": 14400}
+          ],
+          "text": "project-one: Result list layout (#31)"
+        },
+        {
+          "category": "Category B",
+          "raw_seconds": 8460,
+          "rounded_seconds": 9000,
+          "projects": [
+            {"project": "project-two", "key": "project-two", "raw_seconds": 8460, "rounded_seconds": 9000}
+          ],
+          "text": "project-two: Crash report on login"
+        },
+        {
+          "category": "scratch-repo",
+          "raw_seconds": 1500,
+          "rounded_seconds": 1800,
+          "projects": [
+            {"project": "scratch-repo", "key": "scratch-repo", "raw_seconds": 1500, "rounded_seconds": 1800}
+          ],
+          "text": "scratch-repo: Try the parser"
+        }
+      ]
+    }
+  ],
+  "uncategorized": [
+    {"project": "scratch-repo", "key": "scratch-repo", "raw_seconds": 1500}
+  ]
+}

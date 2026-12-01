@@ -64,28 +64,28 @@ If nothing matches, the command fails with `not_found`. If several match, it
 fails with `ambiguous` and lists them; nothing is written:
 
 ```console
-$ odoo-work-cli entries add --project demo --hours 1 --description x --json
-{
-  "error": {
-    "kind": "ambiguous",
-    "message": "project \"demo\" is ambiguous: 2 matches: 1 Demo Project Alpha (Example Co fake), 2 Demo Project Beta (Example Co fake)",
-    "candidates": [
-      { "id": 1, "name": "Demo Project Alpha", "company": "Example Co fake", "company_id": 1 },
-      { "id": 2, "name": "Demo Project Beta", "company": "Example Co fake", "company_id": 1 }
-    ]
-  }
-}
+$ odoo-work-cli entries add --project or --date 2026-04-09 --hours 1 --description "Review ranking" --dry-run --json
+--8<-- "docs/assets/cli/entries-add-ambiguous.txt"
 ```
 
-The company tells records with the same name apart.
+A longer part of the name, an ID or an alias resolves it. The company tells
+records with the same name apart.
 
 Names are matched against what `projects` and `tasks` list, so
 [configured filters](#filters) apply. IDs and aliases reach any project.
+
 ### See how a name was resolved { #resolved-by }
 
 Use `--dry-run` to see which project and task a name resolved to. The table
-notes how: `Demo Project Alpha (1), by substring`. With `--json` the result
-of `entries add` and `entries update`, dry run or not (and so of the MCP
+notes how:
+
+```console
+$ odoo-work-cli entries add --project lighthouse --task review --date 2026-04-09 --hours 0:30 --description "Review ranking" --dry-run
+--8<-- "docs/assets/cli/entries-add-name-dry-run.txt"
+```
+
+With `--json` the result of
+`entries add` and `entries update`, dry run or not (and so of the MCP
 tools `entries_add` and `entries_update`), has `resolved_by`:
 
 ```json
@@ -103,9 +103,8 @@ tools `entries_add` and `entries_update`), has `resolved_by`:
 `update --task NAME` uses the entry's project. Without any project or task
 flag there is no `resolved_by`.
 
-In scripts
-that must keep booking on the same target, use IDs or aliases: a new project
-can make a name ambiguous.
+In scripts that must keep booking on the same target, use IDs or aliases: a new
+project can make a name ambiguous.
 
 `--project-id` and `--task-id` still work; use one form per project and task.
 

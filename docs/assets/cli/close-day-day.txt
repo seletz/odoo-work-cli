@@ -1,0 +1,20 @@
+Wednesday 2026-04-08
+
+Attendance:
+  Check In         Check Out        Duration
+  08:30            12:00            3:30
+  12:30            17:00            4:30
+
+Timesheets:
+  0:30  Internal
+        0:30  #5002  scratch-repo: Try the parser
+  1:00  Internal / Meetings
+        1:00  #5003  Planning meeting
+  4:00  Lighthouse Portal / Frontend
+        4:00  #5000  project-one: Result list layout (#31)
+  2:30  Orchard Mobile App / Support
+        2:30  #5001  project-two: Crash report on login
+
+Attended:    8:00
+Booked:      8:00
+Unbooked:    0:00

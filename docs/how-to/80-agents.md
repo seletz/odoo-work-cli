@@ -34,8 +34,15 @@ Regenerate it after an update.
 - **Exit code** `0` on success, `1` on any error. With `--json` the error is
   one envelope on stdout: `{"error":{"kind":"…","message":"…"}}`. Branch on
   `kind`; see [Errors and exit codes](../reference/30-errors.md).
-- **Look IDs up, never guess them**: `projects --search`, `tasks`, `entries`,
-  `clock list`.
+- **Look targets up, never guess them**: `projects --search`, `tasks`,
+  `entries`, `clock list`. `entries add` and `update` also take
+  [names and aliases](40-find-projects-and-tasks.md#names); on `ambiguous`,
+  pick from `error.candidates` or ask the user. Batch lines take IDs.
+- **Check the secrets first**: `doctor --require api --json` (add `web` for
+  plain `clock in`/`out`) fails before any work when a secret is locked or
+  missing.
+- **Several entries are one batch**: `entries add --file`, not one call per
+  entry; see [Close a day as an agent](27-close-a-day.md).
 - **Check the day**: `day --date D --json` before and after booking gives the
   entries and `unbooked_hours` in one call. See
   [Check a day](20-book-time.md#check-a-day-before-and-after-booking).
@@ -77,7 +84,8 @@ Same commands, same JSON, same error kinds, made-up data.
 
 ## 1Password
 
-If your config uses `[op_secrets]` and 1Password is locked, every command
-fails after about 5 seconds with `secrets_locked`. The agent should stop and
-ask you to unlock it. To run without 1Password, see
+If your config uses `[op_secrets]` and 1Password is locked, a command that
+needs one of those secrets fails after about 5 seconds with `secrets_locked`;
+`doctor` still reports what is missing. The agent should stop and ask you to
+unlock it. To run without 1Password, see
 [Test without Odoo](70-test-without-odoo.md#real-odoo-no-1password).
