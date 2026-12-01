@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "entry_batch_dry_run.schema.json",
+  "title": "Proposed batch (entries add --file --dry-run): one proposal per input line and a summary per day; nothing was written",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dry_run",
+    "entries",
+    "days"
+  ],
+  "properties": {
+    "dry_run": {
+      "const": true
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "line",
+          "id",
+          "date",
+          "project_id",
+          "project",
+          "task_id",
+          "task",
+          "description",
+          "hours",
+          "minutes",
+          "employee",
+          "status",
+          "company",
+          "dry_run",
+          "duplicates"
+        ],
+        "properties": {
+          "line": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "1-based input line (array element) of the proposal"
+          },
+          "id": {
+            "oneOf": [
+              {
+                "$ref": "defs.schema.json#/$defs/id"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null for add: the entry does not exist yet"
+          },
+          "date": {
+            "$ref": "defs.schema.json#/$defs/date"
+          },
+          "project_id": {
+            "$ref": "defs.schema.json#/$defs/optional_id"
+          },
+          "project": {
+            "$ref": "defs.schema.json#/$defs/optional_string"
+          },
+          "task_id": {
+            "$ref": "defs.schema.json#/$defs/optional_id"
+          },
+          "task": {
+            "$ref": "defs.schema.json#/$defs/optional_string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "hours": {
+            "$ref": "defs.schema.json#/$defs/hours"
+          },
+          "minutes": {
+            "$ref": "defs.schema.json#/$defs/minutes"
+          },
+          "employee": {
+            "$ref": "defs.schema.json#/$defs/optional_string"
+          },
+          "status": {
+            "$ref": "defs.schema.json#/$defs/optional_string"
+          },
+          "company": {
+            "$ref": "defs.schema.json#/$defs/optional_string"
+          },
+          "dry_run": {
+            "const": true
+          },
+          "duplicates": {
+            "type": "array",
+            "description": "Existing entries (entry objects) and other lines of the batch ({\"line\": N}) with the same day, project, task and description",
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "entry.schema.json"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "line"
+                  ],
+                  "properties": {
+                    "line": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "description": "one proposal per valid input line, in input order"
+    },
+    "days": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "date",
+          "hours",
+          "minutes",
+          "booked_hours",
+          "booked_minutes",
+          "attended_hours",
+          "attended_minutes",
+          "unbooked_hours",
+          "unbooked_minutes"
+        ],
+        "properties": {
+          "date": {
+            "$ref": "defs.schema.json#/$defs/date"
+          },
+          "hours": {
+            "$ref": "defs.schema.json#/$defs/hours",
+            "description": "sum of the batch's lines of the day"
+          },
+          "minutes": {
+            "$ref": "defs.schema.json#/$defs/minutes"
+          },
+          "booked_hours": {
+            "$ref": "defs.schema.json#/$defs/hours",
+            "description": "sum of the entries already in Odoo that day"
+          },
+          "booked_minutes": {
+            "$ref": "defs.schema.json#/$defs/minutes"
+          },
+          "attended_hours": {
+            "$ref": "defs.schema.json#/$defs/hours",
+            "description": "worked hours of the attendance records that start that day; a running one counts until now"
+          },
+          "attended_minutes": {
+            "$ref": "defs.schema.json#/$defs/minutes"
+          },
+          "unbooked_hours": {
+            "type": "number",
+            "description": "attended_hours minus booked_hours minus hours: what is left unbooked after the batch; negative when overbooked"
+          },
+          "unbooked_minutes": {
+            "type": "integer",
+            "description": "attended_minutes minus booked_minutes minus minutes"
+          }
+        }
+      },
+      "description": "one summary per day of the batch, oldest first"
+    }
+  }
+}

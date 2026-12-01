@@ -14,7 +14,7 @@ odoo-work-cli-entries-add - Create a new timesheet entry
 ## SYNOPSIS
 
 ```text
-odoo-work-cli entries add --description TEXT --hours H [--date YYYY-MM-DD] [--dry-run] [--project NAME|ID] [--project-id ID] [--task NAME|ID] [--task-id ID] [--json | --format FORMAT]
+odoo-work-cli entries add [--all-or-nothing] [--date YYYY-MM-DD] [--description TEXT] [--dry-run] [--entries JSON] [--file FILE] [--hours H] [--project NAME|ID] [--project-id ID] [--task NAME|ID] [--task-id ID] [--json | --format FORMAT]
 ```
 
 ## DESCRIPTION
@@ -49,7 +49,29 @@ error), and the entry that would be created is printed; nothing is
 written. Entries of the same day with the same project, task and
 description are reported as possible duplicates.
 
+--file books several entries in one run, e.g. a whole day: FILE holds one
+JSON object per line (JSON Lines) or a JSON array of them; --file - reads
+standard input, --entries takes the same text inline. Each object has
+date (YYYY-MM-DD, default today), project_id, task_id (optional), hours (a
+number or "H:MM") and description; any other field is an error. Every
+line goes through every check before the first write: that it parses, its
+values, and that its project and task exist. All invalid lines are
+reported together by line number, and nothing is written. With --dry-run
+the proposal of every line is printed with its possible duplicates, in
+Odoo and among the other lines of the batch, followed by a summary per
+day: the hours of the batch, the hours already booked, the attended hours
+and what stays unbooked after the batch. A batch replaces --project-id,
+--task-id, --date, --hours and --description.
+
+If a write fails midway, the entries already created are kept and named
+in the error; with --all-or-nothing they are deleted again.
+
 ## OPTIONS
+
+`--all-or-nothing`
+:   With --file or --entries: when a write fails, delete the entries this run created.
+
+    *flag; optional*
 
 `--date` *YYYY-MM-DD*
 :   Day of the entry, YYYY-MM-DD.
@@ -57,19 +79,29 @@ description are reported as possible duplicates.
     *string; optional; default: today*
 
 `--description` *TEXT*
-:   TEXT describing the work.
+:   TEXT describing the work; required unless --file or --entries.
 
-    *string; required*
+    *string; optional*
 
 `--dry-run`
 :   Validate and print the entry that would be written, without writing it.
 
     *flag; optional*
 
-`--hours` *H*
-:   Hours worked, decimal (2.5) or H:MM (2:30).
+`--entries` *JSON*
+:   Book the entries of JSON (an array or JSON Lines) instead of one.
 
-    *string; required*
+    *string; optional*
+
+`--file` *FILE*
+:   Book every entry of FILE (JSON Lines or a JSON array; - is stdin) instead of one.
+
+    *string; optional*
+
+`--hours` *H*
+:   Hours worked, decimal (2.5) or H:MM (2:30); required unless --file or --entries.
+
+    *string; optional*
 
 `--project` *NAME|ID*
 :   Project to book on: NAME|ID, a part of the name or an alias.
@@ -77,7 +109,7 @@ description are reported as possible duplicates.
     *string; optional*
 
 `--project-id` *ID*
-:   ID of the project to book on (see projects).
+:   ID of the project to book on (see projects); required unless --task-id, --file or --entries.
 
     *integer; optional*
 
@@ -124,6 +156,17 @@ possible duplicate.
 
 With --json the created entry. With --dry-run and --json the proposed
 entry with id null, dry_run true and duplicates (entry_dry_run.schema.json).
+
+With --file or --entries: "Created entry ID (line N)" per line and the
+total; with --dry-run a "Dry run: would create N entries" line, one line
+per entry with its duplicates, and a "Per day" table (batch, already
+booked, attended, unbooked after it). With --json the created entries, one
+per input line in input order; with --dry-run one object with dry_run,
+entries (the proposals with their line, duplicates are entries or
+{"line": N}) and days (entry_batch_dry_run.schema.json). Invalid lines
+give one validation error whose details name each line; a failed write
+gives the error of that write, with details for the lines already created
+(entry_id).
 
 Fields of entry.schema.json:
 
@@ -183,6 +226,18 @@ Fields of entry_dry_run.schema.json: those of entry.schema.json, except:
 
     *array of object (entry.schema.json)*
 
+Fields of entry_batch_dry_run.schema.json: those of entry.schema.json, except:
+
+`entries`
+:   one proposal per valid input line, in input order.
+
+    *array of object*
+
+`days`
+:   one summary per day of the batch, oldest first.
+
+    *array of object*
+
 ## ENVIRONMENT
 
 `ODOO_URL`
@@ -217,6 +272,9 @@ Fields of entry_dry_run.schema.json: those of entry.schema.json, except:
 
 `XDG_CONFIG_HOME`
 :   Base directory of the global config file; default ~/.config.
+
+`ODOO_WORK_CLI_FAKE_FAIL_CREATE`
+:   Test aid of the fake backend: the N-th timesheet entry created in one run fails, to try partial writes and --all-or-nothing.
 
 ## SECRETS
 
@@ -316,12 +374,24 @@ $ odoo-work-cli entries add --project-id 3 --task-id 31 --date 2026-04-09 --hour
 }
 ```
 
+Preview two entries of one day, given inline (--file day.jsonl reads them from a file):
+
+```console
+$ odoo-work-cli entries add --dry-run --entries '[{"date":"2026-04-10","project_id":1,"task_id":13,"hours":"2:00","description":"Review"},{"date":"2026-04-10","project_id":2,"hours":0.75,"description":"Support"}]'
+Dry run: would create 2 entries (2:45); nothing was written.
+Line 1: 2026-04-10  2:00  Lighthouse Portal (1) / Code review (13)  Review
+Line 2: 2026-04-10  0:45  Orchard Mobile App (2)  Support
+Per day (this batch, already booked, attended, unbooked after it):
+  2026-04-10  2:45  0:00  0:00  -2:45
+```
+
 ## SEE ALSO
 
 - [`odoo-work-cli entries`](odoo-work-cli-entries.md)
 - [`odoo-work-cli projects`](odoo-work-cli-projects.md)
 - [`odoo-work-cli tasks`](odoo-work-cli-tasks.md)
 - [Book time](../../how-to/20-book-time.md)
+- [Book a day in one go](../../how-to/25-book-a-day.md)
 - [Preview a write with --dry-run](../../how-to/50-dry-run.md)
 - [JSON output](../../reference/20-json-output.md)
 - [Errors and exit codes](../../reference/30-errors.md)

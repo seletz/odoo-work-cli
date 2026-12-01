@@ -36,6 +36,7 @@ Dates are `YYYY-MM-DD`, weeks are ISO weeks `YYYY-Www` (`2026-W38`). Hours are d
 ### Timesheet entries
 
 - `odoo-work-cli entries add --project P [--task T] --hours H --description "…" [--date D] --json`: create an entry. `--project` (or `--project-id N`; `--task-id N` for the task), `--hours` and `--description` are required; `--date` defaults to today. Example: `odoo-work-cli entries add --project-id 42 --task-id 10 --date 2026-09-14 --hours 2:30 --description "Code review" --json`. Add `--dry-run` to show the proposal without writing it (see below).
+- `odoo-work-cli entries add --file FILE [--dry-run] [--all-or-nothing] --json`: book several entries in one call, e.g. a whole day. `FILE` is JSON Lines (one object per line) or a JSON array; `-` reads stdin, and `--entries JSON` takes the same text inline. Each object: `date` (`YYYY-MM-DD`, default today), `project_id`, `task_id` (optional; IDs only, no names), `hours` (number or `"H:MM"`), `description`; other fields are a `validation` error. Every line goes through every check (parse, values, project and task) before anything is written; all invalid lines come in one `validation` error whose `details` list `{"line":N,"kind":"validation","message":"…"}` per line, and nothing is written. `--dry-run --json` prints one object: `entries` (the `entry_dry_run` proposals plus `line`; `duplicates` holds existing entries and `{"line":N}` for another line of the batch with the same day, project, task and description) and `days` (per day `hours` of the batch, `booked_hours` already in Odoo, `attended_hours`, `unbooked_hours` = attended − booked − batch; each also as `…minutes`). Without `--dry-run` the created entries, one per line in order. If a write fails midway, the error has that write's kind and `details` with the `entry_id` of every line already created; `--all-or-nothing` deletes those again. `--file`/`--entries` cannot be combined with `--project-id`, `--task-id`, `--project`, `--task`, `--date`, `--hours` or `--description`.
 - `odoo-work-cli entries update ID [--hours H] [--description "…"] [--date D] [--project P | --project-id N] [--task T | --task-id N] --json`: change an entry; only the flags you set are sent. Example: `odoo-work-cli entries update 100 --hours 1:15 --json`. `--dry-run` shows the merged result without writing.
 - `--dry-run` (on `entries add` and `entries update`): runs the full validation, resolves project and task (an unknown ID gives the same error kind as the real call), and checks that the task belongs to the project (`validation` otherwise) and prints the entry that would be written; **nothing is written**. With `--json` it is the `entry` object plus `"dry_run": true` and `duplicates` (entries of the same day with the same project, task and description; `[]` if none); `id` is `null` for `add`. `employee`, `status` and `company` are only known after Odoo stored the entry and may be `null`.
 - `odoo-work-cli entries delete ID --json`: delete an entry. Prints the entry as it was before deletion. A wrong ID gives `not_found` before anything is written.
@@ -106,7 +107,7 @@ Fields per object (`?` = may be absent):
 
 ## Errors
 
-Envelope: `{"error":{"kind":"<kind>","message":"<text>"}}`, exit code 1. Kinds:
+Envelope: `{"error":{"kind":"<kind>","message":"<text>"}}`, exit code 1; a batch (`entries add --file`) adds `details`, one object per line concerned. Kinds:
 
 {{ERROR_KINDS}}
 
@@ -146,6 +147,7 @@ If the user named the project and task (or uses an alias), skip steps 1 and 2 an
 3. Check the day: `odoo-work-cli day --date 2026-09-14 --json` shows what is already booked (`groups`, to avoid duplicates) and `unbooked_hours`.
 4. Show a proposal: `odoo-work-cli entries add --project-id 42 --task-id 10 --date 2026-09-14 --hours 2:30 --description "…" --dry-run --json`. Nothing is written. Show the user the project, task, hours and description, and any `duplicates`, and wait for their approval.
 5. Book: run the same command without `--dry-run`.
+   For several entries (a whole day), write them to a JSONL file and use `entries add --file day.jsonl --dry-run --json`, then the same without `--dry-run` (add `--all-or-nothing` to avoid a half-booked day): one review, one write.
 6. Verify with `odoo-work-cli day --date 2026-09-14 --json`: `unbooked_hours` is what the user expects.
 7. Fix a mistake with `entries update ID …` (preview it with `--dry-run`), remove with `entries delete ID`.
 
@@ -155,7 +157,7 @@ Ask the user when the project or task is ambiguous; do not pick one.
 
 If your host connects to MCP servers, you can use the same commands as MCP tools instead of shell calls.
 
-- `odoo-work-cli mcp`: an MCP server on stdin/stdout, started by the MCP client. Each tool is one command, run with `--json`: same fields, same error kinds. Read tools: `whoami`, `doctor`, `projects`, `tasks`, `entries`, `timesheets`, `clock_status`, `clock_list`, `day`. Write tools: `entries_add`, `entries_update`, `entries_delete`, `clock_in`, `clock_out`, `clock_add`, `clock_edit`. Arguments are named like the flags with `_` for `-` (`project_id`, `dry_run`, `create_only`); IDs are integers (`project` and `task` also take names), `hours` is a number or `"H:MM"`.
+- `odoo-work-cli mcp`: an MCP server on stdin/stdout, started by the MCP client. Each tool is one command, run with `--json`: same fields, same error kinds. Read tools: `whoami`, `doctor`, `projects`, `tasks`, `entries`, `timesheets`, `clock_status`, `clock_list`, `day`. Write tools: `entries_add`, `entries_add_batch` (`entries` is the array of line objects of `entries add --file`), `entries_update`, `entries_delete`, `clock_in`, `clock_out`, `clock_add`, `clock_edit`. Arguments are named like the flags with `_` for `-` (`project_id`, `dry_run`, `create_only`); IDs are integers (`project` and `task` also take names), `hours` is a number or `"H:MM"`.
 - `--read-only` serves only the read tools.
 - A failed call is a tool result with `isError: true` and the error envelope above, never a protocol error. Results over 32 KiB come in pages (`cursor`).
 - Config and secrets load on the first tool call; a locked 1Password gives `secrets_locked` for that call, and the next call tries again. Once resolved, the secrets are kept for the life of the server; an `auth` error discards them and the next call resolves again. Calling `doctor` first is that one 1Password prompt: when 1Password answers, its result is kept for the following calls.

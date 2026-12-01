@@ -102,20 +102,25 @@ func Groups() []string {
 // MCPSecretsEnv is the variable behind `mcp --secrets`.
 const MCPSecretsEnv = "ODOO_WORK_CLI_MCP_SECRETS"
 
+// FakeFailCreateEnv is the fake backend's test aid for failed creates,
+// listed by entries add.
+const FakeFailCreateEnv = fake.FailCreateEnvVar
+
 // EnvHelp describes every environment variable the CLI reads.
 var EnvHelp = map[string]string{
-	"ODOO_URL":          "Odoo server URL; overrides url from the config files.",
-	"ODOO_DATABASE":     "Odoo database name; overrides database.",
-	"ODOO_USERNAME":     "Odoo login, usually an e-mail address; overrides username.",
-	"ODOO_PASSWORD":     "Odoo API key, used for XML-RPC. Despite the name, not the login password.",
-	"ODOO_WEB_PASSWORD": "Odoo login password, used for the web session of clock in and clock out.",
-	"ODOO_TOTP_SECRET":  "TOTP secret (base32 or otpauth:// URL) for accounts with two-factor authentication.",
-	"ODOO_OP_TIMEOUT":   "Timeout of the 1Password call that resolves [op_secrets], a Go duration; default 5s.",
-	MCPSecretsEnv:       "When the MCP server resolves 1Password secrets: lazy (first tool call, default) or eager (at server start); mcp --secrets overrides it.",
-	config.NoOPEnvVar:   "If 1, true, yes or on, [op_secrets] is ignored and the 1Password CLI is never called.",
-	fake.BackendEnvVar:  "Backend, odoo (default) or fake; --backend overrides it.",
-	fake.StateEnvVar:    "State file of the fake backend; default odoo-work-cli-fake-state.json in the temporary directory.",
-	"XDG_CONFIG_HOME":   "Base directory of the global config file; default ~/.config.",
+	"ODOO_URL":            "Odoo server URL; overrides url from the config files.",
+	"ODOO_DATABASE":       "Odoo database name; overrides database.",
+	"ODOO_USERNAME":       "Odoo login, usually an e-mail address; overrides username.",
+	"ODOO_PASSWORD":       "Odoo API key, used for XML-RPC. Despite the name, not the login password.",
+	"ODOO_WEB_PASSWORD":   "Odoo login password, used for the web session of clock in and clock out.",
+	"ODOO_TOTP_SECRET":    "TOTP secret (base32 or otpauth:// URL) for accounts with two-factor authentication.",
+	"ODOO_OP_TIMEOUT":     "Timeout of the 1Password call that resolves [op_secrets], a Go duration; default 5s.",
+	MCPSecretsEnv:         "When the MCP server resolves 1Password secrets: lazy (first tool call, default) or eager (at server start); mcp --secrets overrides it.",
+	config.NoOPEnvVar:     "If 1, true, yes or on, [op_secrets] is ignored and the 1Password CLI is never called.",
+	fake.BackendEnvVar:    "Backend, odoo (default) or fake; --backend overrides it.",
+	fake.StateEnvVar:      "State file of the fake backend; default odoo-work-cli-fake-state.json in the temporary directory.",
+	fake.FailCreateEnvVar: "Test aid of the fake backend: the N-th timesheet entry created in one run fails, to try partial writes and --all-or-nothing.",
+	"XDG_CONFIG_HOME":     "Base directory of the global config file; default ~/.config.",
 }
 
 // OdooEnv returns the variables of an online command, in display order.
@@ -421,6 +426,7 @@ var SitePages = map[string]string{
 	"tutorials/30-tui-tour.md":             "A tour of the TUI",
 	"how-to/10-install-and-update.md":      "Install and update",
 	"how-to/20-book-time.md":               "Book time",
+	"how-to/25-book-a-day.md":              "Book a day in one go",
 	"how-to/30-clock-in-out.md":            "Clock in and out",
 	"how-to/40-find-projects-and-tasks.md": "Find projects and tasks",
 	"how-to/50-dry-run.md":                 "Preview a write with --dry-run",

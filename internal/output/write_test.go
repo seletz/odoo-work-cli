@@ -110,6 +110,31 @@ func TestWriteError(t *testing.T) {
 	}
 }
 
+func TestWriteError_Details(t *testing.T) {
+	err := apperr.WithDetails(apperr.New(apperr.KindValidation, "2 lines are invalid"), []apperr.Detail{
+		{Line: 2, Kind: apperr.KindValidation, Message: "hours must be greater than zero"},
+		{Line: 5, EntryID: 101, Message: "created"},
+	})
+	var buf bytes.Buffer
+	WriteError(&buf, FormatJSON, err)
+	want := `{"error":{"kind":"validation","message":"2 lines are invalid","details":[` +
+		`{"line":2,"kind":"validation","message":"hours must be greater than zero"},` +
+		`{"line":5,"message":"created","entry_id":101}]}}`
+	var compact bytes.Buffer
+	if e := json.Compact(&compact, buf.Bytes()); e != nil {
+		t.Fatal(e)
+	}
+	if compact.String() != want {
+		t.Errorf("got  %s\nwant %s", compact.String(), want)
+	}
+
+	buf.Reset()
+	WriteError(&buf, FormatJSON, apperr.New(apperr.KindAuth, "x"))
+	if strings.Contains(buf.String(), "details") {
+		t.Errorf("details without details: %s", buf.String())
+	}
+}
+
 // An ambiguous name reports its candidates in the envelope, and the
 // envelope still validates against the published schema.
 func TestWriteError_Candidates(t *testing.T) {

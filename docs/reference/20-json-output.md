@@ -45,6 +45,8 @@ output.
 | `entries add` / `update ID` | the created / updated entry | `entry.schema.json` |
 | `entries delete ID` | the entry as it was before deletion | `entry.schema.json` |
 | `entries add` / `update` with `--dry-run` | the entry that would be written, plus `dry_run` and `duplicates` | `entry_dry_run.schema.json` |
+| `entries add --file` / `--entries` | array of the created entries, one per input line, in input order | `entry.schema.json` |
+| `entries add --file` with `--dry-run` | `entries` (proposals with `line`; duplicates are entries or `{"line": N}`) and `days` (batch, booked, attended and unbooked hours per day) | `entry_batch_dry_run.schema.json` |
 | `whoami` | the current user | `user.schema.json` |
 | `doctor` | the secrets report (never values) | `doctor.schema.json` |
 | `clock status` | clock state with today's periods | `clock_status.schema.json` |
@@ -52,7 +54,7 @@ output.
 | `clock in` / `clock out` | the created or closed record | `attendance.schema.json` |
 | `clock add` | the created record | `attendance.schema.json` |
 | `clock edit` | the record as it is now, plus `before` (`null` if created) | `attendance_edit.schema.json` |
-| any command, on failure | the error envelope | `error.schema.json` |
+| any command, on failure | the error envelope (with per-line `details` for a batch) | `error.schema.json` |
 
 The schemas (JSON Schema draft 2020-12) are in
 [`internal/output/schemas/`](https://github.com/seletz/odoo-work-cli/tree/develop/internal/output/schemas).

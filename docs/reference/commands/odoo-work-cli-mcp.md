@@ -30,10 +30,11 @@ tools/list and tools/call. There is no port and no daemon. Protocol revisions
 Every tool is one command of this CLI. A call runs that command in-process
 with --json, so validation, output fields and error kinds are exactly those of
 the CLI. Read tools: whoami, doctor, projects, tasks, entries, timesheets,
-clock_status, clock_list, day. Write tools: entries_add, entries_update,
-entries_delete, clock_in, clock_out, clock_add, clock_edit. The tools carry
-the MCP annotations readOnlyHint, destructiveHint and idempotentHint;
-entries_update, entries_delete and clock_edit are destructive.
+clock_status, clock_list, day. Write tools: entries_add, entries_add_batch,
+entries_update, entries_delete, clock_in, clock_out, clock_add, clock_edit.
+The tools carry the MCP annotations readOnlyHint, destructiveHint and
+idempotentHint; entries_add_batch, entries_update, entries_delete and
+clock_edit are destructive.
 
 A failed call is not a protocol error: it is a tool result with isError set
 and the JSON error envelope {"error":{"kind":"…","message":"…"}}. Results
@@ -68,7 +69,7 @@ Subcommands:
 ## OPTIONS
 
 `--read-only`
-:   Serve only the read tools (no entries_add, entries_update, entries_delete, clock_in, clock_out, clock_add, clock_edit).
+:   Serve only the read tools (no entries_add, entries_add_batch, entries_update, entries_delete, clock_in, clock_out, clock_add, clock_edit).
 
     *flag; optional*
 

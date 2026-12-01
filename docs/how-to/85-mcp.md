@@ -73,6 +73,11 @@ printed configuration.
 - **Dry runs.** `entries_add` and `entries_update` take `dry_run: true`: the
   entry is resolved and checked, duplicates are listed, nothing is written.
   The server instructions tell the agent to propose with a dry run first.
+- **A whole day.** `entries_add_batch` books several entries in one call:
+  `entries` is an array of `{date, project_id, task_id, hours, description}`,
+  with `dry_run` and `all_or_nothing` as in
+  [Book a day in one go](25-book-a-day.md). It is annotated as destructive,
+  because `all_or_nothing` deletes entries again.
 - **Errors.** A failed call is a normal tool result with `isError: true` and
   the [error envelope](../reference/30-errors.md):
   `{"error":{"kind":"not_found","message":"timesheet entry 424242 not found"}}`.

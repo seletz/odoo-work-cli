@@ -106,7 +106,7 @@ func fakeSession(t *testing.T, readOnly bool) *mcpSession {
 
 var (
 	readTools  = []string{"whoami", "doctor", "projects", "tasks", "entries", "timesheets", "clock_status", "clock_list", "day"}
-	writeTools = []string{"entries_add", "entries_update", "entries_delete", "clock_in", "clock_out", "clock_add", "clock_edit"}
+	writeTools = []string{"entries_add", "entries_add_batch", "entries_update", "entries_delete", "clock_in", "clock_out", "clock_add", "clock_edit"}
 )
 
 func toolsByName(t *testing.T, s *mcpSession) map[string]map[string]any {
@@ -146,7 +146,7 @@ func TestMCPHandshakeAndTools(t *testing.T) {
 			t.Errorf("%s: annotations %v", name, a)
 		}
 	}
-	destructive := map[string]bool{"entries_update": true, "entries_delete": true, "clock_edit": true}
+	destructive := map[string]bool{"entries_add_batch": true, "entries_update": true, "entries_delete": true, "clock_edit": true}
 	for _, name := range writeTools {
 		tool, ok := byName[name]
 		if !ok {
@@ -227,6 +227,50 @@ func TestMCPFlow(t *testing.T) {
 	s.mustCall("entries", map[string]any{"date": date}, &after)
 	if len(after) != 1 || *after[0].ID != *created.ID || after[0].Description != "mcp flow" {
 		t.Fatalf("entries after add = %+v", after)
+	}
+}
+
+// TestMCPBatchFlow: entries_add_batch proposes every line with dry_run,
+// writes nothing, then books them all in one call.
+func TestMCPBatchFlow(t *testing.T) {
+	s := fakeSession(t, false)
+	const date = "2026-01-14"
+	lines := []map[string]any{
+		{"date": date, "project_id": 1, "task_id": 11, "hours": "1:30", "description": "batch one"},
+		{"date": date, "project_id": 1, "hours": 0.5, "description": "batch two"},
+	}
+	var dry struct {
+		DryRun  bool       `json:"dry_run"`
+		Entries []mcpEntry `json:"entries"`
+		Days    []struct {
+			Date  string  `json:"date"`
+			Hours float64 `json:"hours"`
+		} `json:"days"`
+	}
+	s.mustCall("entries_add_batch", map[string]any{"entries": lines, "dry_run": true}, &dry)
+	if !dry.DryRun || len(dry.Entries) != 2 || !dry.Entries[0].DryRun || dry.Entries[1].Description != "batch two" ||
+		len(dry.Days) != 1 || dry.Days[0].Date != date || dry.Days[0].Hours != 2 {
+		t.Fatalf("dry run = %+v", dry)
+	}
+	var before []mcpEntry
+	s.mustCall("entries", map[string]any{"date": date}, &before)
+	if len(before) != 0 {
+		t.Fatalf("dry run wrote: %+v", before)
+	}
+	var created []mcpEntry
+	s.mustCall("entries_add_batch", map[string]any{"entries": lines, "all_or_nothing": true}, &created)
+	if len(created) != 2 || created[0].ID == nil || created[1].Hours != 0.5 {
+		t.Fatalf("created = %+v", created)
+	}
+	var after []mcpEntry
+	s.mustCall("entries", map[string]any{"date": date}, &after)
+	if len(after) != 2 {
+		t.Fatalf("entries after batch = %+v", after)
+	}
+
+	text, isErr := s.call("entries_add_batch", map[string]any{"entries": []map[string]any{{"date": date, "project_id": 1, "hours": 0, "description": "x"}}})
+	if !isErr || errKind(t, text) != "validation" || !strings.Contains(text, `"details"`) {
+		t.Errorf("invalid line: %s", text)
 	}
 }
 

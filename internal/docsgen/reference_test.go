@@ -75,7 +75,6 @@ func TestReference_Options(t *testing.T) {
 	page := string(reference(t).Markdown["odoo-work-cli-entries-add.md"])
 	for _, want := range []string{
 		"`--hours` *H*",              // value placeholder
-		"string; required",           // type and mandatory
 		"default: today",             // default from SetFlagDefault
 		"env: ODOO_WORK_CLI_BACKEND", // env of a global option
 		"`--dry-run`\n:",             // bool flag: no value
@@ -85,6 +84,10 @@ func TestReference_Options(t *testing.T) {
 		if !strings.Contains(page, want) {
 			t.Errorf("entries add page lacks %q:\n%s", want, page)
 		}
+	}
+	// type and mandatory (entries add has no required flag since --file)
+	if clock := string(reference(t).Markdown["odoo-work-cli-clock-add.md"]); !strings.Contains(clock, "string; required") {
+		t.Errorf("clock add page lacks %q:\n%s", "string; required", clock)
 	}
 }
 

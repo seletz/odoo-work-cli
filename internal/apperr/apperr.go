@@ -32,8 +32,53 @@ type Error struct {
 	Msg string
 	// Err is the optional underlying error.
 	Err error
+	// Details are optional per-item findings, e.g. one per invalid line of
+	// a batch; they become the "details" of the JSON error envelope.
+	Details []Detail
 	// Candidates are the records a KindAmbiguous error chose between.
 	Candidates []Candidate
+}
+
+// Detail is one finding of an error that concerns several items, such as
+// the lines of a batch file.
+type Detail struct {
+	// Line is the 1-based line (or array element) of the input.
+	Line int `json:"line"`
+	// Kind is the kind of this finding; empty for an informational one.
+	Kind Kind `json:"kind,omitempty"`
+	// Message is the human-readable finding; not stable.
+	Message string `json:"message"`
+	// EntryID is the entry the line created (or created and deleted again).
+	EntryID int64 `json:"entry_id,omitempty"`
+}
+
+// WithDetails attaches details to e and returns it.
+//
+// :param e: the error
+// :param details: the findings
+// :returns: e
+func WithDetails(e *Error, details []Detail) *Error {
+	e.Details = details
+	return e
+}
+
+// DetailsOf returns the details of the first Error in the chain of err
+// that has any, nil if none has.
+//
+// :param err: the error
+// :returns: its details
+func DetailsOf(err error) []Detail {
+	for err != nil {
+		var e *Error
+		if !errors.As(err, &e) {
+			return nil
+		}
+		if len(e.Details) > 0 {
+			return e.Details
+		}
+		err = e.Err
+	}
+	return nil
 }
 
 // Candidate is a record an ambiguous name matched. It is part of the JSON

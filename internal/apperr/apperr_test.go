@@ -135,6 +135,36 @@ func TestKinds_Documented(t *testing.T) {
 	}
 }
 
+func TestDetailsOf(t *testing.T) {
+	details := []Detail{{Line: 2, Kind: KindValidation, Message: "hours must be greater than zero"}}
+	tests := []struct {
+		name string
+		err  error
+		want []Detail
+	}{
+		{name: "nil", err: nil, want: nil},
+		{name: "plain error", err: errors.New("x"), want: nil},
+		{name: "typed without details", err: New(KindValidation, "x"), want: nil},
+		{name: "with details", err: WithDetails(New(KindValidation, "x"), details), want: details},
+		{name: "wrapped", err: fmt.Errorf("ctx: %w", WithDetails(New(KindValidation, "x"), details)), want: details},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := DetailsOf(tt.err)
+			if fmt.Sprint(got) != fmt.Sprint(tt.want) {
+				t.Errorf("DetailsOf() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestWithDetails_KeepsKindAndMessage(t *testing.T) {
+	err := WithDetails(New(KindConflict, "boom"), []Detail{{Line: 1, Message: "m"}})
+	if KindOf(err) != KindConflict || err.Error() != "boom" {
+		t.Errorf("got kind %q message %q", KindOf(err), err.Error())
+	}
+}
+
 func TestCandidatesOf(t *testing.T) {
 	cands := []Candidate{{ID: 1, Name: "a"}, {ID: 2, Name: "b"}}
 	err := &Error{Kind: KindAmbiguous, Msg: "x", Candidates: cands}

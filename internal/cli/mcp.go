@@ -31,7 +31,7 @@ const mcpInstructions = `Odoo 17 timesheets (project/task bookings) and attendan
 	`the JSON fields are those of the CLI (see odoo-work-cli llm --skill). ` +
 	`Look IDs up, never guess them: projects (search) and tasks for project and task IDs, entries for entry IDs, clock_list for attendance IDs. ` +
 	`entries_add, entries_update and tasks also take project and task by name: an ID, a configured alias or a part of the name. The written entry says in resolved_by how each was resolved (id, alias, exact, substring). ` +
-	`Before you book, propose with entries_add dry_run=true (it resolves project and task and lists duplicates without writing), show the user, then call entries_add without dry_run. ` +
+	`Before you book, propose with entries_add dry_run=true (it resolves project and task and lists duplicates without writing), show the user, then call entries_add without dry_run; for several entries (a whole day) use entries_add_batch the same way. ` +
 	`Check state before writing (day or entries with date, clock_list) and ask the user before every tool that writes, above all entries_update, entries_delete and clock_edit, which overwrite or remove data. ` +
 	`A failed call is a tool result with isError true and {"error":{"kind":…,"message":…}}: branch on kind. ` +
 	`validation: fix the arguments; not_found: look the ID or name up again; ambiguous: the name matches several candidates (id, name, company in error.candidates), ask the user which one and pass its ID; conflict: re-read the state (clock_status, clock_list) and decide; ` +
@@ -123,6 +123,16 @@ func mcpTools() []mcp.Tool {
 				withRequired(pHours),
 				{Name: "description", Type: "string", Required: true, Description: "what was done"},
 				pDry}}),
+		write(mcp.Tool{Name: "entries_add_batch", Title: "Book several timesheet entries", Command: []string{"entries", "add"}, Destructive: true,
+			Description: "Create several timesheet entries in one call, e.g. a whole day, and return them in line order. Every line is validated and resolved before the first write; " +
+				"all invalid lines come in one validation error with details per line, and nothing is written. With dry_run=true nothing is written: an object comes back with entries " +
+				"(the proposals with their line and duplicates: existing entries or {\"line\": N} for another line of the call) and days (hours of the call, already booked, attended, unbooked after it, per day). " +
+				"Propose with dry_run first. If a write fails midway the error details name the entries already created; all_or_nothing deletes them again. Same JSON as `odoo-work-cli entries add --entries JSON --json`.",
+			Params: []mcp.Param{
+				{Name: "entries", Type: "array", Required: true, Items: batchLineSchema,
+					Description: "the entries, one object per entry: date, project_id, task_id (optional), hours, description"},
+				{Name: "all_or_nothing", Type: "boolean", Description: "when a write fails, delete the entries this call created"},
+				pDry}}),
 		write(mcp.Tool{Name: "entries_update", Title: "Change a timesheet entry", Command: []string{"entries", "update"}, Destructive: true, Idempotent: true,
 			Description: "Overwrite the given fields of a timesheet entry and return it; fields not given stay. With dry_run=true nothing is written: the merged entry comes back with dry_run true. Same JSON as `odoo-work-cli entries update --json`.",
 			Params: []mcp.Param{
@@ -160,6 +170,21 @@ func mcpTools() []mcp.Tool {
 				{Name: "id", Type: "integer", Description: "the record to edit when the day has several (from clock_list)"},
 				{Name: "create_only", Type: "boolean", Description: "only create; conflict, and nothing changed, when the day already has a record"}}}),
 	}
+}
+
+// batchLineSchema is the JSON Schema of one line of entries_add_batch
+// (booking.Line).
+var batchLineSchema = map[string]any{
+	"type":                 "object",
+	"additionalProperties": false,
+	"required":             []string{"project_id", "hours", "description"},
+	"properties": map[string]any{
+		"date":        map[string]any{"type": "string", "description": "YYYY-MM-DD (default today)"},
+		"project_id":  map[string]any{"type": "integer", "minimum": 0, "description": "project ID (from projects)"},
+		"task_id":     map[string]any{"type": "integer", "minimum": 0, "description": "task ID of that project (from tasks)"},
+		"hours":       map[string]any{"type": []string{"string", "number"}, "description": "a number (2.5) or H:MM (\"2:30\")"},
+		"description": map[string]any{"type": "string", "description": "what was done"},
+	},
 }
 
 func withRequired(p mcp.Param) mcp.Param {
@@ -396,10 +421,11 @@ tools/list and tools/call. There is no port and no daemon. Protocol revisions
 Every tool is one command of this CLI. A call runs that command in-process
 with --json, so validation, output fields and error kinds are exactly those of
 the CLI. Read tools: whoami, doctor, projects, tasks, entries, timesheets,
-clock_status, clock_list, day. Write tools: entries_add, entries_update,
-entries_delete, clock_in, clock_out, clock_add, clock_edit. The tools carry
-the MCP annotations readOnlyHint, destructiveHint and idempotentHint;
-entries_update, entries_delete and clock_edit are destructive.
+clock_status, clock_list, day. Write tools: entries_add, entries_add_batch,
+entries_update, entries_delete, clock_in, clock_out, clock_add, clock_edit.
+The tools carry the MCP annotations readOnlyHint, destructiveHint and
+idempotentHint; entries_add_batch, entries_update, entries_delete and
+clock_edit are destructive.
 
 A failed call is not a protocol error: it is a tool result with isError set
 and the JSON error envelope {"error":{"kind":"…","message":"…"}}. Results
@@ -463,7 +489,7 @@ error stays empty.`,
 			return s.Serve(cmd.Context(), cmd.InOrStdin(), cmd.OutOrStdout())
 		},
 	}
-	cmd.Flags().BoolVar(&readOnly, "read-only", false, "serve only the read tools (no entries_add, entries_update, entries_delete, clock_in, clock_out, clock_add, clock_edit)")
+	cmd.Flags().BoolVar(&readOnly, "read-only", false, "serve only the read tools (no entries_add, entries_add_batch, entries_update, entries_delete, clock_in, clock_out, clock_add, clock_edit)")
 	cmd.Flags().StringVar(&secrets, "secrets", os.Getenv(SecretsEnvVar), "when to resolve 1Password secrets: lazy (first tool call, default) or eager (at server start); env "+SecretsEnvVar)
 	manual.SetFlagEnv(cmd.Flags(), "secrets", SecretsEnvVar)
 	cmd.AddCommand(mcpPrintCMD())

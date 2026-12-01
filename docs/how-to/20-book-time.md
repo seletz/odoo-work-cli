@@ -29,6 +29,7 @@ odoo-work-cli entries add --project-id 42 --task-id 10 --hours 2:30 \
 
 Don't know the IDs? [Find projects and tasks](40-find-projects-and-tasks.md).
 Not sure? Add `--dry-run` first: [Preview a write](50-dry-run.md).
+Several entries at once? [Book a day in one go](25-book-a-day.md).
 
 ## See what is booked
 

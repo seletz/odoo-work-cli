@@ -14,7 +14,7 @@ import (
 // schema and a command-line flag (Flag, default the name with _ as -).
 type Param struct {
 	Name        string
-	Type        string // "string", "integer", "boolean" or "list"
+	Type        string // "string", "integer", "boolean", "list" or "array"
 	Description string
 	Required    bool
 	// Positional passes the value as an argument after "--" instead of a flag.
@@ -32,6 +32,9 @@ type Param struct {
 	// Number lets a string argument also be given as a JSON number
 	// (hours: 2.5 or "2:30"); the number is passed as written.
 	Number bool
+	// Items is the JSON Schema of the elements of an "array" argument. An
+	// array is passed as one flag whose value is its compact JSON.
+	Items map[string]any
 }
 
 // Tool is one tool: a command of the CLI with a fixed set of arguments.
@@ -89,6 +92,8 @@ func (t Tool) descriptor() map[string]any {
 			}
 			delete(m, "type")
 			m["anyOf"] = []any{map[string]any{"type": "array", "items": item}, map[string]any{"type": "string"}}
+		} else if p.Type == "array" {
+			m["items"] = p.Items
 		} else if len(p.Enum) > 0 {
 			m["enum"] = p.Enum
 		}
@@ -214,6 +219,16 @@ func (t Tool) argv(raw json.RawMessage) ([]string, error) {
 			if len(items) > 0 {
 				argv = append(argv, "--"+flag+"="+strings.Join(items, ","))
 			}
+		case "array":
+			var items []json.RawMessage
+			if err := json.Unmarshal(v, &items); err != nil {
+				return nil, fmt.Errorf("argument %q must be an array", p.Name)
+			}
+			var compact bytes.Buffer
+			if err := json.Compact(&compact, v); err != nil {
+				return nil, fmt.Errorf("argument %q: %w", p.Name, err)
+			}
+			argv = append(argv, "--"+flag+"="+compact.String())
 		case "integer":
 			var n int
 			if err := json.Unmarshal(v, &n); err != nil || n < 0 {

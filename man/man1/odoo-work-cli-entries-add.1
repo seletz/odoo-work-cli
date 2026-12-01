@@ -4,7 +4,7 @@
 odoo\-work\-cli\-entries\-add \- Create a new timesheet entry
 .SH SYNOPSIS
 .SY "odoo\-work\-cli entries add"
-\-\-description TEXT \-\-hours H [\-\-date\ YYYY\-MM\-DD] [\-\-dry\-run] [\-\-project\ NAME|ID] [\-\-project\-id\ ID] [\-\-task\ NAME|ID] [\-\-task\-id\ ID] [\-\-json\ |\ \-\-format\ FORMAT]
+[\-\-all\-or\-nothing] [\-\-date\ YYYY\-MM\-DD] [\-\-description\ TEXT] [\-\-dry\-run] [\-\-entries\ JSON] [\-\-file\ FILE] [\-\-hours\ H] [\-\-project\ NAME|ID] [\-\-project\-id\ ID] [\-\-task\ NAME|ID] [\-\-task\-id\ ID] [\-\-json\ |\ \-\-format\ FORMAT]
 .YS
 .SH DESCRIPTION
 Create a timesheet entry of \-\-hours on the day \-\-date (default today)
@@ -36,7 +36,29 @@ With \-\-dry\-run the input is validated, project and task are resolved
 error), and the entry that would be created is printed; nothing is
 written. Entries of the same day with the same project, task and
 description are reported as possible duplicates.
+.PP
+\-\-file books several entries in one run, e.g. a whole day: FILE holds one
+JSON object per line (JSON Lines) or a JSON array of them; \-\-file \- reads
+standard input, \-\-entries takes the same text inline. Each object has
+date (YYYY\-MM\-DD, default today), project_id, task_id (optional), hours (a
+number or "H:MM") and description; any other field is an error. Every
+line goes through every check before the first write: that it parses, its
+values, and that its project and task exist. All invalid lines are
+reported together by line number, and nothing is written. With \-\-dry\-run
+the proposal of every line is printed with its possible duplicates, in
+Odoo and among the other lines of the batch, followed by a summary per
+day: the hours of the batch, the hours already booked, the attended hours
+and what stays unbooked after the batch. A batch replaces \-\-project\-id,
+\-\-task\-id, \-\-date, \-\-hours and \-\-description.
+.PP
+If a write fails midway, the entries already created are kept and named
+in the error; with \-\-all\-or\-nothing they are deleted again.
 .SH OPTIONS
+.TP
+\fB\-\-all\-or\-nothing\fR
+With \-\-file or \-\-entries: when a write fails, delete the entries this run created.
+.br
+\fIflag; optional\fR
 .TP
 \fB\-\-date\fR \fIYYYY\-MM\-DD\fR
 Day of the entry, YYYY\-MM\-DD.
@@ -44,19 +66,29 @@ Day of the entry, YYYY\-MM\-DD.
 \fIstring; optional; default: today\fR
 .TP
 \fB\-\-description\fR \fITEXT\fR
-TEXT describing the work.
+TEXT describing the work; required unless \-\-file or \-\-entries.
 .br
-\fIstring; required\fR
+\fIstring; optional\fR
 .TP
 \fB\-\-dry\-run\fR
 Validate and print the entry that would be written, without writing it.
 .br
 \fIflag; optional\fR
 .TP
-\fB\-\-hours\fR \fIH\fR
-Hours worked, decimal (2.5) or H:MM (2:30).
+\fB\-\-entries\fR \fIJSON\fR
+Book the entries of JSON (an array or JSON Lines) instead of one.
 .br
-\fIstring; required\fR
+\fIstring; optional\fR
+.TP
+\fB\-\-file\fR \fIFILE\fR
+Book every entry of FILE (JSON Lines or a JSON array; \- is stdin) instead of one.
+.br
+\fIstring; optional\fR
+.TP
+\fB\-\-hours\fR \fIH\fR
+Hours worked, decimal (2.5) or H:MM (2:30); required unless \-\-file or \-\-entries.
+.br
+\fIstring; optional\fR
 .TP
 \fB\-\-project\fR \fINAME|ID\fR
 Project to book on: NAME|ID, a part of the name or an alias.
@@ -64,7 +96,7 @@ Project to book on: NAME|ID, a part of the name or an alias.
 \fIstring; optional\fR
 .TP
 \fB\-\-project\-id\fR \fIID\fR
-ID of the project to book on (see projects).
+ID of the project to book on (see projects); required unless \-\-task\-id, \-\-file or \-\-entries.
 .br
 \fIinteger; optional\fR
 .TP
@@ -108,6 +140,17 @@ possible duplicate.
 .PP
 With \-\-json the created entry. With \-\-dry\-run and \-\-json the proposed
 entry with id null, dry_run true and duplicates (entry_dry_run.schema.json).
+.PP
+With \-\-file or \-\-entries: "Created entry ID (line N)" per line and the
+total; with \-\-dry\-run a "Dry run: would create N entries" line, one line
+per entry with its duplicates, and a "Per day" table (batch, already
+booked, attended, unbooked after it). With \-\-json the created entries, one
+per input line in input order; with \-\-dry\-run one object with dry_run,
+entries (the proposals with their line, duplicates are entries or
+{"line": N}) and days (entry_batch_dry_run.schema.json). Invalid lines
+give one validation error whose details name each line; a failed write
+gives the error of that write, with details for the lines already created
+(entry_id).
 .PP
 Fields of entry.schema.json:
 .TP
@@ -166,6 +209,18 @@ null for add: the entry does not exist yet.
 Entries of the same day with the same project, task and description.
 .br
 \fIarray of object (entry.schema.json)\fR
+.PP
+Fields of entry_batch_dry_run.schema.json: those of entry.schema.json, except:
+.TP
+\fBentries\fR
+one proposal per valid input line, in input order.
+.br
+\fIarray of object\fR
+.TP
+\fBdays\fR
+one summary per day of the batch, oldest first.
+.br
+\fIarray of object\fR
 .SH ENVIRONMENT
 .TP
 \fBODOO_URL\fR
@@ -200,6 +255,9 @@ State file of the fake backend; default odoo\-work\-cli\-fake\-state.json in the
 .TP
 \fBXDG_CONFIG_HOME\fR
 Base directory of the global config file; default ~/.config.
+.TP
+\fBODOO_WORK_CLI_FAKE_FAIL_CREATE\fR
+Test aid of the fake backend: the N\-th timesheet entry created in one run fails, to try partial writes and \-\-all\-or\-nothing.
 .SH SECRETS
 XML\-RPC with the API key: url, database, username (ODOO_URL, ODOO_DATABASE, ODOO_USERNAME) and api\-key (ODOO_PASSWORD). Each comes from an environment variable, else from [op_secrets] (1Password or a plain value), else from the config file; only the secrets listed here are resolved. If one cannot be resolved the command fails before it connects: secrets_locked when 1Password is locked or the op CLI is missing, config when it is not configured. odoo\-work\-cli doctor shows the state of every secret.
 .SH FILES
@@ -299,6 +357,19 @@ $ odoo\-work\-cli entries add \-\-project\-id 3 \-\-task\-id 31 \-\-date 2026\-0
 }
 .fi
 .RE
+.PP
+Preview two entries of one day, given inline (\-\-file day.jsonl reads them from a file):
+.PP
+.RS 4
+.nf
+$ odoo\-work\-cli entries add \-\-dry\-run \-\-entries '[{"date":"2026\-04\-10","project_id":1,"task_id":13,"hours":"2:00","description":"Review"},{"date":"2026\-04\-10","project_id":2,"hours":0.75,"description":"Support"}]'
+Dry run: would create 2 entries (2:45); nothing was written.
+Line 1: 2026\-04\-10  2:00  Lighthouse Portal (1) / Code review (13)  Review
+Line 2: 2026\-04\-10  0:45  Orchard Mobile App (2)  Support
+Per day (this batch, already booked, attended, unbooked after it):
+  2026\-04\-10  2:45  0:00  0:00  \-2:45
+.fi
+.RE
 .SH SEE ALSO
 \fBodoo\-work\-cli\-entries\fR(1),
 \fBodoo\-work\-cli\-projects\fR(1),
@@ -306,6 +377,10 @@ $ odoo\-work\-cli entries add \-\-project\-id 3 \-\-task\-id 31 \-\-date 2026\-0
 .PP
 Book time:
 .UR https://seletz.github.io/odoo-work-cli/how-to/20-book-time/
+.UE
+.PP
+Book a day in one go:
+.UR https://seletz.github.io/odoo-work-cli/how-to/25-book-a-day/
 .UE
 .PP
 Preview a write with \-\-dry\-run:

@@ -29,6 +29,7 @@ more). `odoo-work-cli mcp --read-only` serves only the read-only tools.
 | [`clock_list`](#clock_list) | `clock list` | yes | no | yes |
 | [`day`](#day) | `day` | yes | no | yes |
 | [`entries_add`](#entries_add) | `entries add` | no | no | no |
+| [`entries_add_batch`](#entries_add_batch) | `entries add` | no | yes | no |
 | [`entries_update`](#entries_update) | `entries update` | no | yes | yes |
 | [`entries_delete`](#entries_delete) | `entries delete` | no | yes | yes |
 | [`clock_in`](#clock_in) | `clock in` | no | no | no |
@@ -160,6 +161,18 @@ Create a timesheet entry and return it. Name the project (project or project_id)
 | `date` | string | no | YYYY-MM-DD (default today) |
 | `hours` | number or string | yes | hours worked: a number (2.5) or H:MM ("2:30") |
 | `description` | string | yes | what was done |
+| `dry_run` | boolean | no | resolve and validate, print the entry that would be written and its duplicates, write nothing |
+
+## `entries_add_batch`
+
+Book several timesheet entries
+
+Create several timesheet entries in one call, e.g. a whole day, and return them in line order. Every line is validated and resolved before the first write; all invalid lines come in one validation error with details per line, and nothing is written. With dry_run=true nothing is written: an object comes back with entries (the proposals with their line and duplicates: existing entries or {"line": N} for another line of the call) and days (hours of the call, already booked, attended, unbooked after it, per day). Propose with dry_run first. If a write fails midway the error details name the entries already created; all_or_nothing deletes them again. Same JSON as `odoo-work-cli entries add --entries JSON --json`.
+
+| Argument | Type | Required | Description |
+| --- | --- | --- | --- |
+| `entries` | array | yes | the entries, one object per entry: date, project_id, task_id (optional), hours, description |
+| `all_or_nothing` | boolean | no | when a write fails, delete the entries this call created |
 | `dry_run` | boolean | no | resolve and validate, print the entry that would be written and its duplicates, write nothing |
 
 ## `entries_update`
