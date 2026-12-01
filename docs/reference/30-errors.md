@@ -45,7 +45,8 @@ the command's usage.
 A batch (`entries add --file` / `--entries`, `entries import`, the MCP tools
 `entries_add_batch` and `entries_import`) adds `details` to the envelope: one
 object per input line concerned, with `line` (1-based line, or array
-element), `message`, and `kind` when the line failed. Other errors have no
+element), `message`, and `kind` when the line failed (and `date` for a finding
+about a whole day, see below). Other errors have no
 `details`.
 
 - Invalid lines: the envelope is `validation`, with one detail per invalid
@@ -56,6 +57,11 @@ element), `message`, and `kind` when the line failed. Other errors have no
     ```json
     --8<-- "docs/assets/cli/entries-add-batch-invalid.txt"
     ```
+
+- `--if-unbooked` (`if_unbooked`) and a day that has entries: the envelope is
+  `validation` and nothing was written. There is one detail per booked day,
+  oldest first, with `date`, `kind` `validation`, a `message` naming the booked
+  hours and the day's lines, and in `line` the first of them.
 
 - A write that failed midway: the envelope has the kind of that write (e.g.
   `network`). The lines written before it have a detail with `entry_id` and

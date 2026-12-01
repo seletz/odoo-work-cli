@@ -25,6 +25,7 @@ type batchOps struct {
 	file         string
 	inline       string
 	allOrNothing bool
+	ifUnbooked   bool
 }
 
 // active reports whether a batch was given (--file or --entries).
@@ -196,12 +197,24 @@ func notChecked(total int, errs []booking.LineError, err error) error {
 // runBatch books the lines of --file or --entries. Every line goes through
 // every check (parse, values, project and task) before the first write, so
 // all problems are reported in one round.
-func runBatch(w io.Writer, stdin io.Reader, format output.Format, src batchSource, b batchOps, dryRun bool) error {
+func runBatch(w, errW io.Writer, stdin io.Reader, format output.Format, src batchSource, b batchOps, dryRun bool) error {
 	in, err := b.read(stdin)
 	if err != nil {
 		return err
 	}
-	return bookLines(w, format, src, in, dryRun, b.allOrNothing, writeBatchResult)
+	opts := bookOpts{dryRun: dryRun, allOrNothing: b.allOrNothing, ifUnbooked: b.ifUnbooked}
+	return bookLines(w, format, src, in, opts, writeBatchResult(errW))
+}
+
+// bookOpts says how bookLines books.
+type bookOpts struct {
+	dryRun       bool
+	allOrNothing bool
+	// ifUnbooked fails the batch when any of its days already has entries.
+	ifUnbooked bool
+	// warnings are what the producer of the lines warns about. It prints
+	// them itself; they are for the machine output.
+	warnings []output.Warning
 }
 
 // batchSource gives a batch its connection and, only when a line names a
@@ -230,24 +243,30 @@ func depsSource(deps *app.Deps) batchSource {
 type batchResult struct {
 	dryRun  *output.BatchDryRun
 	created []output.Entry
+	// warnings are those of a write; a dry run has them in dryRun.
+	warnings []output.Warning
 }
 
 // resultWriter prints a batchResult in the shape of its command.
 type resultWriter func(w io.Writer, format output.Format, r batchResult) error
 
 // writeBatchResult prints the result of entries add: the dry-run object, or
-// the list of created entries.
-func writeBatchResult(w io.Writer, format output.Format, r batchResult) error {
-	if r.dryRun != nil {
-		return output.WriteObject(w, format, *r.dryRun)
+// the list of created entries. That list has no room for the warnings of a
+// write, so they go to errW.
+func writeBatchResult(errW io.Writer) resultWriter {
+	return func(w io.Writer, format output.Format, r batchResult) error {
+		if r.dryRun != nil {
+			return output.WriteObject(w, format, *r.dryRun)
+		}
+		printWarnings(errW, r.warnings)
+		return output.WriteList(w, format, r.created)
 	}
-	return output.WriteList(w, format, r.created)
 }
 
 // bookLines books the lines of a batch, wherever they come from: every line
 // goes through every check before the first write. With dryRun the
 // proposals are printed instead.
-func bookLines(w io.Writer, format output.Format, src batchSource, in booking.Batch, dryRun, allOrNothing bool, write resultWriter) error {
+func bookLines(w io.Writer, format output.Format, src batchSource, in booking.Batch, opts bookOpts, write resultWriter) error {
 	checked, localErrs := booking.Check(in.Lines)
 	errs := append(slices.Clone(in.Errs), localErrs...)
 	if len(checked) == 0 {
@@ -265,19 +284,36 @@ func bookLines(w io.Writer, format output.Format, src batchSource, in booking.Ba
 	if errs = append(errs, remoteErrs...); len(errs) > 0 {
 		return booking.LinesError(in.Total, errs)
 	}
-	if dryRun {
+	if opts.ifUnbooked {
+		// All or nothing, like the line checks; a dry run reports the same.
+		if err := requireUnbooked(days, props); err != nil {
+			return err
+		}
+	}
+	if opts.dryRun {
 		summary, err := summarizeDays(client, days, props, time.Now())
 		if err != nil {
 			return err
 		}
-		return writeBatchDryRun(w, format, props, summary, write)
+		return writeBatchDryRun(w, format, props, summary, opts.warnings, write)
 	}
+
+	// Before the first write, so it is about the entries that were there.
+	totals, err := dayTotals(days, props)
+	if err != nil {
+		return err
+	}
+	booked := alreadyBooked(totals)
+	if !format.IsMachine() {
+		printWarnings(w, booked)
+	}
+	warnings := append(slices.Clone(opts.warnings), booked...)
 
 	ids := make([]int64, 0, len(props))
 	for i, p := range props {
 		id, err := client.CreateTimesheet(p.params)
 		if err != nil {
-			return batchWriteError(client, props, ids, i, err, allOrNothing)
+			return batchWriteError(client, props, ids, i, err, opts.allOrNothing)
 		}
 		ids = append(ids, id)
 	}
@@ -293,7 +329,7 @@ func bookLines(w io.Writer, format output.Format, src batchSource, in booking.Ba
 			entry.ResolvedBy = resolvedBy(props[i].by)
 			created = append(created, entry)
 		}
-		return write(w, format, batchResult{created: created})
+		return write(w, format, batchResult{created: created, warnings: warnings})
 	}
 	var total float64
 	for i, id := range ids {
@@ -377,9 +413,9 @@ func plural(n int, one, many string) string {
 	return fmt.Sprintf("%d %s", n, many)
 }
 
-// summarizeDays sums the batch per day, oldest first, with the hours
-// already booked and the attended hours of that day.
-func summarizeDays(client odoo.Client, days *dayEntries, props []proposal, now time.Time) ([]output.BatchDay, error) {
+// dayTotals sums the batch per day, oldest first, with the hours already
+// booked that day; the attended hours are left 0.
+func dayTotals(days *dayEntries, props []proposal) ([]output.BatchDay, error) {
 	batch := map[string]float64{}
 	var dates []string
 	for _, p := range props {
@@ -391,17 +427,25 @@ func summarizeDays(client odoo.Client, days *dayEntries, props []proposal, now t
 	slices.Sort(dates)
 	out := make([]output.BatchDay, 0, len(dates))
 	for _, date := range dates {
-		entries, err := days.get(date)
+		booked, count, err := days.booked(date)
 		if err != nil {
 			return nil, err
 		}
-		var booked float64
-		for _, e := range entries {
-			if e.Date == date {
-				booked += e.Hours
-			}
-		}
-		from, err := time.ParseInLocation("2006-01-02", date, time.Local)
+		d := output.NewBatchDay(date, batch[date], booked, 0)
+		d.AlreadyBooked = count > 0
+		out = append(out, d)
+	}
+	return out, nil
+}
+
+// summarizeDays is dayTotals with the attended hours of each day.
+func summarizeDays(client odoo.Client, days *dayEntries, props []proposal, now time.Time) ([]output.BatchDay, error) {
+	totals, err := dayTotals(days, props)
+	if err != nil {
+		return nil, err
+	}
+	for i, t := range totals {
+		from, err := time.ParseInLocation("2006-01-02", t.Date, time.Local)
 		if err != nil {
 			return nil, apperr.Wrap(apperr.KindValidation, err)
 		}
@@ -414,9 +458,11 @@ func summarizeDays(client odoo.Client, days *dayEntries, props []proposal, now t
 		recs = slices.DeleteFunc(recs, func(r odoo.AttendanceRecord) bool {
 			return r.CheckIn.Before(from) || !r.CheckIn.Before(to)
 		})
-		out = append(out, output.NewBatchDay(date, batch[date], booked, odoo.SumAttendanceHours(recs, now)))
+		d := output.NewBatchDay(t.Date, t.Hours, t.BookedHours, odoo.SumAttendanceHours(recs, now))
+		d.AlreadyBooked = t.AlreadyBooked
+		totals[i] = d
 	}
-	return out, nil
+	return totals, nil
 }
 
 // signedHours formats hours as [-]H:MM, also for zero.
@@ -431,9 +477,11 @@ func signedHours(h float64) string {
 
 // writeBatchDryRun prints the proposals and the summary per day: one
 // entry_batch_dry_run object, or one line per entry and per day.
-func writeBatchDryRun(w io.Writer, format output.Format, props []proposal, days []output.BatchDay, write resultWriter) error {
+func writeBatchDryRun(w io.Writer, format output.Format, props []proposal, days []output.BatchDay, produced []output.Warning, write resultWriter) error {
+	booked := alreadyBooked(days)
 	if format.IsMachine() {
-		out := output.BatchDryRun{DryRun: true, Entries: make([]output.BatchProposal, 0, len(props)), Days: days}
+		out := output.BatchDryRun{DryRun: true, Entries: make([]output.BatchProposal, 0, len(props)), Days: days,
+			Warnings: append(append([]output.Warning{}, produced...), booked...)}
 		for _, p := range props {
 			bp := output.NewBatchProposal(p.line, p.entry, p.dups, p.dupLines)
 			bp.ResolvedBy = resolvedBy(p.by)
@@ -441,6 +489,7 @@ func writeBatchDryRun(w io.Writer, format output.Format, props []proposal, days 
 		}
 		return write(w, format, batchResult{dryRun: &out})
 	}
+	printWarnings(w, booked)
 	var total float64
 	for _, p := range props {
 		total += p.entry.Hours

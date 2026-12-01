@@ -67,6 +67,14 @@ day: the hours of the batch, the hours already booked, the attended hours
 and what stays unbooked after the batch. A batch replaces --project-id,
 --task-id, --date, --hours and --description.
 
+A batch warns about every day that already has entries ("already booked
+10:30, this adds 9:30"), in a dry run and before a write. With
+--if-unbooked the batch is all or nothing: if any of its days has entries,
+nothing is written, not even the lines of the free days, and the command
+fails with a validation error naming those days with their booked hours
+(details: one per day, with date and the first of its lines). With
+--dry-run it fails the same way. Invalid lines are reported first.
+
 If a write fails midway, the entries already created are kept and named
 in the error; with --all-or-nothing they are deleted again.`,
 		Example: `  # Preview 90 minutes on a task without writing anything
@@ -93,13 +101,15 @@ possible duplicate.
 With --json the created entry. With --dry-run and --json the proposed
 entry with id null, dry_run true and duplicates (entry_dry_run.schema.json).
 
-With --file or --entries: "Created entry ID (line N)" per line and the
-total; with --dry-run a "Dry run: would create N entries" line, one line
+With --file or --entries: a "Warning:" line per day already booked, then
+"Created entry ID (line N)" per line and the total; with --dry-run a "Dry run: would create N entries" line, one line
 per entry with its duplicates, and a "Per day" table (batch, already
 booked, attended, unbooked after it). With --json the created entries, one
 per input line in input order; with --dry-run one object with dry_run,
 entries (the proposals with their line, duplicates are entries or
-{"line": N}) and days (entry_batch_dry_run.schema.json). Invalid lines
+{"line": N}), days (with already_booked) and warnings
+(entry_batch_dry_run.schema.json); a write prints its warnings on
+standard error. Invalid lines
 give one validation error whose details name each line; a failed write
 gives the error of that write, with details for the lines already created
 (entry_id).`,
@@ -116,7 +126,7 @@ gives the error of that write, with details for the lines already created
 				return err
 			}
 			if batch.active() {
-				return runBatch(cmd.OutOrStdout(), cmd.InOrStdin(), format, depsSource(deps), *batch, dryRun)
+				return runBatch(cmd.OutOrStdout(), cmd.ErrOrStderr(), cmd.InOrStdin(), format, depsSource(deps), *batch, dryRun)
 			}
 			if err := checkRefs(cmd, ops); err != nil {
 				return err
@@ -190,6 +200,8 @@ gives the error of that write, with details for the lines already created
 	cmd.Flags().StringVar(&batch.inline, "entries", "", "book the entries of `JSON` (an array or JSON Lines) instead of one")
 	cmd.Flags().BoolVar(&batch.allOrNothing, "all-or-nothing", false, "with --file or --entries: when a write fails, delete the entries this run created")
 
+	cmd.Flags().BoolVar(&batch.ifUnbooked, "if-unbooked", false, "with --file or --entries: "+ifUnbookedFlagUsage)
+
 	return cmd
 }
 
@@ -213,6 +225,9 @@ func checkAddFlags(cmd *cobra.Command, b batchOps) error {
 	}
 	if b.allOrNothing {
 		return apperr.New(apperr.KindValidation, "--all-or-nothing needs --file or --entries")
+	}
+	if b.ifUnbooked {
+		return apperr.New(apperr.KindValidation, "--if-unbooked needs --file or --entries")
 	}
 	var missing []string
 	for _, f := range []string{"description", "hours"} {

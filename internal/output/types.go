@@ -358,6 +358,26 @@ type BatchDryRun struct {
 	DryRun  bool            `json:"dry_run"`
 	Entries []BatchProposal `json:"entries"`
 	Days    []BatchDay      `json:"days"`
+	// Warnings are never null.
+	Warnings []Warning `json:"warnings"`
+}
+
+// Kinds of a Warning.
+const (
+	// WarnAlreadyBooked: the day has entries in Odoo before this batch.
+	WarnAlreadyBooked = "already_booked"
+	// WarnDescriptionTruncated: entries import cut a long description.
+	WarnDescriptionTruncated = "description_truncated"
+)
+
+// Warning is something about a batch that is no error but should be seen
+// before (or after) writing.
+type Warning struct {
+	Kind string `json:"kind"`
+	Date string `json:"date"`
+	// Line is the batch line concerned; null for a whole day.
+	Line    *int   `json:"line"`
+	Message string `json:"message"`
 }
 
 // BatchProposal is the proposal of one input line: an EntryDryRun plus the
@@ -400,6 +420,8 @@ type BatchDay struct {
 	AttendedMinutes int64   `json:"attended_minutes"`
 	UnbookedHours   float64 `json:"unbooked_hours"`
 	UnbookedMinutes int64   `json:"unbooked_minutes"`
+	// AlreadyBooked is true when the day has entries before the batch.
+	AlreadyBooked bool `json:"already_booked"`
 }
 
 // NewBatchDay builds the summary of a day from its three sums.
@@ -423,6 +445,18 @@ type EntryImport struct {
 	// Days is the summary per day of a dry run; empty after a write.
 	Days          []BatchDay      `json:"days"`
 	Uncategorized []Uncategorized `json:"uncategorized"`
+	// Skipped is never null.
+	Skipped []Skipped `json:"skipped"`
+	// Warnings are never null; set with DryRun and after a write.
+	Warnings []Warning `json:"warnings"`
+}
+
+// Skipped is the time of a category on one day that a mapping with
+// skip = true does not book.
+type Skipped struct {
+	Day      string  `json:"day"`
+	Category string  `json:"category"`
+	Hours    float64 `json:"hours"`
 }
 
 // Uncategorized is the time of a project without a category rule in

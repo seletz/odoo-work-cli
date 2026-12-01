@@ -12,7 +12,7 @@ and coding agents, and a TUI for the weekly grid.
 - **Timesheets:** list, add, update and delete entries; `--dry-run` previews a write
 - **Book by name:** projects and tasks by name, `[aliases]` or ID
 - **A day in one go:** `entries add --file` books many entries after one dry
-  run; `entries import` builds them from
+  run, with a warning for days already booked; `entries import` builds them from
   [total-recall](https://github.com/seletz/total-recall) working time
 - **Day summary:** attendance, booked and unbooked time of a day or range in
   one call (`day`)

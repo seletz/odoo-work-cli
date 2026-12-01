@@ -30,6 +30,12 @@ var mapping = []config.CategoryMapping{
 	{Category: "Category B", ProjectID: 2},
 }
 
+// importLines is the lines of an import without options but the date.
+func importLines(r *Report, mapping []config.CategoryMapping, date string) ([]booking.Line, error) {
+	res, err := r.Import(mapping, Options{Date: date})
+	return res.Lines, err
+}
+
 func TestLines(t *testing.T) {
 	a9 := booking.Line{N: 1, Date: "2026-04-09", ProjectID: 1, TaskID: 13, Hours: "1:45", Description: "project-one: Fix the importer (#31)"}
 	b9 := booking.Line{N: 2, Date: "2026-04-09", ProjectID: 2, Hours: "1:30", Description: "project-two: Review & <docs>"}
@@ -46,7 +52,7 @@ func TestLines(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, _, err := sample(t).Lines(mapping, tt.date)
+			got, err := importLines(sample(t), mapping, tt.date)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -63,7 +69,7 @@ func TestLines_References(t *testing.T) {
 		{Category: "Category A", Project: "Portal", Task: "Code review"},
 		{Category: "Category B", ProjectID: 2, Task: "Support"},
 	}
-	got, _, err := sample(t).Lines(byRef, "2026-04-09")
+	got, err := importLines(sample(t), byRef, "2026-04-09")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +97,7 @@ func TestLines_Errors(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, _, err := sample(t).Lines(tt.mapping, tt.date)
+			_, err := importLines(sample(t), tt.mapping, tt.date)
 			if apperr.KindOf(err) != apperr.KindValidation {
 				t.Fatalf("err = %v, kind %q", err, apperr.KindOf(err))
 			}
@@ -141,10 +147,11 @@ func TestLines_Uncategorized(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			_, got, err := r.Lines(mapping, tt.date)
+			res, err := r.Import(mapping, Options{Date: tt.date})
 			if err != nil {
 				t.Fatal(err)
 			}
+			got := res.Uncategorized
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("uncategorized = %+v\nwant %+v", got, tt.want)
 			}
@@ -158,7 +165,7 @@ func TestLines_HoursAsGiven(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, _, err := r.Lines(mapping, "")
+	got, err := importLines(r, mapping, "")
 	if err != nil {
 		t.Fatal(err)
 	}

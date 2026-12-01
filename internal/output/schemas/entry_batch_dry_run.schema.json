@@ -7,7 +7,8 @@
   "required": [
     "dry_run",
     "entries",
-    "days"
+    "days",
+    "warnings"
   ],
   "properties": {
     "dry_run": {
@@ -134,7 +135,8 @@
           "attended_hours",
           "attended_minutes",
           "unbooked_hours",
-          "unbooked_minutes"
+          "unbooked_minutes",
+          "already_booked"
         ],
         "properties": {
           "date": {
@@ -168,10 +170,55 @@
           "unbooked_minutes": {
             "type": "integer",
             "description": "attended_minutes minus booked_minutes minus minutes"
+          },
+          "already_booked": {
+            "type": "boolean",
+            "description": "true: the day has entries in Odoo already, which the batch adds to"
           }
         }
       },
       "description": "one summary per day of the batch, oldest first"
+    },
+    "warnings": {
+      "type": "array",
+      "description": "what is no error but should be seen before writing; [] when there is nothing",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "date",
+          "line",
+          "message"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "already_booked",
+              "description_truncated"
+            ],
+            "description": "already_booked: the day has entries in Odoo before this batch; description_truncated: entries import cut the description of the line"
+          },
+          "date": {
+            "$ref": "defs.schema.json#/$defs/date"
+          },
+          "line": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the batch line concerned; null for a whole day"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      }
     }
   }
 }

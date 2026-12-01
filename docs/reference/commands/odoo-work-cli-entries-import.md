@@ -14,7 +14,7 @@ odoo-work-cli-entries-import - Book the working time estimated by total-recall
 ## SYNOPSIS
 
 ```text
-odoo-work-cli entries import --worktime FILE [--all-or-nothing] [--date YYYY-MM-DD] [--dry-run] [--emit-batch] [--json | --format FORMAT]
+odoo-work-cli entries import --worktime FILE [--all-or-nothing] [--date YYYY-MM-DD] [--description-template TEMPLATE] [--dry-run] [--emit-batch] [--if-unbooked] [--json | --format FORMAT]
 ```
 
 ## DESCRIPTION
@@ -25,20 +25,42 @@ file, --worktime - from standard input. --date takes one day out of a
 report that covers several.
 
 Every category of a day becomes one entry: the [[mapping]] table of the
-configuration with exactly that category name gives the project and
-optionally the task (by ID, or by name or alias, resolved like the lines
-of entries add --file; --emit-batch keeps the names), the booking text of the category is the description,
-and the rounded time is booked as it is. Categories without time are
-skipped. A category with time but without a mapping is never guessed: all
+configuration for that category gives the project and optionally the task (by ID, or by name or alias, resolved like the lines
+of entries add --file; --emit-batch keeps the names), the booking text of the
+category is the description (but see below), and the rounded time is booked as it is. Categories without time are
+left out. A category with time but without a mapping is never guessed: all
 unmapped categories are listed in one validation error, and nothing is
 written.
+
+The category of a mapping is the exact name or a glob: \* stands for any
+characters (also none, and also "/"), ? for exactly one. A mapping with the
+exact name wins over every glob. A category that several globs match is a
+validation error naming them. A mapping with skip = true instead of a
+project deliberately does not book its categories: their time is listed as
+skipped, in the output and with --json in skipped.
+
+The description of an entry comes from the first of these: the description
+template of its mapping, the --description-template flag, and else {text},
+the booking text of the category. So the flag is for the mappings without a
+description. A template is text with the placeholders {text} (the booking
+text), {category}, {projects} (the total-recall projects of the day's
+category, comma-separated) and {refs} (its references), e.g.
+"{category}: {text}", or a fixed text. Text in square brackets is an
+optional section: it is dropped when a placeholder inside it is empty, as in
+"{category}[: {refs}]" or "{projects}[ ({refs})]". [[ and ]] are literal
+brackets. An unknown placeholder, a single brace, a section without a
+placeholder and unbalanced or nested brackets are errors. Space around the
+result is removed, and a description longer than 500 characters is cut, with
+a warning.
 
 The entries are then booked like a batch of entries add --file: every line
 goes through every check before the first write and all invalid lines are
 reported together, --dry-run prints the proposals with their possible
 duplicates (in Odoo and among the lines) and a summary per day, and with
 --all-or-nothing a failed write deletes the entries of the run again.
-Importing a day twice books it twice; look at the duplicates of a dry run.
+Importing a day twice books it twice, and other descriptions give no
+duplicates: look at the warnings about days that are already booked, or use
+--if-unbooked, as for entries add --file.
 
 The estimate is a lower bound: meetings and work without an agent are not
 in it. --emit-batch prints the batch as JSON Lines instead of booking it,
@@ -68,6 +90,11 @@ only from the file named with --config, like [aliases].
 
     *string; optional; default: every day of the report*
 
+`--description-template` *TEMPLATE*
+:   The description of entries whose [[mapping]] has none: a TEMPLATE with {text}, {category}, {projects}, {refs} and [optional sections].
+
+    *string; optional; default: {text}*
+
 `--dry-run`
 :   Validate and print the entry that would be written, without writing it.
 
@@ -75,6 +102,11 @@ only from the file named with --config, like [aliases].
 
 `--emit-batch`
 :   Print the batch as JSON Lines for entries add --file; nothing is booked and Odoo is not asked.
+
+    *flag; optional*
+
+`--if-unbooked`
+:   Write nothing, and fail, when any day already has entries.
 
     *flag; optional*
 
@@ -119,10 +151,16 @@ With --json one object (entry_import.schema.json): dry_run; entries, the
 created entries, or with --dry-run the proposals with their line; days, the
 summary per day of a dry run ([] after a write); and uncategorized, [] or
 one object per uncategorized time with day, project, category, hours, text
-and line (null: not booked).
+and line (null: not booked); and warnings, [] or one object per warning
+(kind, date, line, message), also after a write; and skipped, [] or one
+object (day, category, hours) per category and day that is not booked
+because of skip = true. A cut description is a warning of the kind
+description_truncated, with its line. In the table output a "Skipped (skip = true):" line
+each, before the entries.
 
 With --emit-batch one JSON object per entry (JSON Lines), the input of
-entries add --file, and the warnings on standard error; it cannot be
+entries add --file, and the warnings and skipped time on standard error; it
+cannot be
 combined with --json or --format. The line numbers in output and errors
 are the lines of this batch.
 
@@ -142,6 +180,16 @@ Fields of entry_import.schema.json:
 :   With dry_run the summary per day, as of a batch dry run; [] after a write.
 
     *object (entry_batch_dry_run.schema.json#/properties/days)*
+
+`warnings`
+:   Warnings as of a batch dry run, also after a write; [] when there is nothing.
+
+    *object (entry_batch_dry_run.schema.json#/properties/warnings)*
+
+`skipped`
+:   Time that is deliberately not booked, of the categories a [[mapping]] with skip = true matches, in report order; [] when there is none.
+
+    *array of object*
 
 `uncategorized`
 :   A warning, not an error: time of projects without a category rule in total-recall; [] when there is none.

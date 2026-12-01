@@ -63,6 +63,43 @@ Here line 2 repeats the weekly sync that is already booked, and the day would
 end up one hour over the attendance: drop line 2 and the day is booked
 exactly (0:00 left unbooked).
 
+## Days that are already booked { #already-booked }
+
+A dry run and a write warn about every day that already has entries, whatever
+they say:
+
+```text
+Warning: 2026-04-07: already booked 8:00, this adds 1:30
+```
+
+Look at it even when no duplicate is listed: a duplicate needs the same
+description, so a day imported a second time with other texts shows none. The
+write warns before its first entry. With `--json` the dry run has
+`days[].already_booked` and one entry in `warnings`
+(`"kind": "already_booked"`); the write of `entries add --file` prints the
+warning on standard error, because its output is the list of entries.
+
+With `--if-unbooked`, a file is booked only if none of its days has entries:
+
+```sh
+odoo-work-cli entries add --file week.jsonl --if-unbooked
+```
+
+It is all or nothing, like the [checks of the lines](#when-a-line-is-wrong): if
+any day has entries, **nothing** is written, not even the lines of the free
+days. The command fails with a `validation` error:
+
+```text
+Error: --if-unbooked: 2026-04-07 already has entries (8:00 booked); nothing was written
+```
+
+Its `details` has one object per booked day, with the
+[`date`](../reference/30-errors.md#batch-details), the first of its lines in
+`line` and all of them in the message. With `--dry-run` the command fails the
+same way. To book the free days, take the booked ones out of the file.
+[Wrong lines](#when-a-line-is-wrong) are reported first. `entries import` takes
+the same flag; its `--date` imports a single day.
+
 ## Book
 
 ```console
@@ -183,25 +220,79 @@ Each category of a day becomes one entry:
 | --- | --- |
 | date | the day |
 | project, task | the `[[mapping]]` of the category; names and aliases are resolved, and one that matches no or several projects or tasks fails like a line of a file |
-| description | the booking text of the category (`text`) |
+| description | the [template](#descriptions) of the mapping, else of `--description-template`, else the booking text of the category (`text`) |
 | hours | the rounded time (`rounded_seconds`), as it is |
 
-Categories without time are skipped. If a category with time has no mapping,
+Categories without time are left out. If a category with time has no mapping,
 nothing is written and the error lists **every** unmapped category; add the
-mappings and run again. The category name must match exactly. With only
-`Category A` mapped:
+mappings and run again. With only `Category A` mapped:
 
 ```console
 $ odoo-work-cli entries import --worktime worktime.json --dry-run
 --8<-- "docs/assets/cli/import-unmapped.txt"
 ```
 
+### Descriptions { #descriptions }
+
+The booking text of total-recall is raw: session titles and notes. A mapping
+may shape it with a `description`, a fixed text or a
+[template](../reference/40-configuration.md#mapping-description) with
+`{text}`, `{category}`, `{projects}` and `{refs}`. Put text that only makes
+sense with a value in square brackets: it is dropped when a placeholder inside
+is empty. This one gives `Development (#31)`, or just `Development` on a day
+without references:
+
+```toml
+[[mapping]]
+category = "Category A"
+project = "portal"
+description = "Development[ ({refs})]"
+```
+
+For the mappings **without** a `description`, `--description-template` sets one
+for a run. A mapping's own `description` wins; without either, the description
+is the booking text (`{text}`):
+
+```sh
+odoo-work-cli entries import --worktime worktime.json --description-template "{category}: {text}" --dry-run
+```
+
+A description of more than 500 characters is cut, and the import warns. To
+rewrite single descriptions, edit the [`--emit-batch`](#add-what-total-recall-cannot-see)
+file.
+
+### Patterns and skipped categories { #patterns }
+
+Some categories change from day to day, for example a scratch workspace named
+after the date. A `category` may be a pattern with `*` and `?`
+([rules](../reference/40-configuration.md#mapping-glob)); a mapping with the
+exact name still wins. To leave time out on purpose, give `skip = true`
+instead of a project:
+
+```toml
+[[mapping]]
+category = "~/Work/*/scratch-*"
+skip = true
+```
+
+Nothing disappears silently: the import prints one line per skipped category
+and day before the entries, and lists them in `skipped` with `--json` (with
+`--emit-batch` on standard error):
+
+```text
+Skipped (skip = true): 2026-04-08  0:30  ~/Work/tmp/scratch-0408
+```
+
+If every category with time is skipped, there is nothing to book: the import
+fails and names them.
+
 From here the import is a batch like any other: the same checks, dry run with
 possible duplicates, `--all-or-nothing` and JSON output as above. Line numbers
 count the entries of the import. Importing a day twice books it twice, so read
-the duplicate warnings of the dry run. With `--json` the result is an
-[object](../reference/20-json-output.md#entry_import) with `entries`, `days`
-and `uncategorized`.
+the [already-booked](#already-booked) and duplicate warnings of the dry run, or
+import with `--if-unbooked`. With `--json` the result is an
+[object](../reference/20-json-output.md#entry_import) with `entries`, `days`,
+`warnings`, `skipped` and `uncategorized`.
 
 ### Uncategorized time { #uncategorized }
 
@@ -212,7 +303,7 @@ book, or a rule that is missing. So every import warns, before anything is
 written, as in the first line of the [dry run above](#preview-and-book).
 
 `(NOT booked)` marks time that no line books, for example because it rounds to
-zero. The warning is no error. With `--json` it is in `uncategorized`, with
+zero or its category is [skipped](#patterns). The warning is no error. With `--json` it is in `uncategorized`, with
 `--emit-batch` on standard error.
 
 ### Add what total-recall cannot see

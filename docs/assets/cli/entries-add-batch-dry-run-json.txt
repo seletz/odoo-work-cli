@@ -69,7 +69,16 @@
       "attended_hours": 8.5,
       "attended_minutes": 510,
       "unbooked_hours": -1,
-      "unbooked_minutes": -60
+      "unbooked_minutes": -60,
+      "already_booked": true
+    }
+  ],
+  "warnings": [
+    {
+      "kind": "already_booked",
+      "date": "2026-04-07",
+      "line": null,
+      "message": "2026-04-07: already booked 8:00, this adds 1:30"
     }
   ]
 }

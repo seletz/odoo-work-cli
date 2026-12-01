@@ -14,7 +14,7 @@ odoo-work-cli-entries-add - Create a new timesheet entry
 ## SYNOPSIS
 
 ```text
-odoo-work-cli entries add [--all-or-nothing] [--date YYYY-MM-DD] [--description TEXT] [--dry-run] [--entries JSON] [--file FILE] [--hours H] [--project NAME|ID] [--project-id ID] [--task NAME|ID] [--task-id ID] [--json | --format FORMAT]
+odoo-work-cli entries add [--all-or-nothing] [--date YYYY-MM-DD] [--description TEXT] [--dry-run] [--entries JSON] [--file FILE] [--hours H] [--if-unbooked] [--project NAME|ID] [--project-id ID] [--task NAME|ID] [--task-id ID] [--json | --format FORMAT]
 ```
 
 ## DESCRIPTION
@@ -67,6 +67,14 @@ day: the hours of the batch, the hours already booked, the attended hours
 and what stays unbooked after the batch. A batch replaces --project-id,
 --task-id, --date, --hours and --description.
 
+A batch warns about every day that already has entries ("already booked
+10:30, this adds 9:30"), in a dry run and before a write. With
+--if-unbooked the batch is all or nothing: if any of its days has entries,
+nothing is written, not even the lines of the free days, and the command
+fails with a validation error naming those days with their booked hours
+(details: one per day, with date and the first of its lines). With
+--dry-run it fails the same way. Invalid lines are reported first.
+
 If a write fails midway, the entries already created are kept and named
 in the error; with --all-or-nothing they are deleted again.
 
@@ -106,6 +114,11 @@ in the error; with --all-or-nothing they are deleted again.
 :   Hours worked, decimal (2.5) or H:MM (2:30); required unless --file or --entries.
 
     *string; optional*
+
+`--if-unbooked`
+:   With --file or --entries: write nothing, and fail, when any day already has entries.
+
+    *flag; optional*
 
 `--project` *NAME|ID*
 :   Project to book on: NAME|ID, a part of the name or an alias.
@@ -161,13 +174,15 @@ possible duplicate.
 With --json the created entry. With --dry-run and --json the proposed
 entry with id null, dry_run true and duplicates (entry_dry_run.schema.json).
 
-With --file or --entries: "Created entry ID (line N)" per line and the
-total; with --dry-run a "Dry run: would create N entries" line, one line
+With --file or --entries: a "Warning:" line per day already booked, then
+"Created entry ID (line N)" per line and the total; with --dry-run a "Dry run: would create N entries" line, one line
 per entry with its duplicates, and a "Per day" table (batch, already
 booked, attended, unbooked after it). With --json the created entries, one
 per input line in input order; with --dry-run one object with dry_run,
 entries (the proposals with their line, duplicates are entries or
-{"line": N}) and days (entry_batch_dry_run.schema.json). Invalid lines
+{"line": N}), days (with already_booked) and warnings
+(entry_batch_dry_run.schema.json); a write prints its warnings on
+standard error. Invalid lines
 give one validation error whose details name each line; a failed write
 gives the error of that write, with details for the lines already created
 (entry_id).
@@ -239,6 +254,11 @@ Fields of entry_batch_dry_run.schema.json: those of entry.schema.json, except:
 
 `days`
 :   one summary per day of the batch, oldest first.
+
+    *array of object*
+
+`warnings`
+:   what is no error but should be seen before writing; [] when there is nothing.
 
     *array of object*
 

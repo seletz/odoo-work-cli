@@ -11,6 +11,7 @@ import (
 	"github.com/seletz/odoo-work-cli/internal/app"
 	"github.com/seletz/odoo-work-cli/internal/apperr"
 	"github.com/seletz/odoo-work-cli/internal/booking"
+	"github.com/seletz/odoo-work-cli/internal/config"
 	"github.com/seletz/odoo-work-cli/internal/manual"
 	"github.com/seletz/odoo-work-cli/internal/output"
 	"github.com/seletz/odoo-work-cli/internal/tui"
@@ -24,6 +25,8 @@ type importOps struct {
 	dryRun       bool
 	emitBatch    bool
 	allOrNothing bool
+	ifUnbooked   bool
+	template     string
 }
 
 func importCmd(deps *app.Deps) *cobra.Command {
@@ -37,20 +40,42 @@ file, --worktime - from standard input. --date takes one day out of a
 report that covers several.
 
 Every category of a day becomes one entry: the [[mapping]] table of the
-configuration with exactly that category name gives the project and
-optionally the task (by ID, or by name or alias, resolved like the lines
-of entries add --file; --emit-batch keeps the names), the booking text of the category is the description,
-and the rounded time is booked as it is. Categories without time are
-skipped. A category with time but without a mapping is never guessed: all
+configuration for that category gives the project and optionally the task (by ID, or by name or alias, resolved like the lines
+of entries add --file; --emit-batch keeps the names), the booking text of the
+category is the description (but see below), and the rounded time is booked as it is. Categories without time are
+left out. A category with time but without a mapping is never guessed: all
 unmapped categories are listed in one validation error, and nothing is
 written.
+
+The category of a mapping is the exact name or a glob: * stands for any
+characters (also none, and also "/"), ? for exactly one. A mapping with the
+exact name wins over every glob. A category that several globs match is a
+validation error naming them. A mapping with skip = true instead of a
+project deliberately does not book its categories: their time is listed as
+skipped, in the output and with --json in skipped.
+
+The description of an entry comes from the first of these: the description
+template of its mapping, the --description-template flag, and else {text},
+the booking text of the category. So the flag is for the mappings without a
+description. A template is text with the placeholders {text} (the booking
+text), {category}, {projects} (the total-recall projects of the day's
+category, comma-separated) and {refs} (its references), e.g.
+"{category}: {text}", or a fixed text. Text in square brackets is an
+optional section: it is dropped when a placeholder inside it is empty, as in
+"{category}[: {refs}]" or "{projects}[ ({refs})]". [[ and ]] are literal
+brackets. An unknown placeholder, a single brace, a section without a
+placeholder and unbalanced or nested brackets are errors. Space around the
+result is removed, and a description longer than 500 characters is cut, with
+a warning.
 
 The entries are then booked like a batch of entries add --file: every line
 goes through every check before the first write and all invalid lines are
 reported together, --dry-run prints the proposals with their possible
 duplicates (in Odoo and among the lines) and a summary per day, and with
 --all-or-nothing a failed write deletes the entries of the run again.
-Importing a day twice books it twice; look at the duplicates of a dry run.
+Importing a day twice books it twice, and other descriptions give no
+duplicates: look at the warnings about days that are already booked, or use
+--if-unbooked, as for entries add --file.
 
 The estimate is a lower bound: meetings and work without an agent are not
 in it. --emit-batch prints the batch as JSON Lines instead of booking it,
@@ -89,10 +114,16 @@ With --json one object (entry_import.schema.json): dry_run; entries, the
 created entries, or with --dry-run the proposals with their line; days, the
 summary per day of a dry run ([] after a write); and uncategorized, [] or
 one object per uncategorized time with day, project, category, hours, text
-and line (null: not booked).
+and line (null: not booked); and warnings, [] or one object per warning
+(kind, date, line, message), also after a write; and skipped, [] or one
+object (day, category, hours) per category and day that is not booked
+because of skip = true. A cut description is a warning of the kind
+description_truncated, with its line. In the table output a "Skipped (skip = true):" line
+each, before the entries.
 
 With --emit-batch one JSON object per entry (JSON Lines), the input of
-entries add --file, and the warnings on standard error; it cannot be
+entries add --file, and the warnings and skipped time on standard error; it
+cannot be
 combined with --json or --format. The line numbers in output and errors
 are the lines of this batch.`,
 			manual.Schemas: "entry_import",
@@ -109,25 +140,26 @@ are the lines of this batch.`,
 			if err := checkImportFlags(cmd, ops); err != nil {
 				return err
 			}
-			lines, loose, err := importLines(cmd.InOrStdin(), deps, ops)
+			res, err := importReport(cmd.InOrStdin(), deps, ops)
 			if err != nil {
 				return err
 			}
 			if ops.emitBatch {
-				if _, err := booking.Validate(lines); err != nil {
+				if _, err := booking.Validate(res.Lines); err != nil {
 					return err
 				}
 				// Standard output is the batch and nothing else.
-				warnUncategorized(cmd.ErrOrStderr(), loose)
-				return writeBatch(cmd.OutOrStdout(), lines)
+				reportImport(cmd.ErrOrStderr(), res)
+				return writeBatch(cmd.OutOrStdout(), res.Lines)
 			}
 			if !format.IsMachine() {
 				// Before anything else, so it is seen before the write.
-				warnUncategorized(cmd.OutOrStdout(), loose)
+				reportImport(cmd.OutOrStdout(), res)
 			}
-			in := booking.Batch{Lines: lines, Total: len(lines)}
-			return bookLines(cmd.OutOrStdout(), format, depsSource(deps), in, ops.dryRun, ops.allOrNothing,
-				importResultWriter(loose))
+			in := booking.Batch{Lines: res.Lines, Total: len(res.Lines)}
+			opts := bookOpts{dryRun: ops.dryRun, allOrNothing: ops.allOrNothing, ifUnbooked: ops.ifUnbooked,
+				warnings: truncationWarnings(res.Truncated)}
+			return bookLines(cmd.OutOrStdout(), format, depsSource(deps), in, opts, importResultWriter(res))
 		},
 	}
 
@@ -137,6 +169,9 @@ are the lines of this batch.`,
 	cmd.Flags().BoolVar(&ops.dryRun, "dry-run", false, dryRunFlagUsage)
 	cmd.Flags().BoolVar(&ops.emitBatch, "emit-batch", false, "print the batch as JSON Lines for entries add --file; nothing is booked and Odoo is not asked")
 	cmd.Flags().BoolVar(&ops.allOrNothing, "all-or-nothing", false, "when a write fails, delete the entries this run created")
+	cmd.Flags().BoolVar(&ops.ifUnbooked, "if-unbooked", false, ifUnbookedFlagUsage)
+	cmd.Flags().StringVar(&ops.template, "description-template", "", "the description of entries whose [[mapping]] has none: a `TEMPLATE` with {text}, {category}, {projects}, {refs} and [optional sections]")
+	manual.SetFlagDefault(cmd.Flags(), "description-template", "{text}")
 	if err := cmd.MarkFlagRequired("worktime"); err != nil {
 		panic(err)
 	}
@@ -145,12 +180,15 @@ are the lines of this batch.`,
 }
 
 // importResultWriter prints the result of an import: that of the batch,
-// with the uncategorized time of the report.
-func importResultWriter(loose []worktime.Uncategorized) resultWriter {
+// with the uncategorized and skipped time of the report.
+func importResultWriter(res worktime.Result) resultWriter {
 	return func(w io.Writer, format output.Format, r batchResult) error {
-		out := output.EntryImport{Entries: []any{}, Days: []output.BatchDay{}, Uncategorized: uncategorizedOutput(loose)}
+		out := output.EntryImport{Entries: []any{}, Days: []output.BatchDay{}, Uncategorized: uncategorizedOutput(res.Uncategorized),
+			Skipped:  skippedOutput(res.Skipped),
+			Warnings: append([]output.Warning{}, r.warnings...)}
 		if r.dryRun != nil {
 			out.DryRun, out.Days = true, r.dryRun.Days
+			out.Warnings = r.dryRun.Warnings
 			for _, e := range r.dryRun.Entries {
 				out.Entries = append(out.Entries, e)
 			}
@@ -162,12 +200,18 @@ func importResultWriter(loose []worktime.Uncategorized) resultWriter {
 	}
 }
 
-// checkImportFlags rejects the flags --emit-batch has no use for.
+// checkImportFlags checks --description-template and rejects the flags
+// --emit-batch has no use for.
 func checkImportFlags(cmd *cobra.Command, ops *importOps) error {
+	if cmd.Flags().Changed("description-template") {
+		if err := config.CheckDescriptionTemplate(ops.template); err != nil {
+			return apperr.New(apperr.KindValidation, "--description-template: %v", err)
+		}
+	}
 	if !ops.emitBatch {
 		return nil
 	}
-	for _, f := range []string{"dry-run", "all-or-nothing", "json", "format"} {
+	for _, f := range []string{"dry-run", "all-or-nothing", "if-unbooked", "json", "format"} {
 		if cmd.Flags().Changed(f) {
 			return apperr.New(apperr.KindValidation, "--emit-batch cannot be used with --%s", f)
 		}
@@ -175,30 +219,30 @@ func checkImportFlags(cmd *cobra.Command, ops *importOps) error {
 	return nil
 }
 
-// importLines reads the worktime and maps it to the lines of a batch with
+// importReport reads the worktime and maps it to the lines of a batch with
 // the [[mapping]] of the config files.
-func importLines(stdin io.Reader, deps *app.Deps, ops *importOps) ([]booking.Line, []worktime.Uncategorized, error) {
+func importReport(stdin io.Reader, deps *app.Deps, ops *importOps) (worktime.Result, error) {
 	in := stdin
 	if ops.worktime != "-" {
 		f, err := os.Open(ops.worktime)
 		if err != nil {
-			return nil, nil, apperr.Wrap(apperr.KindValidation, err)
+			return worktime.Result{}, apperr.Wrap(apperr.KindValidation, err)
 		}
 		defer func() { _ = f.Close() }()
 		in = f
 	}
 	report, err := worktime.Parse(in)
 	if err != nil {
-		return nil, nil, err
+		return worktime.Result{}, err
 	}
 	if deps.FileConfig == nil {
-		return nil, nil, errors.New("no loader for the config files")
+		return worktime.Result{}, errors.New("no loader for the config files")
 	}
 	cfg, err := deps.FileConfig()
 	if err != nil {
-		return nil, nil, err
+		return worktime.Result{}, err
 	}
-	return report.Lines(cfg.Mapping, ops.date)
+	return report.Import(cfg.Mapping, worktime.Options{Date: ops.date, Template: ops.template})
 }
 
 // writeBatch prints lines as JSON Lines, the input of entries add --file.
@@ -211,6 +255,36 @@ func writeBatch(w io.Writer, lines []booking.Line) error {
 		}
 	}
 	return nil
+}
+
+// truncationWarnings warns about every description that was cut.
+func truncationWarnings(cut []worktime.Truncated) []output.Warning {
+	warnings := make([]output.Warning, 0, len(cut))
+	for _, t := range cut {
+		warnings = append(warnings, output.Warning{Kind: output.WarnDescriptionTruncated, Date: t.Day, Line: &t.Line,
+			Message: fmt.Sprintf("%s: line %d: the description of %q was cut from %d to %d characters",
+				t.Day, t.Line, t.Category, t.Length, worktime.MaxDescription)})
+	}
+	return warnings
+}
+
+// reportImport tells what to look at before booking: the uncategorized time,
+// the time that is skipped and the descriptions that are cut.
+func reportImport(w io.Writer, res worktime.Result) {
+	defer printWarnings(w, truncationWarnings(res.Truncated))
+	warnUncategorized(w, res.Uncategorized)
+	for _, s := range res.Skipped {
+		_, _ = fmt.Fprintf(w, "Skipped (skip = true): %s  %s  %s\n", s.Day, tui.FormatHours(float64(s.Seconds)/3600), s.Category)
+	}
+}
+
+// skippedOutput is the JSON form of skipped, [] when empty.
+func skippedOutput(skipped []worktime.Skipped) []output.Skipped {
+	out := make([]output.Skipped, 0, len(skipped))
+	for _, s := range skipped {
+		out = append(out, output.Skipped{Day: s.Day, Category: s.Category, Hours: float64(s.Seconds) / 3600})
+	}
+	return out
 }
 
 // warnUncategorized prints one warning per uncategorized time.

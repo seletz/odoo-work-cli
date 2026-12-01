@@ -197,9 +197,11 @@ time of a total-recall category: one table per category.
 
 | Key | Required | Meaning |
 | --- | --- | --- |
-| `category` | yes | the category name, exactly as in the worktime JSON (case-sensitive) |
-| `project_id` or `project` | yes | the Odoo project ID, greater than zero; or `project`, an ID, an [alias](#aliases) or (a part of) the project name |
+| `category` | yes | the category name as in the worktime JSON (case-sensitive), or a [glob](#mapping-glob) |
+| `project_id` or `project` | yes, unless `skip` | the Odoo project ID, greater than zero; or `project`, an ID, an [alias](#aliases) or (a part of) the project name |
 | `task_id` or `task` | no | a task ID of that project; or `task`, an ID, an alias or (a part of) the task name |
+| `description` | no | a [template](#mapping-description) of the booking text; without it `--description-template`, else `{text}` |
+| `skip` | no | `true`: do not book the category; leave out the five keys above |
 
 ```toml
 [[mapping]]
@@ -210,16 +212,78 @@ task_id = 982
 [[mapping]]
 category = "Category B"
 project_id = 7
+description = "{category}[ ({refs})]: {text}"
 
 [[mapping]]
 category = "Category C"
 project = "standup"           # an alias, or a name
+
+[[mapping]]
+category = "~/Work/*/scratch-*"   # a glob
+skip = true                       # not booked
 ```
+
+### Description templates { #mapping-description }
+
+The booking text of an imported entry comes from the first of these:
+
+1. the `description` of its mapping;
+2. `entries import --description-template` (MCP: `description_template`);
+3. `{text}`, the booking text of the worktime.
+
+So the flag fills in for the mappings without a `description`; it does not
+replace one.
+
+A template is fixed text, placeholders, or both:
+
+| Placeholder | Value, for the category on that day |
+| --- | --- |
+| `{text}` | the booking text of the worktime |
+| `{category}` | the category name (for a glob mapping the name, not the pattern) |
+| `{projects}` | the names of its total-recall projects, comma-separated |
+| `{refs}` | its references, for example issue numbers, comma-separated |
+
+Text in square brackets is an **optional section**. It is dropped, brackets and
+all, when any placeholder inside it has no value; otherwise it stays, without
+the brackets. Write `[[` and `]]` for a literal `[` and `]`, also inside a
+section; pairs are read from the left, and sections cannot be nested.
+
+| Template | With refs `#31` | Without refs |
+| --- | --- | --- |
+| `{category}[: {refs}]` | `Category A: #31` | `Category A` |
+| `{projects}[ ({refs})]` | `project-one (#31)` | `project-one` |
+| `{category} ({refs})` | `Category A (#31)` | `Category A ()` |
+| `[[{category}]] done` | `[Category A] done` | `[Category A] done` |
+
+Outside a section a placeholder without a value is just empty. Space at the
+start and end of the result is removed. An unknown placeholder, a single `{` or
+`}`, a section without a placeholder, unbalanced or nested brackets and a blank
+template are errors (`config` in a file, `validation` for the flag). A
+description of more than 500 characters is cut to 500, ending in `…`, and the
+import warns (`description_truncated`).
+
+### Globs and `skip` { #mapping-glob }
+
+A `category` with `*` or `?` is a pattern that has to match the whole category
+name:
+
+- `*` is any run of characters, also none, and it also crosses `/`;
+- `?` is exactly one character;
+- everything else stands for itself: there are no `[...]` sets, no escapes and
+  `~` is not expanded.
+
+A mapping with exactly the name of a category wins over every pattern. If
+several patterns match a category and no mapping names it exactly, the import
+fails with a `validation` error that names the patterns.
+
+With `skip = true` the time of the matching categories is deliberately not
+booked. The import lists it, per day and category, in its output and in
+`skipped` of the JSON.
 
 Each file is checked when it is loaded, by every command: a missing
 `category`, no project, a non-positive `project_id`, a negative `task_id`,
 `project` with `project_id` or `task` with `task_id`, a blank `project` or
-`task`, a category mapped twice in one file and an unknown key (e.g. `taks`)
+`task`, `skip = true` with a project or task, a category (or pattern) mapped twice in one file and an unknown key (e.g. `taks`)
 are `config` errors. Across files the mappings add up; the mapping of a later
 file replaces the one of the same category. Whether project and task exist is
 checked by the import, against Odoo; `project` and `task` are resolved there

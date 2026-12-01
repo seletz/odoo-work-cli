@@ -8,6 +8,35 @@ release. See [Releases and docs](explanation/50-releases-and-docs.md).
 
 ## [Unreleased]
 
+### Added
+
+- **Warning for days that are already booked, and `--if-unbooked` (#136).**
+  `entries add --file`/`--entries` and `entries import` warn, in a dry run and
+  before a write, about every day that already has entries ("already booked
+  10:30, this adds 9:30"), also when no description matches. The JSON of a dry
+  run and of `entries import` has `warnings`, and `days[]` has
+  `already_booked`; the write of `entries add --file` prints the warning on
+  standard error. With `--if-unbooked` (MCP: `if_unbooked`) nothing is written
+  when any day already has entries: the command, also with `--dry-run`, fails
+  with a `validation` error naming those days with their booked hours; its
+  `details` has one object per day, with the new field `date`.
+- **Globs and `skip = true` in `[[mapping]]` (#137).** `category` may be a
+  pattern with `*` (any characters, also `/`) and `?`; a mapping with the exact
+  name wins, and a category that several patterns match is a `validation` error
+  naming them. `skip = true` instead of a project deliberately does not book a
+  category: `entries import` lists its time per day, and in `skipped` of the
+  JSON.
+- **Description templates for imported entries (#138).** A `[[mapping]]` may
+  set `description` with `{text}`, `{category}`, `{projects}` and `{refs}`;
+  `entries import --description-template` (MCP: `description_template`) sets
+  one for the mappings without their own. The order is the mapping's
+  `description`, then the flag, then `{text}`. Text in `[...]` is an optional
+  section, dropped when a placeholder inside it is empty
+  (`{projects}[ ({refs})]`); `[[` and `]]` are literal brackets. Unknown
+  placeholders, sections without a placeholder and unbalanced brackets are
+  errors. The result is trimmed; over 500 characters it is cut, with a
+  `description_truncated` warning.
+
 ## [0.10.2] - 2026-12-01
 
 ### Added

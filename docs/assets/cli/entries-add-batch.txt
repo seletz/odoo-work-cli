@@ -1,3 +1,4 @@
+Warning: 2026-04-07: already booked 8:00, this adds 1:30
 Created entry 5000 (line 1)
 Created entry 5001 (line 2)
 Created 2 entries (1:30)

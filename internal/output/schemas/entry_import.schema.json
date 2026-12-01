@@ -4,7 +4,7 @@
   "title": "Result of entries import: the entries (with dry_run the proposals) and the uncategorized time of the worktime report",
   "type": "object",
   "additionalProperties": false,
-  "required": ["dry_run", "entries", "days", "uncategorized"],
+  "required": ["dry_run", "entries", "days", "uncategorized", "skipped", "warnings"],
   "properties": {
     "dry_run": {
       "type": "boolean",
@@ -27,6 +27,31 @@
     "days": {
       "$ref": "entry_batch_dry_run.schema.json#/properties/days",
       "description": "With dry_run the summary per day, as of a batch dry run; [] after a write"
+    },
+    "warnings": {
+      "$ref": "entry_batch_dry_run.schema.json#/properties/warnings",
+      "description": "Warnings as of a batch dry run, also after a write; [] when there is nothing"
+    },
+    "skipped": {
+      "type": "array",
+      "description": "Time that is deliberately not booked, of the categories a [[mapping]] with skip = true matches, in report order; [] when there is none",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["day", "category", "hours"],
+        "properties": {
+          "day": {
+            "$ref": "defs.schema.json#/$defs/date"
+          },
+          "category": {
+            "type": "string"
+          },
+          "hours": {
+            "$ref": "defs.schema.json#/$defs/hours",
+            "description": "rounded time of the category that day"
+          }
+        }
+      }
     },
     "uncategorized": {
       "type": "array",
