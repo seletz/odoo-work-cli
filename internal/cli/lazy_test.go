@@ -47,7 +47,7 @@ func assertInputErrorsBeforeSecrets(t *testing.T, tests []inputErrorCase) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			calls := 0
-			locked := func(string) (*config.Config, odoo.Client, error) {
+			locked := func(string, config.Needs) (*config.Config, odoo.Client, error) {
 				calls++
 				return nil, nil, apperr.New(apperr.KindSecretsLocked, "locked")
 			}
@@ -66,7 +66,7 @@ func assertInputErrorsBeforeSecrets(t *testing.T, tests []inputErrorCase) {
 }
 
 func TestSetupErrorStillReported(t *testing.T) {
-	locked := func(string) (*config.Config, odoo.Client, error) {
+	locked := func(string, config.Needs) (*config.Config, odoo.Client, error) {
 		return nil, nil, errors.New("boom")
 	}
 	code, out, _ := execute(t, locked, "whoami", "--json")

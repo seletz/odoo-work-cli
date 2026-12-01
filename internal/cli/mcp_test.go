@@ -23,14 +23,27 @@ type mcpSession struct {
 	id int
 }
 
+// readyResult wraps cfg in a discovery result whose secrets are all
+// resolved, as after a successful 1Password call.
+func readyResult(cfg *config.Config) *config.DiscoverResult {
+	rep := &config.SecretReport{OP: config.OPOK}
+	for _, s := range config.AllSecrets() {
+		rep.Secrets = append(rep.Secrets, config.SecretStatus{Secret: s, Source: config.SourceOP, Resolved: true})
+	}
+	return &config.DiscoverResult{Config: cfg, Secrets: rep}
+}
+
 // stagesOf adapts a one-piece setup for tests that never reach it.
 func stagesOf(setup setupFunc) mcpSetup {
 	var client odoo.Client
 	return mcpSetup{
-		loadConfig: func(f string) (*config.Config, error) {
-			c, cl, err := setup(f)
+		loadConfig: func(f string) (*config.DiscoverResult, error) {
+			c, cl, err := setup(f, config.NeedAPI|config.NeedWeb)
 			client = cl
-			return c, err
+			if err != nil {
+				return nil, err
+			}
+			return readyResult(c), nil
 		},
 		newClient: func(*config.Config) (odoo.Client, error) { return client, nil },
 	}
@@ -92,7 +105,7 @@ func fakeSession(t *testing.T, readOnly bool) *mcpSession {
 }
 
 var (
-	readTools  = []string{"whoami", "projects", "tasks", "entries", "timesheets", "clock_status", "clock_list"}
+	readTools  = []string{"whoami", "doctor", "projects", "tasks", "entries", "timesheets", "clock_status", "clock_list"}
 	writeTools = []string{"entries_add", "entries_update", "entries_delete", "clock_in", "clock_out", "clock_add", "clock_edit"}
 )
 
@@ -340,14 +353,14 @@ type stageProbe struct {
 
 func (p *stageProbe) stages() mcpSetup {
 	return mcpSetup{
-		loadConfig: func(string) (*config.Config, error) {
+		loadConfig: func(string) (*config.DiscoverResult, error) {
 			p.cfgCalls++
 			if p.locked {
 				return nil, apperr.New(apperr.KindSecretsLocked, "1Password is locked")
 			}
 			cfg := &config.Config{}
 			cfg.ApplyDefaults()
-			return cfg, nil
+			return readyResult(cfg), nil
 		},
 		newClient: func(*config.Config) (odoo.Client, error) {
 			p.clientCalls++
@@ -532,7 +545,7 @@ func TestMCPCommandOverStdio(t *testing.T) {
 		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
 		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"whoami","arguments":{}}}`,
 	}, "\n") + "\n"
-	root, _ := newRootCmd(noSetup(t))
+	root, _ := newRootCmd(hooks{setup: noSetup(t)})
 	var out bytes.Buffer
 	root.SetIn(strings.NewReader(in))
 	root.SetOut(&out)

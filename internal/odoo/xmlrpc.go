@@ -59,7 +59,7 @@ func (x *XMLRPCClient) Close() {
 // (it passes interactive: true which skips API key checking).
 func (x *XMLRPCClient) jsonSession() (*jsonRPCSession, error) {
 	if x.webPassword == "" {
-		return nil, apperr.New(apperr.KindConfig, "web_password not configured; required for clock in/out (set via [op_secrets] web_password or ODOO_WEB_PASSWORD env var)")
+		return nil, apperr.New(apperr.KindConfig, "login password not configured; required for clock in/out without --at (set ODOO_WEB_PASSWORD or password in [op_secrets])")
 	}
 	if x.jsonRPC == nil {
 		x.jsonRPC = newJSONRPCSession(x.url, x.database, x.login, x.webPassword, x.totpSecret)

@@ -20,6 +20,7 @@ more). `odoo-work-cli mcp --read-only` serves only the read-only tools.
 | Tool | Command | readOnlyHint | destructiveHint | idempotentHint |
 | --- | --- | --- | --- | --- |
 | [`whoami`](#whoami) | `whoami` | yes | no | yes |
+| [`doctor`](#doctor) | `doctor` | yes | no | yes |
 | [`projects`](#projects) | `projects` | yes | no | yes |
 | [`tasks`](#tasks) | `tasks` | yes | no | yes |
 | [`entries`](#entries) | `entries` | yes | no | yes |
@@ -46,6 +47,16 @@ Current Odoo user
 The Odoo user the server acts as: id, name, login, email, company. Same JSON as `odoo-work-cli whoami --json`.
 
 No arguments.
+
+## `doctor`
+
+Secrets check
+
+Which secrets are resolvable and from where (env, op, config), without connecting to Odoo and without values; ready.api (every Odoo tool) and ready.web (clock_in/clock_out without at). Call it before a series of writes: if a group is not ready because 1Password is locked (op.state locked), ask the user to unlock once. Same JSON as `odoo-work-cli doctor --json`.
+
+| Argument | Type | Required | Description |
+| --- | --- | --- | --- |
+| `require` | string | no | api or web: fail with secrets_locked or config instead of reporting when that group is not ready |
 
 ## `projects`
 

@@ -32,6 +32,8 @@ Clocking in while already clocked in is a conflict error.`,
   odoo-work-cli clock out --at "2026-04-09 12:00"
   odoo-work-cli clock in --at "2026-04-09 12:45"`,
 		Annotations: map[string]string{
+			manual.Secrets:            "api, web",
+			manual.SecretsAPIOnlyWith: "at",
 			manual.Output: `Prints "Clocked in at HH:MM"; with --at "Clocked in at YYYY-MM-DD HH:MM
 (#ID)".
 

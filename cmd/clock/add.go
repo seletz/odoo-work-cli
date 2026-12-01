@@ -112,6 +112,7 @@ right, with you set as your own attendance manager.`,
   # An overlapping span is a conflict, and nothing is changed
   odoo-work-cli clock add --date 2026-04-08 --in 11:00 --out 13:00`,
 		Annotations: map[string]string{
+			manual.Secrets: "api",
 			manual.Output: `Prints "Created attendance #ID: FROM - TO".
 
 With --json the created record.`,

@@ -203,6 +203,7 @@ right, with you set as your own attendance manager.`,
   # Backfill a day, but never overwrite an existing record
   odoo-work-cli clock edit --date 2026-04-06 --in 09:00 --out 13:00 --create-only`,
 		Annotations: map[string]string{
+			manual.Secrets: "api",
 			manual.Synopsis: `odoo-work-cli clock edit [--date YYYY-MM-DD] [--id ID] [--in TIME] [--out TIME] [--json | --format FORMAT]
 odoo-work-cli clock edit --create-only [--date YYYY-MM-DD] --in TIME --out TIME [--json | --format FORMAT]`,
 			manual.Output: `"Updated attendance #ID" with the old (was) and the new (now) check-in,

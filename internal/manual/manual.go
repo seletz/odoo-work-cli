@@ -60,6 +60,15 @@ const (
 	// variable names; "" for none). Without it, an online command lists
 	// every variable of Environment.
 	Env = "man:env"
+	// Secrets lists the secret groups an online command needs before it
+	// connects, comma separated: "api" (XML-RPC with the API key), "web"
+	// (the web session: login password, TOTP secret with 2FA) or "none".
+	// The command fails with secrets_locked or config before any Odoo
+	// call when one of them cannot be resolved. SECRETS shows it.
+	Secrets = "man:secrets"
+	// SecretsAPIOnlyWith names a flag that reduces Secrets to "api" when
+	// it is set (clock in/out --at writes over XML-RPC).
+	SecretsAPIOnlyWith = "man:secrets-api-only-with"
 	// Files replaces the generated FILES list (comma separated keys of
 	// FileHelp; "" for none). Without it, an online command lists
 	// OnlineFiles.
@@ -208,6 +217,64 @@ func KindsOf(cmd *cobra.Command) []apperr.Kind {
 		}
 	}
 	return out
+}
+
+// SecretNeeds returns what cmd needs before it connects: its Secrets
+// annotation, reduced to api when the SecretsAPIOnlyWith flag is set. A
+// command without the annotation needs api (every connection logs in
+// with the API key); CheckDocumented makes online commands declare it.
+//
+// :param cmd: the command, with its flags parsed
+// :returns: the needs, or an error for an invalid annotation
+func SecretNeeds(cmd *cobra.Command) (config.Needs, error) {
+	v, ok := cmd.Annotations[Secrets]
+	if !ok {
+		return config.NeedAPI, nil
+	}
+	n, err := config.ParseNeeds(v)
+	if err != nil {
+		return config.NeedNone, err
+	}
+	if flag := cmd.Annotations[SecretsAPIOnlyWith]; flag != "" && cmd.Flags().Changed(flag) {
+		n = config.NeedAPI
+	}
+	return n, nil
+}
+
+// SecretsHelp returns the SECRETS text of cmd: which secrets it needs and
+// where each comes from; "" for a command that needs none.
+//
+// :param cmd: the command
+// :returns: the text
+func SecretsHelp(cmd *cobra.Command) string {
+	n, err := config.ParseNeeds(cmd.Annotations[Secrets])
+	if err != nil || n == config.NeedNone {
+		return ""
+	}
+	var b strings.Builder
+	if n&config.NeedAPI != 0 {
+		b.WriteString("XML-RPC with the API key: url, database, username (ODOO_URL, ODOO_DATABASE, ODOO_USERNAME) " +
+			"and api-key (ODOO_PASSWORD).")
+	}
+	if n&config.NeedWeb != 0 {
+		if b.Len() > 0 {
+			b.WriteString(" ")
+		}
+		b.WriteString("The web session of the attendance systray: the login password (password, ODOO_WEB_PASSWORD) " +
+			"and, for accounts with two-factor authentication, totp_secret (ODOO_TOTP_SECRET).")
+		if f := cmd.Annotations[SecretsAPIOnlyWith]; f != "" {
+			b.WriteString(" With --" + f + " only the API key secrets are needed.")
+		}
+	}
+	if n&config.NeedWebOptional != 0 {
+		b.WriteString(" The login password (password, ODOO_WEB_PASSWORD) and totp_secret (ODOO_TOTP_SECRET) are resolved " +
+			"too when configured, but not required: only clocking in or out needs them.")
+	}
+	b.WriteString(" Each comes from an environment variable, else from [op_secrets] (1Password or a plain value), " +
+		"else from the config file; only the secrets listed here are resolved. If one cannot be resolved the command " +
+		"fails before it connects: secrets_locked when 1Password is locked, config when it is not configured. " +
+		"odoo-work-cli doctor shows the state of every secret.")
+	return b.String()
 }
 
 // SetFlagDefault records the default of flag name as shown in OPTIONS,

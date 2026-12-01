@@ -113,6 +113,7 @@ before 'clock edit' to see what is already recorded.
   # One day as JSON
   odoo-work-cli clock list --date 2026-04-08 --json`,
 		Annotations: map[string]string{
+			manual.Secrets:  "api",
 			manual.Synopsis: "odoo-work-cli clock list [--date YYYY-MM-DD | --week YYYY-Www] [--json | --format FORMAT]",
 			manual.Output: `The columns ID, Check In, Check Out (with the date if it is on a later
 day, --:-- while running) and Duration (H:MM, "(running)" for a running

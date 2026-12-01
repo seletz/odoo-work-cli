@@ -34,7 +34,7 @@ const mcpInstructions = `Odoo 17 timesheets (project/task bookings) and attendan
 	`Check state before writing (entries with date, clock_list) and ask the user before every tool that writes, above all entries_update, entries_delete and clock_edit, which overwrite or remove data. ` +
 	`A failed call is a tool result with isError true and {"error":{"kind":…,"message":…}}: branch on kind. ` +
 	`validation: fix the arguments; not_found: look the ID up again; conflict: re-read the state (clock_status, clock_list) and decide; ` +
-	`secrets_locked: stop and ask the user to unlock 1Password; auth, config, access_denied: ask the user; network: retry once. Never retry a write in a loop. ` +
+	`secrets_locked: stop and ask the user to unlock 1Password (doctor shows which secrets are missing, without values); auth, config, access_denied: ask the user; network: retry once. Never retry a write in a loop. ` +
 	`Results over 32 KiB come in pages: the second content item has next.cursor; pass it as cursor with the same other arguments.`
 
 // pagingNote ends the description of every list tool.
@@ -65,6 +65,10 @@ func mcpTools() []mcp.Tool {
 	return []mcp.Tool{
 		read(mcp.Tool{Name: "whoami", Title: "Current Odoo user", Command: []string{"whoami"},
 			Description: "The Odoo user the server acts as: id, name, login, email, company. Same JSON as `odoo-work-cli whoami --json`."}),
+		read(mcp.Tool{Name: "doctor", Title: "Secrets check", Command: []string{"doctor"},
+			Description: "Which secrets are resolvable and from where (env, op, config), without connecting to Odoo and without values; ready.api (every Odoo tool) and ready.web (clock_in/clock_out without at). " +
+				"Call it before a series of writes: if a group is not ready because 1Password is locked (op.state locked), ask the user to unlock once. Same JSON as `odoo-work-cli doctor --json`.",
+			Params: []mcp.Param{{Name: "require", Type: "string", Description: "api or web: fail with secrets_locked or config instead of reporting when that group is not ready"}}}),
 		read(mcp.Tool{Name: "projects", Title: "List projects", Command: []string{"projects"}, Units: []string{""},
 			Description: "Projects (with the configured filters), with id, name, customer, company, stage. Use search to find the project ID to book on. Same JSON as `odoo-work-cli projects --json`." + pagingNote,
 			Params: []mcp.Param{pCursor,
@@ -157,55 +161,91 @@ type keepOpen struct{ odoo.Client }
 func (keepOpen) Close() {}
 
 // mcpSetup is the server's setup in two stages. Loading the config is the
-// stage that resolves 1Password references; creating the client is the
-// stage that logs in to Odoo. They are cached separately: secrets once op
-// succeeded, the client once the login succeeded.
+// stage that resolves 1Password references: all of them in one op call
+// (the tools of one server need both the API key and the web session),
+// recording a locked 1Password instead of failing, so the secrets that did
+// resolve can be used. Creating the client is the stage that logs in to
+// Odoo. They are cached separately: secrets once op answered, the client
+// once the login succeeded.
 type mcpSetup struct {
-	loadConfig func(cfgFile string) (*config.Config, error)
+	loadConfig func(cfgFile string) (*config.DiscoverResult, error)
 	newClient  func(cfg *config.Config) (odoo.Client, error)
 }
 
-// mcpStages is the real two-stage setup.
-var mcpStages = mcpSetup{loadConfig: loadKindedConfig, newClient: newClient}
+// mcpStages is the real setup.
+var mcpStages = mcpSetup{loadConfig: inspectKinded, newClient: newClient}
 
 // sharedState caches the resolved config and the client for the life of
 // the MCP server.
 type sharedState struct {
 	mu     sync.Mutex
 	stages mcpSetup
-	cfg    *config.Config
+	res    *config.DiscoverResult
 	client odoo.Client
 }
 
-// setup is the setupFunc of every tool call. A failed config stage
-// (1Password locked) is not kept; a failed client stage keeps the config,
-// so a network error never costs another op call.
-func (st *sharedState) setup(cfgFile string) (*config.Config, odoo.Client, error) {
+// setup is the setupFunc of every tool call. Before the client stage each
+// call checks the secrets its command needs, so a command never logs in
+// without them (#124). A failed client stage keeps the config, so a
+// network error never costs another op call.
+func (st *sharedState) setup(cfgFile string, needs config.Needs) (*config.Config, odoo.Client, error) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	if err := st.loadLocked(cfgFile); err != nil {
+	if err := st.loadLocked(cfgFile, needs); err != nil {
+		return nil, nil, err
+	}
+	if err := st.res.Secrets.Check(needs); err != nil {
 		return nil, nil, err
 	}
 	if st.client == nil {
-		cl, err := st.stages.newClient(st.cfg)
+		cl, err := st.stages.newClient(st.res.Config)
 		if err != nil {
 			return nil, nil, err
 		}
 		st.client = cl
 	}
-	return st.cfg, keepOpen{st.client}, nil
+	return st.res.Config, keepOpen{st.client}, nil
 }
 
-func (st *sharedState) loadLocked(cfgFile string) error {
-	if st.cfg != nil {
+// loadLocked loads the config unless the cached one serves needs or is
+// final. A cached load in which 1Password was locked (or failed) serves
+// the calls whose secrets did resolve without asking 1Password again; a
+// call that needs one of the locked secrets loads again, one op call, so
+// unlocking 1Password helps without a restart. A failed load is not kept.
+func (st *sharedState) loadLocked(cfgFile string, needs config.Needs) error {
+	if st.res != nil && (st.res.Secrets.Check(needs) == nil || complete(st.res)) {
 		return nil
 	}
-	cfg, err := st.stages.loadConfig(cfgFile)
+	res, err := st.stages.loadConfig(cfgFile)
 	if err != nil {
 		return err
 	}
-	st.cfg = cfg
+	st.res = res
 	return nil
+}
+
+// complete reports whether 1Password answered in res (or was not needed):
+// loading again cannot change it.
+func complete(res *config.DiscoverResult) bool {
+	op := res.Secrets.OP
+	return op != config.OPLocked && op != config.OPError
+}
+
+// inspect is doctor's inspectFunc: the cached load if it is complete,
+// else a new load, which is kept for the next calls. So doctor at the
+// start of a session is the one 1Password prompt.
+func (st *sharedState) inspect(cfgFile string) (*config.DiscoverResult, error) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if st.res != nil && complete(st.res) {
+		return st.res, nil
+	}
+	res, err := st.stages.loadConfig(cfgFile)
+	if err != nil {
+		return nil, err
+	}
+	st.res = res
+	return res, nil
 }
 
 // resolve loads the config now (eager secrets), ignoring a failure: the
@@ -213,7 +253,7 @@ func (st *sharedState) loadLocked(cfgFile string) error {
 func (st *sharedState) resolve(cfgFile string) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	_ = st.loadLocked(cfgFile)
+	_ = st.loadLocked(cfgFile, config.NeedAPI|config.NeedWeb)
 }
 
 // reset drops config and client, so the next call resolves secrets and
@@ -221,7 +261,7 @@ func (st *sharedState) resolve(cfgFile string) {
 func (st *sharedState) reset() {
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	st.cfg = nil
+	st.res = nil
 	st.dropClientLocked()
 }
 
@@ -279,7 +319,8 @@ func newMCPServer(global []string, stages mcpSetup, readOnly, eager bool) (*mcp.
 	}
 	runCLI := func(_ context.Context, argv []string) (string, bool) {
 		var out bytes.Buffer
-		code, err := runErr(append(slices.Clone(global), argv...), &out, io.Discard, st.setup)
+		code, err := runHooks(append(slices.Clone(global), argv...), &out, io.Discard,
+			hooks{setup: st.setup, inspect: st.inspect})
 		if err != nil && apperr.KindOf(err) == apperr.KindAuth {
 			st.reset()
 		}
@@ -335,7 +376,7 @@ tools/list and tools/call. There is no port and no daemon. Protocol revisions
 
 Every tool is one command of this CLI. A call runs that command in-process
 with --json, so validation, output fields and error kinds are exactly those of
-the CLI. Read tools: whoami, projects, tasks, entries, timesheets,
+the CLI. Read tools: whoami, doctor, projects, tasks, entries, timesheets,
 clock_status, clock_list. Write tools: entries_add, entries_update,
 entries_delete, clock_in, clock_out, clock_add, clock_edit. The tools carry
 the MCP annotations readOnlyHint, destructiveHint and idempotentHint;
@@ -347,11 +388,16 @@ larger than 32 KiB come in pages; the second content item carries the cursor
 of the next page.
 
 Configuration and secrets load on the first tool call that needs them, not at
-start: the server starts and lists its tools even with 1Password locked, and
-such a call reports secrets_locked. The next call tries again. Once 1Password
-has answered, the resolved secrets are kept for the life of the server, even
-when the Odoo login fails (network), so 1Password is asked at most once; an
-auth error discards them and the next call resolves again. With
+start: the server starts and lists its tools even with 1Password locked. All
+secrets are resolved in one 1Password call; each tool call then checks the
+secrets its command needs before it connects. A call whose secrets are
+missing because 1Password is locked reports secrets_locked and the next such
+call asks 1Password again; calls whose secrets did resolve (for example the
+API key from the environment) work meanwhile. Once 1Password has answered,
+the resolved secrets are kept for the life of the server, even when the Odoo
+login fails (network), so 1Password is asked at most once; an auth error
+discards them and the next call resolves again. The doctor tool shows the
+state of every secret, and calling it first is the one 1Password prompt. With
 --secrets eager (or ODOO_WORK_CLI_MCP_SECRETS=eager) the secrets resolve at
 server start, so the 1Password prompt comes when the client starts; if that
 fails the server still starts and calls report secrets_locked. The connection
@@ -373,6 +419,7 @@ error stays empty.`,
   echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | odoo-work-cli mcp`,
 		Annotations: map[string]string{
 			manual.Group:          manual.GroupAgents,
+			manual.Secrets:        "api, web",
 			manual.StaticExamples: "true",
 			manual.Env:            strings.Join(append(manual.OdooEnv(), manual.MCPSecretsEnv), ", "),
 			manual.Output: "Only MCP protocol messages, one JSON-RPC 2.0 response per line on standard output. " +

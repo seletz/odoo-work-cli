@@ -43,6 +43,7 @@ output.
 | `entries delete ID` | the entry as it was before deletion | `entry.schema.json` |
 | `entries add` / `update` with `--dry-run` | the entry that would be written, plus `dry_run` and `duplicates` | `entry_dry_run.schema.json` |
 | `whoami` | the current user | `user.schema.json` |
+| `doctor` | the secrets report (never values) | `doctor.schema.json` |
 | `clock status` | clock state with today's periods | `clock_status.schema.json` |
 | `clock list` | array of attendance records, oldest first | `attendance.schema.json` |
 | `clock in` / `clock out` | the created or closed record | `attendance.schema.json` |
@@ -97,3 +98,4 @@ $ odoo-work-cli clock list --date 2026-04-08 --json
 | `user` | id, name, login, email, company |
 | `clock_status` | clocked_in, current_id, check_in, elapsed_minutes, periods, total_hours, total_minutes |
 | `attendance_edit` | the `attendance` fields plus `before` |
+| `doctor` | backend, config_files, op (state, message), secrets (name, env, needed_for, optional, source, resolved, problem, message), ready (api, web) |

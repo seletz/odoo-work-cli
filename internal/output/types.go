@@ -290,3 +290,39 @@ func optID(id int64) *int64 {
 	}
 	return &id
 }
+
+// Doctor is the secrets report of doctor. It never holds a secret value.
+type Doctor struct {
+	Backend     string         `json:"backend"`
+	ConfigFiles []string       `json:"config_files"`
+	OP          DoctorOP       `json:"op"`
+	Secrets     []DoctorSecret `json:"secrets"`
+	Ready       DoctorReady    `json:"ready"`
+}
+
+// DoctorOP is the outcome of the 1Password call.
+type DoctorOP struct {
+	State   string  `json:"state"`
+	Message *string `json:"message"`
+}
+
+// DoctorSecret is the state of one secret: where it came from, whether it
+// has a value and, if not, why.
+type DoctorSecret struct {
+	Name      string   `json:"name"`
+	Env       string   `json:"env"`
+	NeededFor []string `json:"needed_for"`
+	Optional  bool     `json:"optional"`
+	Source    string   `json:"source"`
+	Resolved  bool     `json:"resolved"`
+	Problem   *string  `json:"problem"`
+	Message   *string  `json:"message"`
+}
+
+// DoctorReady says whether the commands of each group can run: api for
+// every command that reads or writes Odoo, web for clock in/out without
+// --at.
+type DoctorReady struct {
+	API bool `json:"api"`
+	Web bool `json:"web"`
+}

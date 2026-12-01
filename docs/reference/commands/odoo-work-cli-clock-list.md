@@ -135,6 +135,10 @@ Fields of attendance.schema.json:
 `XDG_CONFIG_HOME`
 :   Base directory of the global config file; default ~/.config.
 
+## SECRETS
+
+XML-RPC with the API key: url, database, username (ODOO_URL, ODOO_DATABASE, ODOO_USERNAME) and api-key (ODOO_PASSWORD). Each comes from an environment variable, else from [op_secrets] (1Password or a plain value), else from the config file; only the secrets listed here are resolved. If one cannot be resolved the command fails before it connects: secrets_locked when 1Password is locked, config when it is not configured. odoo-work-cli doctor shows the state of every secret.
+
 ## FILES
 
 `~/.config/odoo-work-cli/config.toml`

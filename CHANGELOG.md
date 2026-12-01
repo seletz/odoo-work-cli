@@ -8,6 +8,33 @@ release. See [Releases and docs](explanation/50-releases-and-docs.md).
 
 ## [Unreleased]
 
+### Added
+
+- **`odoo-work-cli doctor`: which secrets are resolvable (#124).** Reports for
+  url, database, username, api-key, password and totp_secret whether each has
+  a value and where it comes from (`env`, `op`, `config`, `none`), never the
+  value, the 1Password state and whether the `api` group (every Odoo command)
+  and the `web` group (`clock in`/`clock out` without `--at`) are ready. It
+  makes no Odoo call and exits 0 with a locked 1Password; `--require api|web`
+  fails with `secrets_locked` or `config` instead. Also an MCP read tool
+  (`doctor`); over MCP a successful check keeps the secrets for later calls.
+- **Every command declares the secrets it needs (#124).** The new SECRETS
+  section of each reference and man page lists them; see "Secrets per
+  command" in the configuration reference.
+
+### Changed
+
+- **Secrets are checked before anything connects (#124).** A command resolves
+  only the secrets it needs and fails with `secrets_locked` (1Password locked)
+  or `config` (not configured, naming the variable) before its first Odoo
+  call. `entries`, `projects` and other reads no longer ask 1Password for the
+  login password, so with the API key in the environment they never prompt.
+  `clock in` and `clock out` without `--at` fail up front without a login
+  password instead of after the XML-RPC login. The MCP server checks per tool
+  call what its command needs.
+- Plain (non-`op://`) values in `[op_secrets]` are used even when the `op`
+  CLI is not installed.
+
 ## [0.9.1] - 2026-11-10
 
 ### Fixed

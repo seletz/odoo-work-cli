@@ -26,7 +26,8 @@ the status column, use entries.`,
 		Example: `  # The entries of week 15 of 2026
   odoo-work-cli timesheets --week 2026-W15`,
 		Annotations: map[string]string{
-			manual.Group: manual.GroupTimesheets,
+			manual.Secrets: "api",
+			manual.Group:   manual.GroupTimesheets,
 			manual.Output: `A "Week: FROM to TO" line, then the columns ID, Date, ProjID, Project,
 TaskID, Task, Description and Hours (decimal), then the total in hours.
 

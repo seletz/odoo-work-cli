@@ -2,11 +2,13 @@ package manual
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/spf13/cobra"
 
 	"github.com/seletz/odoo-work-cli/internal/apperr"
+	"github.com/seletz/odoo-work-cli/internal/config"
 )
 
 func TestList_SplitsAndTrims(t *testing.T) {
@@ -109,5 +111,56 @@ func TestSitePages_HaveTitles(t *testing.T) {
 		if title == "" {
 			t.Errorf("site page %s has no title", path)
 		}
+	}
+}
+
+func TestSecretNeeds(t *testing.T) {
+	newCmd := func(ann map[string]string) *cobra.Command {
+		c := &cobra.Command{Use: "x", Annotations: ann, Run: func(*cobra.Command, []string) {}}
+		c.Flags().String("at", "", "a time")
+		return c
+	}
+	web := map[string]string{Secrets: "api, web", SecretsAPIOnlyWith: "at"}
+	tests := []struct {
+		name    string
+		ann     map[string]string
+		args    []string
+		want    config.Needs
+		wantErr bool
+	}{
+		{"api", map[string]string{Secrets: "api"}, nil, config.NeedAPI, false},
+		{"none", map[string]string{Secrets: "none"}, nil, config.NeedNone, false},
+		{"web without --at", web, nil, config.NeedAPI | config.NeedWeb, false},
+		{"web with --at: api only", web, []string{"--at", "10:00"}, config.NeedAPI, false},
+		{"undeclared online command: api", nil, nil, config.NeedAPI, false},
+		{"bad value", map[string]string{Secrets: "keychain"}, nil, config.NeedNone, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := newCmd(tt.ann)
+			if err := c.ParseFlags(tt.args); err != nil {
+				t.Fatal(err)
+			}
+			got, err := SecretNeeds(c)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("err = %v, wantErr %v", err, tt.wantErr)
+			}
+			if got != tt.want {
+				t.Errorf("SecretNeeds = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSecretsHelp(t *testing.T) {
+	c := &cobra.Command{Use: "out", Annotations: map[string]string{Secrets: "api, web", SecretsAPIOnlyWith: "at"}}
+	got := SecretsHelp(c)
+	for _, want := range []string{"ODOO_PASSWORD", "ODOO_WEB_PASSWORD", "ODOO_TOTP_SECRET", "--at"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("SecretsHelp lacks %q:\n%s", want, got)
+		}
+	}
+	if got := SecretsHelp(&cobra.Command{Use: "x", Annotations: map[string]string{Secrets: "none"}}); got != "" {
+		t.Errorf("SecretsHelp(none) = %q, want empty", got)
 	}
 }
