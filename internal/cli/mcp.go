@@ -32,7 +32,7 @@ const mcpInstructions = `Odoo 17 timesheets (project/task bookings) and attendan
 	`Look IDs up, never guess them: projects (search) and tasks for project and task IDs, entries for entry IDs, clock_list for attendance IDs. ` +
 	`entries_add, entries_update and tasks also take project and task by name: an ID, a configured alias or a part of the name. The written entry says in resolved_by how each was resolved (id, alias, exact, substring). ` +
 	`Before you book, propose with entries_add dry_run=true (it resolves project and task and lists duplicates without writing), show the user, then call entries_add without dry_run. ` +
-	`Check state before writing (entries with date, clock_list) and ask the user before every tool that writes, above all entries_update, entries_delete and clock_edit, which overwrite or remove data. ` +
+	`Check state before writing (day or entries with date, clock_list) and ask the user before every tool that writes, above all entries_update, entries_delete and clock_edit, which overwrite or remove data. ` +
 	`A failed call is a tool result with isError true and {"error":{"kind":…,"message":…}}: branch on kind. ` +
 	`validation: fix the arguments; not_found: look the ID or name up again; ambiguous: the name matches several candidates (id, name, company in error.candidates), ask the user which one and pass its ID; conflict: re-read the state (clock_status, clock_list) and decide; ` +
 	`secrets_locked: stop and ask the user to unlock 1Password; auth, config, access_denied: ask the user; network: retry once. Never retry a write in a loop. ` +
@@ -97,6 +97,16 @@ func mcpTools() []mcp.Tool {
 			Params: []mcp.Param{pCursor,
 				{Name: "date", Type: "string", Description: "the day, YYYY-MM-DD (default today); not together with week"},
 				{Name: "week", Type: "string", Description: "an ISO week, e.g. 2026-W10; not together with date"}}}),
+		read(mcp.Tool{Name: "day", Title: "Day summary", Command: []string{"day"}, Units: []string{"", "days", "groups"},
+			Narrow:      "a single date, a shorter range or skip_empty",
+			Description: "One day (default today) in one call: attendance periods, timesheet entries grouped by project and task, attended_hours, booked_hours, unbooked_hours (attended minus booked) and overbooked (true when that is negative). Check it before and after booking. With since or week: an array with one such object per day, to find forgotten days and double bookings; with totals: {days, total}. Same JSON as `odoo-work-cli day --json`." + pagingNote,
+			Params: []mcp.Param{pCursor,
+				{Name: "date", Type: "string", Description: "the day, YYYY-MM-DD (default today); not together with since, until or week"},
+				{Name: "since", Type: "string", Description: "first day of a range, YYYY-MM-DD; the result is then an array of days"},
+				{Name: "until", Type: "string", Description: "last day of the range, YYYY-MM-DD (default today); needs since; at most 366 days"},
+				{Name: "week", Type: "string", Description: "an ISO week, e.g. 2026-W10, as a range from Monday to Sunday; not together with date, since or until"},
+				{Name: "totals", Type: "boolean", Description: "needs since or week: return {days, total}, with the summed attended, booked and unbooked time in total"},
+				{Name: "skip_empty", Type: "boolean", Description: "needs since or week: leave out days without periods and entries"}}}),
 
 		write(mcp.Tool{Name: "entries_add", Title: "Book a timesheet entry", Command: []string{"entries", "add"},
 			Description: "Create a timesheet entry and return it. Name the project (project or project_id) and, optionally, its task (task or task_id); resolved_by in the result says how each was resolved, and a configured alias wins over an exact name. With dry_run=true nothing is written: the entry that would be created comes back with dry_run true and the duplicates (same day, project, task and description). Propose with dry_run first. Same JSON as `odoo-work-cli entries add --json`.",
@@ -345,7 +355,7 @@ tools/list and tools/call. There is no port and no daemon. Protocol revisions
 Every tool is one command of this CLI. A call runs that command in-process
 with --json, so validation, output fields and error kinds are exactly those of
 the CLI. Read tools: whoami, projects, tasks, entries, timesheets,
-clock_status, clock_list. Write tools: entries_add, entries_update,
+clock_status, clock_list, day. Write tools: entries_add, entries_update,
 entries_delete, clock_in, clock_out, clock_add, clock_edit. The tools carry
 the MCP annotations readOnlyHint, destructiveHint and idempotentHint;
 entries_update, entries_delete and clock_edit are destructive.

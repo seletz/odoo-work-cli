@@ -10,6 +10,15 @@ release. See [Releases and docs](explanation/50-releases-and-docs.md).
 
 ### Added
 
+- `odoo-work-cli day [--date D | --since D [--until D] | --week YYYY-Www]`:
+  attendance periods, timesheet entries grouped by project and task, and the
+  totals attended, booked and unbooked (attended minus booked) of a day, or of
+  every day of a range, as a table or with `--json`. A running period counts
+  until now. A day with more booked than attended shows `Overbooked: H:MM`
+  and has `overbooked: true`. With a range, `--totals` adds the total of all
+  days (JSON `{days, total}`) and `--skip-empty` leaves out days without
+  attendance and entries (#121).
+- MCP read tool `day`, also served with `--read-only` (#121).
 - **Book by name (#123).** `entries add` and `entries update` take
   `--project NAME|ID` and `--task NAME|ID`, and `tasks` takes
   `--project NAME|ID` (the same as its argument). A number is an ID;

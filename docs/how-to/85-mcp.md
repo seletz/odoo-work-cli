@@ -60,7 +60,7 @@ claude mcp add --scope user odoo-work-cli -- odoo-work-cli mcp --read-only
 ```
 
 `--read-only` serves only the read tools (`whoami`, `projects`, `tasks`,
-`entries`, `timesheets`, `clock_status`, `clock_list`). The write tools are
+`entries`, `timesheets`, `clock_status`, `clock_list`, `day`). The write tools are
 not listed and cannot be called. `mcp print --read-only` adds the flag to the
 printed configuration.
 
