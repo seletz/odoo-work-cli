@@ -122,7 +122,7 @@ Fields of clock_status.schema.json:
 
 ## SECRETS
 
-XML-RPC with the API key: url, database, username (ODOO_URL, ODOO_DATABASE, ODOO_USERNAME) and api-key (ODOO_PASSWORD). Each comes from an environment variable, else from [op_secrets] (1Password or a plain value), else from the config file; only the secrets listed here are resolved. If one cannot be resolved the command fails before it connects: secrets_locked when 1Password is locked, config when it is not configured. odoo-work-cli doctor shows the state of every secret.
+XML-RPC with the API key: url, database, username (ODOO_URL, ODOO_DATABASE, ODOO_USERNAME) and api-key (ODOO_PASSWORD). Each comes from an environment variable, else from [op_secrets] (1Password or a plain value), else from the config file; only the secrets listed here are resolved. If one cannot be resolved the command fails before it connects: secrets_locked when 1Password is locked or the op CLI is missing, config when it is not configured. odoo-work-cli doctor shows the state of every secret.
 
 ## FILES
 

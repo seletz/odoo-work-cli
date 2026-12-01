@@ -272,7 +272,7 @@ func SecretsHelp(cmd *cobra.Command) string {
 	}
 	b.WriteString(" Each comes from an environment variable, else from [op_secrets] (1Password or a plain value), " +
 		"else from the config file; only the secrets listed here are resolved. If one cannot be resolved the command " +
-		"fails before it connects: secrets_locked when 1Password is locked, config when it is not configured. " +
+		"fails before it connects: secrets_locked when 1Password is locked or the op CLI is missing, config when it is not configured. " +
 		"odoo-work-cli doctor shows the state of every secret.")
 	return b.String()
 }

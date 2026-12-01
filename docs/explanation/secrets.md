@@ -49,8 +49,9 @@ Each command declares what it needs: `api` (the API key and the server
 coordinates) or, for `clock in` and `clock out` without `--at`, also `web`
 (the login password, and the TOTP secret with 2FA). After resolving, the
 command checks that each of them has a value, before its first Odoo call.
-A locked 1Password is `secrets_locked`, a secret configured nowhere is
-`config`, naming the environment variable. So a command either has what it
+A reference 1Password cannot deliver (locked, or no `op` CLI on PATH) is
+`secrets_locked`, a secret configured nowhere is `config`, naming the
+environment variable. So a command either has what it
 needs or fails up front; it never gets halfway, for example to a web login
 without a password.
 

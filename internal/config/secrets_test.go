@@ -261,13 +261,15 @@ func TestInspect(t *testing.T) {
 			wantErrMsg: "isn't a vault",
 		},
 		{
+			// Same contract as #119: an op:// reference that cannot be
+			// resolved is secrets_locked, also without the op CLI.
 			name:       "op not installed",
 			body:       opSecretsTOML,
 			unavail:    true,
 			wantOP:     OPUnavailable,
 			want:       map[Secret]SecretStatus{SecretPassword: {Source: SourceOP, Problem: ProblemOPUnavailable}},
-			wantAPI:    apperr.KindConfig,
-			wantWeb:    apperr.KindConfig,
+			wantAPI:    apperr.KindSecretsLocked,
+			wantWeb:    apperr.KindSecretsLocked,
 			wantErrMsg: "op CLI",
 		},
 		{

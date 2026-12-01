@@ -63,9 +63,9 @@ and [Secrets](../explanation/secrets.md).
 
 Every command declares the secrets it needs (the SECRETS section of its
 [reference page](commands/index.md)). Only those are resolved, and the command
-checks them before any Odoo call: a secret that 1Password cannot deliver
-because it is locked is `secrets_locked`, one that is configured nowhere is
-`config`. Nothing reaches Odoo half-configured.
+checks them before any Odoo call: an `op://` reference that 1Password cannot
+deliver (locked, or no `op` CLI on PATH) is `secrets_locked`, a secret that is
+configured nowhere is `config`. Nothing reaches Odoo half-configured.
 
 | Group | Secrets (`[op_secrets]` key / env var) |
 | --- | --- |

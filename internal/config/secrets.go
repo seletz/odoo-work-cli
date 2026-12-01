@@ -282,14 +282,14 @@ func (r *SecretReport) Status(s Secret) SecretStatus {
 }
 
 // Check returns nil when every secret n requires has a value. Otherwise
-// it fails before anything connects: secrets_locked when 1Password is
-// locked (unlocking helps), config when a secret is not configured, op
-// is not installed or a reference is broken.
+// it fails before anything connects: secrets_locked when the secret is an
+// op:// reference 1Password could not deliver (locked, or no op CLI on
+// PATH), config when a secret is not configured or a reference is broken.
 //
 // :param n: what the command needs
 // :returns: nil, or a typed error naming the secrets
 func (r *SecretReport) Check(n Needs) error {
-	var locked, missing []string
+	var locked, noOP, missing []string
 	for _, s := range n.Required() {
 		st := r.Status(s)
 		if st.Resolved {
@@ -299,7 +299,7 @@ func (r *SecretReport) Check(n Needs) error {
 		case ProblemLocked:
 			locked = append(locked, string(s))
 		case ProblemOPUnavailable:
-			missing = append(missing, fmt.Sprintf("%s (an op:// reference in [op_secrets], but the op CLI is not on PATH; or set %s)", s, s.EnvVar()))
+			noOP = append(noOP, string(s))
 		case ProblemOPError:
 			missing = append(missing, fmt.Sprintf("%s (1Password: %s)", s, st.Message))
 		default:
@@ -310,8 +310,24 @@ func (r *SecretReport) Check(n Needs) error {
 		return apperr.New(apperr.KindSecretsLocked,
 			"1Password is locked or not reachable: unlock it and retry (needed: %s)", strings.Join(locked, ", "))
 	}
+	if len(noOP) > 0 {
+		// The same kind as a locked 1Password (#119): the secret is in
+		// 1Password, only 1Password cannot be reached.
+		return apperr.New(apperr.KindSecretsLocked,
+			"op:// references in [op_secrets] cannot be resolved: the 1Password CLI (op CLI) is not on PATH (needed: %s; or set %s)",
+			strings.Join(noOP, ", "), envVars(noOP))
+	}
 	if len(missing) > 0 {
 		return apperr.New(apperr.KindConfig, "missing secrets for %s: %s", n, strings.Join(missing, "; "))
 	}
 	return nil
+}
+
+// envVars joins the environment variables of the named secrets.
+func envVars(names []string) string {
+	vars := make([]string, len(names))
+	for i, n := range names {
+		vars[i] = Secret(n).EnvVar()
+	}
+	return strings.Join(vars, ", ")
 }
