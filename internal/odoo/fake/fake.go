@@ -23,6 +23,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -35,6 +36,9 @@ const (
 	BackendEnvVar = "ODOO_WORK_CLI_BACKEND"
 	// StateEnvVar overrides the path of the fake state file.
 	StateEnvVar = "ODOO_WORK_CLI_FAKE_STATE"
+	// FailCreateEnvVar makes the n-th timesheet create of a run fail, a
+	// test aid for partial writes (entries add --file --all-or-nothing).
+	FailCreateEnvVar = "ODOO_WORK_CLI_FAKE_FAIL_CREATE"
 	// DefaultStateFile is the state file name under os.TempDir().
 	DefaultStateFile = "odoo-work-cli-fake-state.json"
 )
@@ -66,6 +70,10 @@ type Client struct {
 	path string
 	now  func() time.Time
 	st   *State
+	// failCreateAt is the 1-based create of this client that fails, 0 none
+	// (FailCreateEnvVar); creates counts the create calls.
+	failCreateAt int
+	creates      int
 }
 
 var _ odoo.Client = (*Client)(nil)
@@ -78,6 +86,13 @@ var _ odoo.Client = (*Client)(nil)
 // :returns: the client
 func Open(path string, now func() time.Time) (*Client, error) {
 	c := &Client{path: path, now: now}
+	if v := os.Getenv(FailCreateEnvVar); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 {
+			return nil, apperr.New(apperr.KindConfig, "%s must be a positive number, not %q", FailCreateEnvVar, v)
+		}
+		c.failCreateAt = n
+	}
 	data, err := os.ReadFile(path)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -233,6 +248,11 @@ func (c *Client) GetFields(model string) ([]odoo.FieldInfo, error) {
 
 // CreateTimesheet implements odoo.Client.
 func (c *Client) CreateTimesheet(p odoo.TimesheetWriteParams) (int64, error) {
+	c.creates++
+	if c.creates == c.failCreateAt {
+		return 0, apperr.New(apperr.KindInternal, "fake backend: create %d of this run fails on purpose (%s=%d)",
+			c.creates, FailCreateEnvVar, c.failCreateAt)
+	}
 	e := odoo.TimesheetEntry{
 		Date: p.Date, Name: p.Name, Hours: p.Hours,
 		Employee: c.st.User.Name, ValidatedStatus: "draft",

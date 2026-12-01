@@ -11,13 +11,14 @@ var Schemas embed.FS
 
 // Schema names, one per output shape.
 const (
-	SchemaProject        = "project"
-	SchemaTask           = "task"
-	SchemaEntry          = "entry"
-	SchemaEntryDryRun    = "entry_dry_run"
-	SchemaUser           = "user"
-	SchemaAttendance     = "attendance"
-	SchemaClockStatus    = "clock_status"
-	SchemaAttendanceEdit = "attendance_edit"
-	SchemaError          = "error"
+	SchemaProject          = "project"
+	SchemaTask             = "task"
+	SchemaEntry            = "entry"
+	SchemaEntryDryRun      = "entry_dry_run"
+	SchemaEntryBatchDryRun = "entry_batch_dry_run"
+	SchemaUser             = "user"
+	SchemaAttendance       = "attendance"
+	SchemaClockStatus      = "clock_status"
+	SchemaAttendanceEdit   = "attendance_edit"
+	SchemaError            = "error"
 )

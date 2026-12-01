@@ -284,3 +284,39 @@ func TestSearch(t *testing.T) {
 		t.Errorf("SearchTasks(2, alpha) = %v, want none (other project)", tasks)
 	}
 }
+
+func TestFailCreateEnv(t *testing.T) {
+	p := odoo.TimesheetWriteParams{ProjectID: 1, Date: "2026-01-20", Name: "x", Hours: 1}
+	tests := []struct {
+		name     string
+		env      string
+		wantFail int // 1-based create that fails, 0 none
+		wantKind apperr.Kind
+	}{
+		{name: "unset", env: "", wantFail: 0},
+		{name: "second create fails", env: "2", wantFail: 2},
+		{name: "not a number", env: "x", wantKind: apperr.KindConfig},
+		{name: "zero", env: "0", wantKind: apperr.KindConfig},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv(FailCreateEnvVar, tt.env)
+			c, err := Open(filepath.Join(t.TempDir(), "state.json"), time.Now)
+			if tt.wantKind != "" {
+				if apperr.KindOf(err) != tt.wantKind {
+					t.Fatalf("Open error = %v, want kind %s", err, tt.wantKind)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			for i := 1; i <= 3; i++ {
+				_, err := c.CreateTimesheet(p)
+				if (i == tt.wantFail) != (err != nil) {
+					t.Errorf("create %d: err = %v", i, err)
+				}
+			}
+		})
+	}
+}

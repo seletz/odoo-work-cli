@@ -14,10 +14,17 @@ release. See [Releases and docs](explanation/50-releases-and-docs.md).
   entry of a JSON Lines file or JSON array (`--file -` reads stdin,
   `--entries JSON` takes it inline): one dry run, one write, one 1Password
   prompt. All lines are checked and resolved before the first write; invalid
-  lines are reported together by line number, and the JSON error carries
-  per-line `details`. `--dry-run` prints every proposal with its duplicates;
-  `--all-or-nothing` deletes the entries of the run again when a later write
-  fails. New how-to "Book a day in one go".
+  lines are reported together by line number in one round (parse errors,
+  values, unknown projects and tasks), and the JSON error carries per-line
+  `details`. `--dry-run` prints every proposal with its duplicates, in Odoo
+  and among the lines of the file, and a summary per day: hours of the
+  batch, already booked, attended, and unbooked after it (JSON:
+  `entry_batch_dry_run.schema.json`). `--all-or-nothing` deletes the entries
+  of the run again when a later write fails. New how-to "Book a day in one
+  go".
+- Fake backend test aid `ODOO_WORK_CLI_FAKE_FAIL_CREATE=N`: the N-th entry
+  created in a run fails, to try partial writes and `--all-or-nothing`
+  (#120).
 - MCP tool `entries_add_batch` (destructive) with `entries`, `dry_run` and
   `all_or_nothing` (#120).
 - The JSON error envelope may carry `details` (per input line of a batch);

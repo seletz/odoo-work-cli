@@ -104,7 +104,8 @@ func mcpTools() []mcp.Tool {
 				pDry}}),
 		write(mcp.Tool{Name: "entries_add_batch", Title: "Book several timesheet entries", Command: []string{"entries", "add"}, Destructive: true,
 			Description: "Create several timesheet entries in one call, e.g. a whole day, and return them in line order. Every line is validated and resolved before the first write; " +
-				"invalid lines give one validation error with details per line, and nothing is written. With dry_run=true nothing is written: the list of proposals comes back, each with dry_run true and its duplicates. " +
+				"all invalid lines come in one validation error with details per line, and nothing is written. With dry_run=true nothing is written: an object comes back with entries " +
+				"(the proposals with their line and duplicates: existing entries or {\"line\": N} for another line of the call) and days (hours of the call, already booked, attended, unbooked after it, per day). " +
 				"Propose with dry_run first. If a write fails midway the error details name the entries already created; all_or_nothing deletes them again. Same JSON as `odoo-work-cli entries add --entries JSON --json`.",
 			Params: []mcp.Param{
 				{Name: "entries", Type: "array", Required: true, Items: batchLineSchema,

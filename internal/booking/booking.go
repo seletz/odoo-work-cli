@@ -10,9 +10,11 @@ package booking
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"time"
 
@@ -109,6 +111,8 @@ type LineError struct {
 // :param errs: the failed lines, in input order
 // :returns: the error, of kind validation
 func LinesError(total int, errs []LineError) *apperr.Error {
+	errs = slices.Clone(errs)
+	slices.SortStableFunc(errs, func(a, b LineError) int { return cmp.Compare(a.Line, b.Line) })
 	verb := "are"
 	if len(errs) == 1 {
 		verb = "is"
@@ -127,23 +131,36 @@ func LinesError(total int, errs []LineError) *apperr.Error {
 	return apperr.WithDetails(apperr.New(apperr.KindValidation, "%s", b.String()), details)
 }
 
-// Parse reads a batch: a JSON array of lines, or JSON Lines (one object
-// per line, blank lines skipped). Unknown fields are errors. Every bad line
-// is reported, not only the first.
+// Batch is a read input: the lines that parse and the errors of those that
+// do not.
+type Batch struct {
+	// Lines are the lines that parse, in input order.
+	Lines []Line
+	// Errs are the lines that do not parse, in input order.
+	Errs []LineError
+	// Total is the number of lines (blank lines not counted).
+	Total int
+}
+
+// Read reads a batch: a JSON array of lines, or JSON Lines (one object per
+// line, blank lines skipped). Unknown fields are errors. A line that does
+// not parse is collected in Errs, so the other lines can still be checked.
 //
 // :param r: the input
-// :returns: the lines, or a validation error with one detail per bad line
-func Parse(r io.Reader) ([]Line, error) {
+// :returns: the batch, or a validation error when the input cannot be read,
+//
+//	holds no lines or is a broken JSON array
+func Read(r io.Reader) (Batch, error) {
 	raw, err := io.ReadAll(r)
 	if err != nil {
-		return nil, apperr.Wrapf(apperr.KindValidation, err, "reading the entries")
+		return Batch{}, apperr.Wrapf(apperr.KindValidation, err, "reading the entries")
 	}
 	trimmed := bytes.TrimSpace(raw)
 	var items []rawItem
 	if bytes.HasPrefix(trimmed, []byte("[")) {
 		var arr []json.RawMessage
 		if err := json.Unmarshal(trimmed, &arr); err != nil {
-			return nil, apperr.New(apperr.KindValidation, "the entries are not a valid JSON array: %v", err)
+			return Batch{}, apperr.New(apperr.KindValidation, "the entries are not a valid JSON array: %v", err)
 		}
 		for i, a := range arr {
 			items = append(items, rawItem{n: i + 1, data: a})
@@ -157,15 +174,14 @@ func Parse(r io.Reader) ([]Line, error) {
 			}
 		}
 		if err := sc.Err(); err != nil {
-			return nil, apperr.Wrapf(apperr.KindValidation, err, "reading the entries")
+			return Batch{}, apperr.Wrapf(apperr.KindValidation, err, "reading the entries")
 		}
 	}
 	if len(items) == 0 {
-		return nil, apperr.New(apperr.KindValidation, "the input holds no entries")
+		return Batch{}, apperr.New(apperr.KindValidation, "the input holds no entries")
 	}
 
-	lines := make([]Line, 0, len(items))
-	var errs []LineError
+	b := Batch{Total: len(items)}
 	for _, it := range items {
 		var l Line
 		dec := json.NewDecoder(bytes.NewReader(it.data))
@@ -175,21 +191,59 @@ func Parse(r io.Reader) ([]Line, error) {
 			err = fmt.Errorf("more than one JSON value")
 		}
 		if err != nil {
-			errs = append(errs, LineError{Line: it.n, Err: fmt.Errorf("not a valid entry: %w", err)})
+			b.Errs = append(b.Errs, LineError{Line: it.n, Err: fmt.Errorf("not a valid entry: %w", err)})
 			continue
 		}
 		l.N = it.n
-		lines = append(lines, l)
+		b.Lines = append(b.Lines, l)
 	}
-	if len(errs) > 0 {
-		return nil, LinesError(len(items), errs)
+	return b, nil
+}
+
+// Parse reads a batch like Read, but fails when any line does not parse.
+//
+// :param r: the input
+// :returns: the lines, or a validation error with one detail per bad line
+func Parse(r io.Reader) ([]Line, error) {
+	b, err := Read(r)
+	if err != nil {
+		return nil, err
 	}
-	return lines, nil
+	if len(b.Errs) > 0 {
+		return nil, LinesError(b.Total, b.Errs)
+	}
+	return b.Lines, nil
 }
 
 type rawItem struct {
 	n    int
 	data []byte
+}
+
+// Checked is a line that passed Check, with its write parameters.
+type Checked struct {
+	Line   Line
+	Params odoo.TimesheetWriteParams
+}
+
+// Check checks every line without a connection.
+//
+// :param lines: the batch
+// :returns: the valid lines with their parameters, and the errors of the
+//
+//	others, both in input order
+func Check(lines []Line) ([]Checked, []LineError) {
+	var ok []Checked
+	var errs []LineError
+	for _, l := range lines {
+		p, err := l.Params()
+		if err != nil {
+			errs = append(errs, LineError{Line: l.N, Err: err})
+			continue
+		}
+		ok = append(ok, Checked{Line: l, Params: p})
+	}
+	return ok, errs
 }
 
 // Validate checks every line without a connection and returns their write
@@ -198,18 +252,43 @@ type rawItem struct {
 // :param lines: the batch
 // :returns: the parameters, or a validation error naming every bad line
 func Validate(lines []Line) ([]odoo.TimesheetWriteParams, error) {
-	params := make([]odoo.TimesheetWriteParams, 0, len(lines))
-	var errs []LineError
-	for _, l := range lines {
-		p, err := l.Params()
-		if err != nil {
-			errs = append(errs, LineError{Line: l.N, Err: err})
-			continue
-		}
-		params = append(params, p)
-	}
+	ok, errs := Check(lines)
 	if len(errs) > 0 {
 		return nil, LinesError(len(lines), errs)
 	}
+	params := make([]odoo.TimesheetWriteParams, 0, len(ok))
+	for _, c := range ok {
+		params = append(params, c.Params)
+	}
 	return params, nil
+}
+
+// DuplicateLines finds lines of a batch with the same day, project, task
+// and description (ignoring surrounding space), the rule of the duplicate
+// check against Odoo. lines[i] is the line number of params[i].
+//
+// :param lines: the line numbers
+// :param params: the (resolved) parameters of those lines
+// :returns: for each line with duplicates, the other lines, in order
+func DuplicateLines(lines []int, params []odoo.TimesheetWriteParams) map[int][]int {
+	type key struct {
+		date          string
+		project, task int64
+		description   string
+	}
+	groups := map[key][]int{}
+	for i, p := range params {
+		k := key{p.Date, p.ProjectID, p.TaskID, strings.TrimSpace(p.Name)}
+		groups[k] = append(groups[k], lines[i])
+	}
+	out := map[int][]int{}
+	for _, g := range groups {
+		if len(g) < 2 {
+			continue
+		}
+		for _, n := range g {
+			out[n] = slices.DeleteFunc(slices.Clone(g), func(o int) bool { return o == n })
+		}
+	}
+	return out
 }

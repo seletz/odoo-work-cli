@@ -1,0 +1,67 @@
+{
+  "dry_run": true,
+  "entries": [
+    {
+      "line": 1,
+      "id": null,
+      "date": "2026-04-07",
+      "project_id": 1,
+      "project": "Lighthouse Portal",
+      "task_id": 13,
+      "task": "Code review",
+      "description": "Review fuzzy matching",
+      "hours": 0.5,
+      "minutes": 30,
+      "employee": null,
+      "status": null,
+      "company": "Example Consulting",
+      "dry_run": true,
+      "duplicates": []
+    },
+    {
+      "line": 2,
+      "id": null,
+      "date": "2026-04-07",
+      "project_id": 3,
+      "project": "Internal",
+      "task_id": 31,
+      "task": "Meetings",
+      "description": "Weekly sync",
+      "hours": 1,
+      "minutes": 60,
+      "employee": null,
+      "status": null,
+      "company": "Example Consulting",
+      "dry_run": true,
+      "duplicates": [
+        {
+          "id": 4012,
+          "date": "2026-04-07",
+          "project_id": 3,
+          "project": "Internal",
+          "task_id": 31,
+          "task": "Meetings",
+          "description": "Weekly sync",
+          "hours": 1,
+          "minutes": 60,
+          "employee": "Alex Demo",
+          "status": "draft",
+          "company": "Example Consulting"
+        }
+      ]
+    }
+  ],
+  "days": [
+    {
+      "date": "2026-04-07",
+      "hours": 1.5,
+      "minutes": 90,
+      "booked_hours": 8,
+      "booked_minutes": 480,
+      "attended_hours": 8.5,
+      "attended_minutes": 510,
+      "unbooked_hours": -1,
+      "unbooked_minutes": -60
+    }
+  ]
+}

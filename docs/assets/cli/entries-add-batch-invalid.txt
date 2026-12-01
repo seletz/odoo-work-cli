@@ -1,7 +1,7 @@
 {
   "error": {
     "kind": "validation",
-    "message": "2 of 3 lines are invalid; nothing was written:\n  line 2: hours must be greater than zero\n  line 3: invalid date \"10.04.2026\": expected YYYY-MM-DD",
+    "message": "3 of 4 lines are invalid; nothing was written:\n  line 2: hours must be greater than zero\n  line 3: task 22 does not exist in project 1\n  line 4: not a valid entry: json: unknown field \"descripton\"",
     "details": [
       {
         "line": 2,
@@ -11,7 +11,12 @@
       {
         "line": 3,
         "kind": "validation",
-        "message": "invalid date \"10.04.2026\": expected YYYY-MM-DD"
+        "message": "task 22 does not exist in project 1"
+      },
+      {
+        "line": 4,
+        "kind": "validation",
+        "message": "not a valid entry: json: unknown field \"descripton\""
       }
     ]
   }

@@ -136,7 +136,7 @@ Create a timesheet entry and return it. With dry_run=true nothing is written: th
 
 Book several timesheet entries
 
-Create several timesheet entries in one call, e.g. a whole day, and return them in line order. Every line is validated and resolved before the first write; invalid lines give one validation error with details per line, and nothing is written. With dry_run=true nothing is written: the list of proposals comes back, each with dry_run true and its duplicates. Propose with dry_run first. If a write fails midway the error details name the entries already created; all_or_nothing deletes them again. Same JSON as `odoo-work-cli entries add --entries JSON --json`.
+Create several timesheet entries in one call, e.g. a whole day, and return them in line order. Every line is validated and resolved before the first write; all invalid lines come in one validation error with details per line, and nothing is written. With dry_run=true nothing is written: an object comes back with entries (the proposals with their line and duplicates: existing entries or {"line": N} for another line of the call) and days (hours of the call, already booked, attended, unbooked after it, per day). Propose with dry_run first. If a write fails midway the error details name the entries already created; all_or_nothing deletes them again. Same JSON as `odoo-work-cli entries add --entries JSON --json`.
 
 | Argument | Type | Required | Description |
 | --- | --- | --- | --- |

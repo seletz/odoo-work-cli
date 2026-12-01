@@ -131,6 +131,7 @@ company's `company_id`. The `entries` and `timesheets` commands apply them.
 | `ODOO_OP_TIMEOUT` | timeout of the 1Password call, a Go duration; default `5s` |
 | `ODOO_WORK_CLI_BACKEND` | `odoo` (default) or `fake`; `--backend` overrides it |
 | `ODOO_WORK_CLI_FAKE_STATE` | state file of the fake backend |
+| `ODOO_WORK_CLI_FAKE_FAIL_CREATE` | test aid of the fake backend: the N-th timesheet entry created in one run fails |
 | `XDG_CONFIG_HOME` | base directory of the global config file |
 
 ## Example

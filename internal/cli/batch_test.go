@@ -3,6 +3,7 @@ package cli
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -56,6 +57,39 @@ func detailLines(ds []apperr.Detail) []int {
 	return n
 }
 
+type batchDryRun struct {
+	DryRun  bool `json:"dry_run"`
+	Entries []struct {
+		Line        int               `json:"line"`
+		Project     *string           `json:"project"`
+		Task        *string           `json:"task"`
+		Hours       float64           `json:"hours"`
+		Description string            `json:"description"`
+		Duplicates  []json.RawMessage `json:"duplicates"`
+	} `json:"entries"`
+	Days []struct {
+		Date            string  `json:"date"`
+		Hours           float64 `json:"hours"`
+		Minutes         int     `json:"minutes"`
+		BookedHours     float64 `json:"booked_hours"`
+		BookedMinutes   int     `json:"booked_minutes"`
+		AttendedHours   float64 `json:"attended_hours"`
+		AttendedMinutes int     `json:"attended_minutes"`
+		UnbookedHours   float64 `json:"unbooked_hours"`
+		UnbookedMinutes int     `json:"unbooked_minutes"`
+	} `json:"days"`
+}
+
+func decodeBatchDryRun(t *testing.T, out []byte) batchDryRun {
+	t.Helper()
+	outputtest.AssertObject(t, output.SchemaEntryBatchDryRun, out)
+	var got batchDryRun
+	if err := json.Unmarshal(out, &got); err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
 func TestEntriesAddBatch_DryRun(t *testing.T) {
 	fake := populated()
 	file := batchFile(t, lineDup, "", lineNoTask)
@@ -64,21 +98,54 @@ func TestEntriesAddBatch_DryRun(t *testing.T) {
 		t.Fatalf("exit %d: %s %s", code, out, stderr)
 	}
 	assertNoWrites(t, fake)
-	if n := outputtest.AssertList(t, output.SchemaEntryDryRun, out); n != 2 {
-		t.Fatalf("got %d proposals, want 2", n)
+	got := decodeBatchDryRun(t, out)
+	if !got.DryRun || len(got.Entries) != 2 {
+		t.Fatalf("got %s", out)
 	}
-	var got []output.EntryDryRun
-	if err := json.Unmarshal(out, &got); err != nil {
-		t.Fatal(err)
+	e1, e3 := got.Entries[0], got.Entries[1]
+	if e1.Line != 1 || *e1.Task != "Review" || *e1.Project != "Internal" || e1.Hours != 1.5 {
+		t.Errorf("line 1 not resolved: %+v", e1)
 	}
-	if *got[0].Task != "Review" || *got[0].Project != "Internal" || got[0].Hours != 1.5 {
-		t.Errorf("line 1 not resolved: %+v", got[0])
+	if len(e1.Duplicates) != 1 || !strings.Contains(string(e1.Duplicates[0]), `"id": 11`) {
+		t.Errorf("line 1 duplicates = %s, want entry 11", e1.Duplicates)
 	}
-	if len(got[0].Duplicates) != 1 || got[0].Duplicates[0].ID != 11 {
-		t.Errorf("line 1 duplicates = %+v, want entry 11", got[0].Duplicates)
+	if e3.Line != 3 || len(e3.Duplicates) != 0 || e3.Description != "standup" {
+		t.Errorf("line 3 = %+v", e3)
 	}
-	if len(got[1].Duplicates) != 0 || got[1].Description != "standup" {
-		t.Errorf("line 3 = %+v", got[1])
+	// 2026-07-14: 2:00 in the batch, entry 11 (1:30) booked, 4:00 attended.
+	if len(got.Days) != 1 {
+		t.Fatalf("days = %+v", got.Days)
+	}
+	d := got.Days[0]
+	if d.Date != "2026-07-14" || d.Hours != 2 || d.Minutes != 120 || d.BookedHours != 1.5 || d.BookedMinutes != 90 ||
+		d.AttendedHours != 4 || d.AttendedMinutes != 240 || d.UnbookedHours != 0.5 || d.UnbookedMinutes != 30 {
+		t.Errorf("day = %+v", d)
+	}
+}
+
+func TestEntriesAddBatch_DuplicatesWithinTheFile(t *testing.T) {
+	twin := `{"date":"2026-07-15","project_id":3,"hours":1,"description":"twin"}`
+	// A task-only line resolves to project 3, so it duplicates nothing here.
+	code, out, stderr := execute(t, fakeSetup(populated()), "entries", "add", "--entries",
+		twin+"\n"+lineNoTask+"\n"+` {"date":"2026-07-15","project_id":3,"hours":2,"description":" twin "}`, "--dry-run", "--json")
+	if code != 0 {
+		t.Fatalf("exit %d: %s %s", code, out, stderr)
+	}
+	got := decodeBatchDryRun(t, out)
+	want := map[int]string{1: `[{"line":3}]`, 2: `[]`, 3: `[{"line":1}]`}
+	for _, e := range got.Entries {
+		raw, _ := json.Marshal(e.Duplicates)
+		if e.Duplicates == nil {
+			raw = []byte("[]")
+		}
+		if string(raw) != want[e.Line] {
+			t.Errorf("line %d duplicates = %s, want %s", e.Line, raw, want[e.Line])
+		}
+	}
+
+	code, out, _ = execute(t, fakeSetup(populated()), "entries", "add", "--entries", twin+"\n"+twin, "--dry-run")
+	if code != 0 || !strings.Contains(string(out), "  Warning: possible duplicate of line 2 (same day, project, task and description)") {
+		t.Errorf("table output lacks the line duplicate:\n%s", out)
 	}
 }
 
@@ -92,6 +159,8 @@ func TestEntriesAddBatch_DryRunTable(t *testing.T) {
 		"Line 1: 2026-07-14  1:30  Internal (3) / Review (5)  code review",
 		"  Warning: possible duplicate of entry 11 (same day, project, task and description)",
 		"Line 2: 2026-07-14  0:30  Internal (3)  standup",
+		"Per day (this batch, already booked, attended, unbooked after it):",
+		"  2026-07-14  2:00  1:30  4:00  0:30",
 	} {
 		if !strings.Contains(string(out), want) {
 			t.Errorf("output lacks %q:\n%s", want, out)
@@ -117,6 +186,18 @@ func TestEntriesAddBatch_ValidatesEveryLineFirst(t *testing.T) {
 			lines:     []string{`{"date":"2026-07-14","project_id":77,"hours":1,"description":"x"}`, lineNoTask, `{"date":"2026-07-14","project_id":4,"task_id":5,"hours":1,"description":"x"}`},
 			wantLines: []int{1, 3},
 			wantMsg:   "  line 1: project 77 does not exist\n  line 3: task 5 belongs to project 3, not to project 4",
+		},
+		{
+			name: "every kind of error in one round",
+			lines: []string{
+				lineNoTask,
+				"date=2026-07-14",
+				`{"date":"2026-07-14","project_id":3,"hours":0,"description":"x"}`,
+				`{"date":"2026-07-14","project_id":77,"hours":1,"description":"x"}`,
+				`{"date":"2026-07-14","project_id":4,"task_id":5,"hours":1,"description":"x"}`,
+			},
+			wantLines: []int{2, 3, 4, 5},
+			wantMsg:   "4 of 5 lines are invalid; nothing was written:\n  line 2: not a valid entry",
 		},
 		{
 			name:      "not JSON",
@@ -253,8 +334,69 @@ func TestEntriesAddBatch_InlineEntries(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d: %s %s", code, out, stderr)
 	}
-	if n := outputtest.AssertList(t, output.SchemaEntryDryRun, out); n != 2 {
-		t.Errorf("got %d proposals, want 2", n)
+	if got := decodeBatchDryRun(t, out); len(got.Entries) != 2 {
+		t.Errorf("got %d proposals, want 2", len(got.Entries))
+	}
+}
+
+func TestEntriesAddBatch_LocalErrorsSurviveAFailedConnection(t *testing.T) {
+	fake := populated()
+	fake.Err = errors.New("dial tcp: connection refused")
+	bad := `{"date":"2026-07-14","project_id":3,"hours":0,"description":"x"}`
+	code, out, _ := execute(t, fakeSetup(fake), "entries", "add", "--file", batchFile(t, lineNoTask, bad), "--json")
+	if code != 1 {
+		t.Fatalf("exit %d", code)
+	}
+	e := decodeError(t, out)
+	if e.Error.Kind != "validation" || !reflect.DeepEqual(detailLines(e.Error.Details), []int{2}) {
+		t.Errorf("error = %+v", e.Error)
+	}
+	if !strings.Contains(e.Error.Message, "projects and tasks of the other lines were not checked: dial tcp: connection refused") {
+		t.Errorf("message = %q", e.Error.Message)
+	}
+}
+
+// TestEntriesAddBatch_FakeBackendFailCreate: ODOO_WORK_CLI_FAKE_FAIL_CREATE
+// makes the n-th create of the fake backend fail, so --all-or-nothing can
+// be tried end to end.
+func TestEntriesAddBatch_FakeBackendFailCreate(t *testing.T) {
+	useFakeBackend(t)
+	t.Setenv("ODOO_WORK_CLI_FAKE_FAIL_CREATE", "3")
+	const date = "2026-01-20"
+	var lines []string
+	for i := 1; i <= 3; i++ {
+		lines = append(lines, fmt.Sprintf(`{"date":%q,"project_id":1,"hours":1,"description":"line %d"}`, date, i))
+	}
+	file := batchFile(t, lines...)
+	for _, tt := range []struct {
+		extra    []string
+		wantLeft int
+	}{{nil, 2}, {[]string{"--all-or-nothing"}, 0}} {
+		code, out, _ := execute(t, noSetup(t), append([]string{"entries", "add", "--file", file, "--json"}, tt.extra...)...)
+		if code != 1 {
+			t.Fatalf("%v: exit %d: %s", tt.extra, code, out)
+		}
+		e := decodeError(t, out)
+		if !reflect.DeepEqual(detailLines(e.Error.Details), []int{1, 2, 3}) || !strings.Contains(e.Error.Message, "line 3: ") {
+			t.Errorf("%v: error = %+v", tt.extra, e.Error)
+		}
+		var left []json.RawMessage
+		runJSON(t, noSetup(t), 0, &left, "entries", "--date", date, "--json")
+		if len(left) != tt.wantLeft {
+			t.Errorf("%v: %d entries left, want %d", tt.extra, len(left), tt.wantLeft)
+		}
+		// Clean up for the next round.
+		for range left {
+			var all []struct{ ID int64 }
+			runJSON(t, noSetup(t), 0, &all, "entries", "--date", date, "--json")
+			runJSON(t, noSetup(t), 0, nil, "entries", "delete", fmt.Sprint(all[0].ID), "--json")
+		}
+	}
+
+	t.Setenv("ODOO_WORK_CLI_FAKE_FAIL_CREATE", "x")
+	code, out, _ := execute(t, noSetup(t), "entries", "--date", date, "--json")
+	if code != 1 || decodeError(t, out).Error.Kind != "config" {
+		t.Errorf("bad ODOO_WORK_CLI_FAKE_FAIL_CREATE: exit %d %s", code, out)
 	}
 }
 

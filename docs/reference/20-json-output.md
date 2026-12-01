@@ -43,7 +43,7 @@ output.
 | `entries delete ID` | the entry as it was before deletion | `entry.schema.json` |
 | `entries add` / `update` with `--dry-run` | the entry that would be written, plus `dry_run` and `duplicates` | `entry_dry_run.schema.json` |
 | `entries add --file` / `--entries` | array of the created entries, one per input line, in input order | `entry.schema.json` |
-| `entries add --file` with `--dry-run` | array of proposals, one per input line, in input order | `entry_dry_run.schema.json` |
+| `entries add --file` with `--dry-run` | `entries` (proposals with `line`; duplicates are entries or `{"line": N}`) and `days` (batch, booked, attended and unbooked hours per day) | `entry_batch_dry_run.schema.json` |
 | `whoami` | the current user | `user.schema.json` |
 | `clock status` | clock state with today's periods | `clock_status.schema.json` |
 | `clock list` | array of attendance records, oldest first | `attendance.schema.json` |
