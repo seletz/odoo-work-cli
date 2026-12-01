@@ -30,6 +30,25 @@ change. Schema: `error.schema.json`.
 Without JSON output, the error goes to stderr as `Error: …`; usage errors add
 the command's usage.
 
+### Batch details
+
+A batch (`entries add --file` / `--entries`, the MCP tool `entries_add_batch`)
+adds `details` to the envelope: one object per input line concerned, with
+`line` (1-based line, or array element), `message`, and `kind` when the line
+failed. Other errors have no `details`.
+
+- Invalid lines: `kind` `validation`, one detail per invalid line; nothing
+  was written.
+
+    ```json
+    --8<-- "docs/assets/cli/entries-add-batch-invalid.txt"
+    ```
+
+- A write that failed midway: the envelope has the kind of that write (e.g.
+  `network`). The lines written before it have a detail with `entry_id` and
+  the message `created` (kept) or `created and deleted again`
+  (`--all-or-nothing`); the failed line has its `kind` and message.
+
 ## Kinds
 
 | Kind | Meaning | What to do |

@@ -58,6 +58,9 @@ type ErrorBody struct {
 	Kind apperr.Kind `json:"kind"`
 	// Message is the human-readable message; not stable.
 	Message string `json:"message"`
+	// Details are per-line findings of a batch (entries add --file);
+	// absent otherwise.
+	Details []apperr.Detail `json:"details,omitempty"`
 }
 
 // ErrorEnvelope is the single JSON object printed on failure:
@@ -76,5 +79,6 @@ func WriteError(w io.Writer, f Format, err error) {
 	_ = encoder(w, f).Encode(ErrorEnvelope{Error: ErrorBody{
 		Kind:    apperr.KindOf(err),
 		Message: err.Error(),
+		Details: apperr.DetailsOf(err),
 	}})
 }

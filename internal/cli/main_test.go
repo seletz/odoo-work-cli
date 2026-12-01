@@ -76,7 +76,7 @@ func TestHelp_ShowsManualDetailsAndReference(t *testing.T) {
 	}
 	help := stdout.String()
 	for _, want := range []string{
-		"TEXT describing the work (required)",
+		"TEXT describing the work; required unless --file or --entries",
 		"day of the entry, YYYY-MM-DD (default today)",
 		"man odoo-work-cli-entries-add",
 		"https://seletz.github.io/odoo-work-cli/reference/commands/odoo-work-cli-entries-add/",

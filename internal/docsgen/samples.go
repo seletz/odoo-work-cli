@@ -35,6 +35,19 @@ func (s Sample) CommandLine() string {
 	return strings.Join(parts, " ")
 }
 
+// BatchDay is the day.jsonl of the how-to "Book a day in one go"; the
+// samples pass it with --entries, the page shows it as a file.
+const BatchDay = `{"date":"2026-04-10","project_id":1,"task_id":13,"hours":"2:00","description":"Review fuzzy matching"}
+{"date":"2026-04-10","project_id":2,"task_id":22,"hours":"0:45","description":"Answer support mail"}
+{"date":"2026-04-10","project_id":1,"hours":4.5,"description":"Release preparation"}
+`
+
+// BatchDayInvalid is BatchDay with two mistakes, for the error sample.
+const BatchDayInvalid = `{"date":"2026-04-10","project_id":1,"task_id":13,"hours":"2:00","description":"Review fuzzy matching"}
+{"date":"2026-04-10","project_id":2,"task_id":22,"hours":0,"description":"Answer support mail"}
+{"date":"10.04.2026","project_id":1,"hours":4.5,"description":"Release preparation"}
+`
+
 // Samples are the CLI outputs of the docs, written to docs/assets/cli.
 var Samples = []Sample{
 	{Name: "whoami", Args: []string{"whoami"}},
@@ -50,6 +63,9 @@ var Samples = []Sample{
 		"--date", "2026-04-09", "--hours", "1:30", "--description", "Review fuzzy matching", "--dry-run", "--json"}, JSON: true},
 	{Name: "entries-add", Args: []string{"entries", "add", "--project-id", "2", "--task-id", "22",
 		"--date", "2026-04-09", "--hours", "0:45", "--description", "Answer support mail"}},
+	{Name: "entries-add-batch-dry-run", Args: []string{"entries", "add", "--entries", BatchDay, "--dry-run"}},
+	{Name: "entries-add-batch", Args: []string{"entries", "add", "--entries", BatchDay}},
+	{Name: "entries-add-batch-invalid", Args: []string{"entries", "add", "--entries", BatchDayInvalid, "--json"}, JSON: true},
 	{Name: "clock-add-conflict", Args: []string{"clock", "add", "--date", "2026-04-08", "--in", "11:00", "--out", "13:00"}},
 	{Name: "clock-list-week", Args: []string{"clock", "list", "--week", "2026-W14"}},
 	{Name: "clock-list-date-json", Args: []string{"clock", "list", "--date", "2026-04-08", "--json"}, JSON: true},

@@ -7,6 +7,7 @@ import (
 
 	"github.com/seletz/odoo-work-cli/internal/app"
 	"github.com/seletz/odoo-work-cli/internal/apperr"
+	"github.com/seletz/odoo-work-cli/internal/booking"
 	"github.com/seletz/odoo-work-cli/internal/filter"
 	"github.com/seletz/odoo-work-cli/internal/manual"
 	"github.com/seletz/odoo-work-cli/internal/odoo"
@@ -142,28 +143,7 @@ With --json the output is an array of entries, [] if none match.`,
 // buildTimesheetWriteParams constructs and validates TimesheetWriteParams from CLI flag values.
 // An empty date defaults to today. Hours accepts both decimal ("2.5") and H:MM ("2:30") formats.
 func buildTimesheetWriteParams(projectID, taskID int64, date, description, hoursStr string) (odoo.TimesheetWriteParams, error) {
-	if date == "" {
-		date = time.Now().Format("2006-01-02")
-	} else {
-		if _, err := time.Parse("2006-01-02", date); err != nil {
-			return odoo.TimesheetWriteParams{}, apperr.New(apperr.KindValidation, "invalid date %q: expected YYYY-MM-DD", date)
-		}
-	}
-	hours, err := tui.ParseHours(hoursStr)
-	if err != nil {
-		return odoo.TimesheetWriteParams{}, apperr.Wrap(apperr.KindValidation, err)
-	}
-	p := odoo.TimesheetWriteParams{
-		ProjectID: projectID,
-		TaskID:    taskID,
-		Date:      date,
-		Name:      description,
-		Hours:     hours,
-	}
-	if err := odoo.ValidateTimesheetParams(p); err != nil {
-		return odoo.TimesheetWriteParams{}, err
-	}
-	return p, nil
+	return booking.Params(projectID, taskID, date, description, hoursStr)
 }
 
 // buildUpdateFields builds a partial Odoo field map from the flags that were

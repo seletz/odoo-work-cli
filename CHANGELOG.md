@@ -8,6 +8,27 @@ release. See [Releases and docs](explanation/50-releases-and-docs.md).
 
 ## [Unreleased]
 
+### Added
+
+- **Book a day in one go: `entries add --file FILE` (#120).** Books every
+  entry of a JSON Lines file or JSON array (`--file -` reads stdin,
+  `--entries JSON` takes it inline): one dry run, one write, one 1Password
+  prompt. All lines are checked and resolved before the first write; invalid
+  lines are reported together by line number, and the JSON error carries
+  per-line `details`. `--dry-run` prints every proposal with its duplicates;
+  `--all-or-nothing` deletes the entries of the run again when a later write
+  fails. New how-to "Book a day in one go".
+- MCP tool `entries_add_batch` (destructive) with `entries`, `dry_run` and
+  `all_or_nothing` (#120).
+- The JSON error envelope may carry `details` (per input line of a batch);
+  `error.schema.json` describes it (#120).
+
+### Changed
+
+- `entries add`: `--hours` and `--description` are required only without
+  `--file`/`--entries`; a missing one is still a `validation` error, now
+  without the usage text (#120).
+
 ## [0.9.1] - 2026-11-10
 
 ### Fixed

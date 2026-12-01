@@ -354,3 +354,30 @@ func TestPositionalIntegerAndNumber(t *testing.T) {
 		t.Errorf("hours type = %v", hours["type"])
 	}
 }
+
+// TestArrayParam: an array argument is passed as one flag with its compact
+// JSON, and its schema is an array of the given items.
+func TestArrayParam(t *testing.T) {
+	var got []string
+	s := &Server{Name: "t", Version: "test", Run: func(_ context.Context, argv []string) (string, bool) { got = argv; return "[]", false },
+		Tools: []Tool{{Name: "entries_add_batch", Command: []string{"entries", "add"}, FixedFlags: []string{"--json"},
+			Params: []Param{{Name: "entries", Type: "array", Required: true, Items: map[string]any{"type": "object"}}}}}}
+	m := rpc(t, s, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"entries_add_batch","arguments":{"entries":[ {"project_id": 3, "hours": "1:30"} ]}}}`)
+	if m["result"].(map[string]any)["isError"] != false {
+		t.Fatalf("%v", m)
+	}
+	if want := `entries add --entries=[{"project_id":3,"hours":"1:30"}] --json`; strings.Join(got, " ") != want {
+		t.Errorf("argv %q, want %q", strings.Join(got, " "), want)
+	}
+	for _, bad := range []string{`"x"`, `{"a":1}`, `3`} {
+		m := rpc(t, s, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"entries_add_batch","arguments":{"entries":`+bad+`}}}`)
+		if m["result"].(map[string]any)["isError"] != true {
+			t.Errorf("entries=%s accepted: %v", bad, m)
+		}
+	}
+	tools := rpc(t, s, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)["result"].(map[string]any)["tools"].([]any)
+	p := tools[0].(map[string]any)["inputSchema"].(map[string]any)["properties"].(map[string]any)["entries"].(map[string]any)
+	if p["type"] != "array" || fmt.Sprint(p["items"]) != "map[type:object]" {
+		t.Errorf("schema = %v", p)
+	}
+}

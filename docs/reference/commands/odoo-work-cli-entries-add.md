@@ -14,7 +14,7 @@ odoo-work-cli-entries-add - Create a new timesheet entry
 ## SYNOPSIS
 
 ```text
-odoo-work-cli entries add --description TEXT --hours H --project-id ID [--date YYYY-MM-DD] [--dry-run] [--task-id ID] [--json | --format FORMAT]
+odoo-work-cli entries add [--all-or-nothing] [--date YYYY-MM-DD] [--description TEXT] [--dry-run] [--entries JSON] [--file FILE] [--hours H] [--project-id ID] [--task-id ID] [--json | --format FORMAT]
 ```
 
 ## DESCRIPTION
@@ -32,7 +32,26 @@ error), and the entry that would be created is printed; nothing is
 written. Entries of the same day with the same project, task and
 description are reported as possible duplicates.
 
+--file books several entries in one run, e.g. a whole day: FILE holds one
+JSON object per line (JSON Lines) or a JSON array of them; --file - reads
+standard input, --entries takes the same text inline. Each object has
+date (YYYY-MM-DD, default today), project_id, task_id (optional), hours (a
+number or "H:MM") and description; any other field is an error. Every
+line is checked and its project and task resolved before the first write:
+if any line is invalid, all invalid lines are reported by line number and
+nothing is written. With --dry-run the proposal of every line is printed,
+with its possible duplicates. A batch replaces --project-id, --task-id,
+--date, --hours and --description.
+
+If a write fails midway, the entries already created are kept and named
+in the error; with --all-or-nothing they are deleted again.
+
 ## OPTIONS
+
+`--all-or-nothing`
+:   With --file or --entries: when a write fails, delete the entries this run created.
+
+    *flag; optional*
 
 `--date` *YYYY-MM-DD*
 :   Day of the entry, YYYY-MM-DD.
@@ -40,24 +59,34 @@ description are reported as possible duplicates.
     *string; optional; default: today*
 
 `--description` *TEXT*
-:   TEXT describing the work.
+:   TEXT describing the work; required unless --file or --entries.
 
-    *string; required*
+    *string; optional*
 
 `--dry-run`
 :   Validate and print the entry that would be written, without writing it.
 
     *flag; optional*
 
-`--hours` *H*
-:   Hours worked, decimal (2.5) or H:MM (2:30).
+`--entries` *JSON*
+:   Book the entries of JSON (an array or JSON Lines) instead of one.
 
-    *string; required*
+    *string; optional*
+
+`--file` *FILE*
+:   Book every entry of FILE (JSON Lines or a JSON array; - is stdin) instead of one.
+
+    *string; optional*
+
+`--hours` *H*
+:   Hours worked, decimal (2.5) or H:MM (2:30); required unless --file or --entries.
+
+    *string; optional*
 
 `--project-id` *ID*
-:   ID of the project to book on (see projects).
+:   ID of the project to book on (see projects); required unless --task-id, --file or --entries.
 
-    *integer; required*
+    *integer; optional*
 
 `--task-id` *ID*
 :   ID of the task to book on (see tasks); must belong to the project.
@@ -97,6 +126,14 @@ possible duplicate.
 
 With --json the created entry. With --dry-run and --json the proposed
 entry with id null, dry_run true and duplicates (entry_dry_run.schema.json).
+
+With --file or --entries: "Created entry ID (line N)" per line and the
+total; with --dry-run a "Dry run: would create N entries" line, then one
+line per entry with its duplicates. With --json a list, one object per
+input line in input order: the created entries, or with --dry-run the
+proposals. Invalid lines give one validation error whose details name
+each line; a failed write gives the error of that write, with details for
+the lines already created (entry_id).
 
 Fields of entry.schema.json:
 
@@ -263,12 +300,22 @@ $ odoo-work-cli entries add --project-id 3 --task-id 31 --date 2026-04-09 --hour
 }
 ```
 
+Preview two entries of one day, given inline (--file day.jsonl reads them from a file):
+
+```console
+$ odoo-work-cli entries add --dry-run --entries '[{"date":"2026-04-10","project_id":1,"task_id":13,"hours":"2:00","description":"Review"},{"date":"2026-04-10","project_id":2,"hours":0.75,"description":"Support"}]'
+Dry run: would create 2 entries (2:45); nothing was written.
+Line 1: 2026-04-10  2:00  Lighthouse Portal (1) / Code review (13)  Review
+Line 2: 2026-04-10  0:45  Orchard Mobile App (2)  Support
+```
+
 ## SEE ALSO
 
 - [`odoo-work-cli entries`](odoo-work-cli-entries.md)
 - [`odoo-work-cli projects`](odoo-work-cli-projects.md)
 - [`odoo-work-cli tasks`](odoo-work-cli-tasks.md)
 - [Book time](../../how-to/20-book-time.md)
+- [Book a day in one go](../../how-to/25-book-a-day.md)
 - [Preview a write with --dry-run](../../how-to/50-dry-run.md)
 - [JSON output](../../reference/20-json-output.md)
 - [Errors and exit codes](../../reference/30-errors.md)

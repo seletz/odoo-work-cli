@@ -1,0 +1,18 @@
+{
+  "error": {
+    "kind": "validation",
+    "message": "2 of 3 lines are invalid; nothing was written:\n  line 2: hours must be greater than zero\n  line 3: invalid date \"10.04.2026\": expected YYYY-MM-DD",
+    "details": [
+      {
+        "line": 2,
+        "kind": "validation",
+        "message": "hours must be greater than zero"
+      },
+      {
+        "line": 3,
+        "kind": "validation",
+        "message": "invalid date \"10.04.2026\": expected YYYY-MM-DD"
+      }
+    ]
+  }
+}

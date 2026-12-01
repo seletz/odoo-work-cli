@@ -353,6 +353,7 @@ var SitePages = map[string]string{
 	"tutorials/30-tui-tour.md":             "A tour of the TUI",
 	"how-to/10-install-and-update.md":      "Install and update",
 	"how-to/20-book-time.md":               "Book time",
+	"how-to/25-book-a-day.md":              "Book a day in one go",
 	"how-to/30-clock-in-out.md":            "Clock in and out",
 	"how-to/40-find-projects-and-tasks.md": "Find projects and tasks",
 	"how-to/50-dry-run.md":                 "Preview a write with --dry-run",

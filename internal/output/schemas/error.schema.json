@@ -12,7 +12,22 @@
       "required": ["kind", "message"],
       "properties": {
         "kind": { "type": "string", "pattern": "^[a-z][a-z_]*$" },
-        "message": { "type": "string" }
+        "message": { "type": "string" },
+        "details": {
+          "type": "array",
+          "description": "Per-line findings of a batch (entries add --file); absent otherwise",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["line", "message"],
+            "properties": {
+              "line": { "type": "integer", "minimum": 1 },
+              "kind": { "type": "string", "pattern": "^[a-z][a-z_]*$" },
+              "message": { "type": "string" },
+              "entry_id": { "type": "integer", "minimum": 1 }
+            }
+          }
+        }
       }
     }
   }

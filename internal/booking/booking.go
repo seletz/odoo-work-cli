@@ -1,0 +1,215 @@
+// Package booking is the input format of a batch of timesheet entries: the
+// lines of `entries add --file`, one entry each, as JSON Lines or as a JSON
+// array. Parse reads them, Validate checks every line without a connection
+// and Params is the validation shared with the single `entries add`.
+//
+// Other producers (an import, a name resolver) build the same Line values,
+// so a batch looks the same wherever it comes from.
+package booking
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"strings"
+	"time"
+
+	"github.com/seletz/odoo-work-cli/internal/apperr"
+	"github.com/seletz/odoo-work-cli/internal/odoo"
+	"github.com/seletz/odoo-work-cli/internal/tui"
+)
+
+// Line is one entry of a batch.
+type Line struct {
+	// N is the 1-based number of the line in the input (of the element,
+	// for a JSON array); it names the line in errors.
+	N int `json:"-"`
+	// Date is the day, YYYY-MM-DD; empty is today.
+	Date string `json:"date"`
+	// ProjectID is the project to book on.
+	ProjectID int64 `json:"project_id"`
+	// TaskID is the optional task of that project.
+	TaskID int64 `json:"task_id,omitempty"`
+	// Hours is decimal ("2.5") or H:MM ("2:30"); JSON may give a number.
+	Hours Hours `json:"hours"`
+	// Description is what was done.
+	Description string `json:"description"`
+}
+
+// Hours is the hours of a line as written: a JSON number or string.
+type Hours string
+
+// UnmarshalJSON accepts a number (2.5) or a string ("2:30").
+//
+// :param b: the JSON value
+// :returns: an error for any other JSON type
+func (h *Hours) UnmarshalJSON(b []byte) error {
+	var s string
+	if err := json.Unmarshal(b, &s); err == nil {
+		*h = Hours(s)
+		return nil
+	}
+	var n json.Number
+	if err := json.Unmarshal(b, &n); err != nil {
+		return fmt.Errorf("hours must be a number or a string like \"2:30\", not %s", b)
+	}
+	*h = Hours(n.String())
+	return nil
+}
+
+// Params validates the line and returns the write parameters.
+//
+// :returns: the parameters, or a validation error
+func (l Line) Params() (odoo.TimesheetWriteParams, error) {
+	return Params(l.ProjectID, l.TaskID, l.Date, l.Description, string(l.Hours))
+}
+
+// Params builds and validates the write parameters of one entry. An empty
+// date is today; hours take decimal ("2.5") or H:MM ("2:30") and must be
+// greater than zero.
+//
+// :param projectID: the project, 0 when only the task is given
+// :param taskID: the task, 0 for none
+// :param date: YYYY-MM-DD or empty
+// :param description: what was done
+// :param hours: the hours as written
+// :returns: the parameters, or a validation error
+func Params(projectID, taskID int64, date, description, hours string) (odoo.TimesheetWriteParams, error) {
+	if date == "" {
+		date = time.Now().Format("2006-01-02")
+	} else if _, err := time.Parse("2006-01-02", date); err != nil {
+		return odoo.TimesheetWriteParams{}, apperr.New(apperr.KindValidation, "invalid date %q: expected YYYY-MM-DD", date)
+	}
+	h, err := tui.ParseHours(hours)
+	if err != nil {
+		return odoo.TimesheetWriteParams{}, apperr.Wrap(apperr.KindValidation, err)
+	}
+	p := odoo.TimesheetWriteParams{ProjectID: projectID, TaskID: taskID, Date: date, Name: description, Hours: h}
+	if err := odoo.ValidateTimesheetParams(p); err != nil {
+		return odoo.TimesheetWriteParams{}, err
+	}
+	return p, nil
+}
+
+// LineError is the failure of one line.
+type LineError struct {
+	// Line is the line number (Line.N).
+	Line int
+	// Err is what is wrong with it.
+	Err error
+}
+
+// LinesError returns the validation error for the failed lines of a batch
+// of total lines: the message lists every line, the details carry one
+// entry per line.
+//
+// :param total: the number of lines of the batch
+// :param errs: the failed lines, in input order
+// :returns: the error, of kind validation
+func LinesError(total int, errs []LineError) *apperr.Error {
+	verb := "are"
+	if len(errs) == 1 {
+		verb = "is"
+	}
+	noun := "lines"
+	if total == 1 {
+		noun = "line"
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "%d of %d %s %s invalid; nothing was written:", len(errs), total, noun, verb)
+	details := make([]apperr.Detail, 0, len(errs))
+	for _, e := range errs {
+		fmt.Fprintf(&b, "\n  line %d: %s", e.Line, e.Err)
+		details = append(details, apperr.Detail{Line: e.Line, Kind: apperr.KindValidation, Message: e.Err.Error()})
+	}
+	return apperr.WithDetails(apperr.New(apperr.KindValidation, "%s", b.String()), details)
+}
+
+// Parse reads a batch: a JSON array of lines, or JSON Lines (one object
+// per line, blank lines skipped). Unknown fields are errors. Every bad line
+// is reported, not only the first.
+//
+// :param r: the input
+// :returns: the lines, or a validation error with one detail per bad line
+func Parse(r io.Reader) ([]Line, error) {
+	raw, err := io.ReadAll(r)
+	if err != nil {
+		return nil, apperr.Wrapf(apperr.KindValidation, err, "reading the entries")
+	}
+	trimmed := bytes.TrimSpace(raw)
+	var items []rawItem
+	if bytes.HasPrefix(trimmed, []byte("[")) {
+		var arr []json.RawMessage
+		if err := json.Unmarshal(trimmed, &arr); err != nil {
+			return nil, apperr.New(apperr.KindValidation, "the entries are not a valid JSON array: %v", err)
+		}
+		for i, a := range arr {
+			items = append(items, rawItem{n: i + 1, data: a})
+		}
+	} else {
+		sc := bufio.NewScanner(bytes.NewReader(raw))
+		sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+		for n := 1; sc.Scan(); n++ {
+			if text := bytes.TrimSpace(sc.Bytes()); len(text) > 0 {
+				items = append(items, rawItem{n: n, data: bytes.Clone(text)})
+			}
+		}
+		if err := sc.Err(); err != nil {
+			return nil, apperr.Wrapf(apperr.KindValidation, err, "reading the entries")
+		}
+	}
+	if len(items) == 0 {
+		return nil, apperr.New(apperr.KindValidation, "the input holds no entries")
+	}
+
+	lines := make([]Line, 0, len(items))
+	var errs []LineError
+	for _, it := range items {
+		var l Line
+		dec := json.NewDecoder(bytes.NewReader(it.data))
+		dec.DisallowUnknownFields()
+		err := dec.Decode(&l)
+		if err == nil && dec.More() {
+			err = fmt.Errorf("more than one JSON value")
+		}
+		if err != nil {
+			errs = append(errs, LineError{Line: it.n, Err: fmt.Errorf("not a valid entry: %w", err)})
+			continue
+		}
+		l.N = it.n
+		lines = append(lines, l)
+	}
+	if len(errs) > 0 {
+		return nil, LinesError(len(items), errs)
+	}
+	return lines, nil
+}
+
+type rawItem struct {
+	n    int
+	data []byte
+}
+
+// Validate checks every line without a connection and returns their write
+// parameters in order. Nothing is returned unless all lines are valid.
+//
+// :param lines: the batch
+// :returns: the parameters, or a validation error naming every bad line
+func Validate(lines []Line) ([]odoo.TimesheetWriteParams, error) {
+	params := make([]odoo.TimesheetWriteParams, 0, len(lines))
+	var errs []LineError
+	for _, l := range lines {
+		p, err := l.Params()
+		if err != nil {
+			errs = append(errs, LineError{Line: l.N, Err: err})
+			continue
+		}
+		params = append(params, p)
+	}
+	if len(errs) > 0 {
+		return nil, LinesError(len(lines), errs)
+	}
+	return params, nil
+}

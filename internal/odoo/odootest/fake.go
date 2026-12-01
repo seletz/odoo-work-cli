@@ -22,8 +22,15 @@ type Fake struct {
 	Attendances []odoo.AttendanceRecord
 	Status      odoo.AttendanceStatus
 
-	// NextID is returned by create calls.
+	// NextID is returned by the next create call; it grows by one with
+	// every timesheet entry created.
 	NextID int64
+
+	// CreateFailAt makes the n-th CreateTimesheet call (1-based) fail
+	// with CreateErr; 0 never fails.
+	CreateFailAt int
+	CreateErr    error
+	createCalls  int
 
 	// ProjectSearch and TaskSearch record the last search text; TaskSearchProject
 	// the project ID of the last task search.
@@ -117,11 +124,17 @@ func (f *Fake) CreateTimesheet(p odoo.TimesheetWriteParams) (int64, error) {
 	if f.Err != nil {
 		return 0, f.Err
 	}
+	f.createCalls++
+	if f.CreateFailAt > 0 && f.createCalls == f.CreateFailAt {
+		return 0, f.CreateErr
+	}
 	f.Created = append(f.Created, p)
+	id := f.NextID
 	f.Timesheets = append(f.Timesheets, odoo.TimesheetEntry{
-		ID: f.NextID, Date: p.Date, ProjectID: p.ProjectID, TaskID: p.TaskID, Name: p.Name, Hours: p.Hours,
+		ID: id, Date: p.Date, ProjectID: p.ProjectID, TaskID: p.TaskID, Name: p.Name, Hours: p.Hours,
 	})
-	return f.NextID, nil
+	f.NextID++
+	return id, nil
 }
 
 // UpdateTimesheet implements odoo.Client and applies name, unit_amount, project_id, task_id and date.

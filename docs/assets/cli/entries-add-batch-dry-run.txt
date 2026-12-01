@@ -1,0 +1,4 @@
+Dry run: would create 3 entries (7:15); nothing was written.
+Line 1: 2026-04-10  2:00  Lighthouse Portal (1) / Code review (13)  Review fuzzy matching
+Line 2: 2026-04-10  0:45  Orchard Mobile App (2) / Support (22)  Answer support mail
+Line 3: 2026-04-10  4:30  Lighthouse Portal (1)  Release preparation

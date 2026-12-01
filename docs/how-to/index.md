@@ -11,6 +11,8 @@ Recipes for specific tasks: short and to the point. New here? Start with the
 - [Install and update](10-install-and-update.md): Homebrew, release binaries,
   from source, shell completions.
 - [Book time](20-book-time.md): add, change and delete timesheet entries.
+- [Book a day in one go](25-book-a-day.md): many entries from one file, one
+  dry run, one write.
 - [Clock in and out](30-clock-in-out.md): attendance now, backdated, fixed or
   added for a missed day.
 - [Find projects and tasks](40-find-projects-and-tasks.md): the IDs you book on.
