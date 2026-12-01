@@ -8,6 +8,8 @@ release. See [Releases and docs](explanation/50-releases-and-docs.md).
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-01
+
 ### Added
 
 - **Warning for days that are already booked, and `--if-unbooked` (#136).**
