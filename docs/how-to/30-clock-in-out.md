@@ -27,8 +27,20 @@ TUI, press ++c++.
   `config`.
 - If the button reports no error but the record is still running (`clock out`)
   or no record is running (`clock in`), they fail with `conflict`. The button
-  acts on the employee of the web session, so it may have changed something
-  else: check the attendance in Odoo before you retry, or use `--at`.
+  may then have changed something else: check the attendance in Odoo before
+  you retry.
+
+## Users with several employee records
+
+Odoo has one employee record per company a user is employed in, and
+attendance belongs to one of them. The CLI uses the one Odoo's attendance
+button uses: the employee of your **current company** in Odoo. Only if you
+have none there, it takes the first record linked to your login.
+
+`whoami` lists your records, marks the one in use (`used`) and the button's
+(`web`), and warns when there are several or the two differ. `clock status`
+and `clock list` show only the record in use. To work with another, switch
+your current (default) company in Odoo.
 
 ## See what is recorded
 

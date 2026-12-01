@@ -58,7 +58,8 @@ func TestSchemas_FullAndSparseValues(t *testing.T) {
 			Name: "code review", Hours: 1.25, Employee: "Pat", ValidatedStatus: "draft", Company: "Co",
 		})},
 		{name: "entry sparse", schema: output.SchemaEntry, value: output.NewEntry(odoo.TimesheetEntry{ID: 10, Date: "2026-07-16"})},
-		{name: "user full", schema: output.SchemaUser, value: output.NewUser(odoo.UserInfo{ID: 2, Name: "Pat", Login: "pat", Email: "p@x", Company: "Co"})},
+		{name: "user full", schema: output.SchemaUser, value: output.NewUser(odoo.UserInfo{ID: 2, Name: "Pat", Login: "pat", Email: "p@x", Company: "Co",
+			Employees: []odoo.UserEmployee{{ID: 7, Name: "Pat", Company: "Co", Used: true}, {ID: 8, Name: "Pat 2"}}})},
 		{name: "user sparse", schema: output.SchemaUser, value: output.NewUser(odoo.UserInfo{ID: 2, Name: "Pat", Login: "pat"})},
 		{name: "attendance closed", schema: output.SchemaAttendance, value: output.NewAttendance(odoo.AttendanceRecord{
 			ID: 17, EmployeeID: 7, Employee: "Pat", CheckIn: checkIn, CheckOut: &checkOut, WorkedHours: 4.5,

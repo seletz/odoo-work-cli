@@ -534,5 +534,11 @@ func (x *XMLRPCClient) WhoAmI() (*UserInfo, error) {
 		info.Email = email
 	}
 
+	// The identity is useful without the employees (no hr app, access
+	// rules), so a failure is reported, not returned.
+	if info.Employees, err = x.userEmployees(); err != nil {
+		info.EmployeeError = err.Error()
+	}
+
 	return info, nil
 }

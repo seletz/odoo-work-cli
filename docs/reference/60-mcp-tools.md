@@ -43,7 +43,7 @@ for the next page.
 
 Current Odoo user
 
-The Odoo user the server acts as: id, name, login, email, company. Same JSON as `odoo-work-cli whoami --json`.
+The Odoo user the server acts as: id, name, login, email, company, and its employee records (used: attendance acts on it; web_controller: Odoo's attendance button does) with a warning when they are ambiguous. Same JSON as `odoo-work-cli whoami --json`.
 
 No arguments.
 

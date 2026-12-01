@@ -77,6 +77,11 @@ func newMockXMLRPCServer(t *testing.T, requestedFields *[]string) *httptest.Serv
 		case "/xmlrpc/2/common":
 			_, _ = fmt.Fprint(w, authenticateResponse)
 		case "/xmlrpc/2/object":
+			if !strings.Contains(string(body), "<string>res.users</string>") ||
+				strings.Contains(string(body), "<string>employee_id</string>") {
+				_, _ = fmt.Fprint(w, emptyArrayResponse)
+				return
+			}
 			fields := extractRequestedFields(string(body))
 			*requestedFields = fields
 			sorted := append([]string(nil), fields...)
