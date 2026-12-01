@@ -149,7 +149,7 @@ func (r *Report) Lines(mapping []config.CategoryMapping, date string) ([]booking
 				continue
 			}
 			lines = append(lines, booking.Line{
-				N: len(lines) + 1, Date: d.Day, ProjectID: m.ProjectID, TaskID: m.TaskID,
+				N: len(lines) + 1, Date: d.Day, ProjectID: m.ProjectID, Project: m.Project, TaskID: m.TaskID, Task: m.Task,
 				Hours: hours(*c.RoundedSeconds), Description: c.Text,
 			})
 			loose = append(loose, r.uncategorizedIn(d.Day, c, len(lines))...)
@@ -161,7 +161,7 @@ func (r *Report) Lines(mapping []config.CategoryMapping, date string) ([]booking
 			noun = "category"
 		}
 		return nil, nil, apperr.New(apperr.KindValidation,
-			"unmapped %s %s; nothing was written: add a [[mapping]] with category and project_id (task_id optional) for each to the configuration",
+			"unmapped %s %s; nothing was written: add a [[mapping]] with category and project or project_id (task or task_id optional) for each to the configuration",
 			noun, strings.Join(unmapped, ", "))
 	}
 	if len(lines) == 0 {

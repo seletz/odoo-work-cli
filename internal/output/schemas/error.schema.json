@@ -24,7 +24,11 @@
               "line": { "type": "integer", "minimum": 1 },
               "kind": { "type": "string", "pattern": "^[a-z][a-z_]*$" },
               "message": { "type": "string" },
-              "entry_id": { "type": "integer", "minimum": 1 }
+              "entry_id": { "type": "integer", "minimum": 1 },
+              "candidates": {
+                "$ref": "#/properties/error/properties/candidates",
+                "description": "kind ambiguous: the records the project or task of the line matched"
+              }
             }
           }
         },

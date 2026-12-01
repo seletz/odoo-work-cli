@@ -9,11 +9,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/seletz/odoo-work-cli/internal/app"
 	"github.com/seletz/odoo-work-cli/internal/apperr"
 	"github.com/seletz/odoo-work-cli/internal/booking"
+	"github.com/seletz/odoo-work-cli/internal/config"
 	"github.com/seletz/odoo-work-cli/internal/odoo"
 	"github.com/seletz/odoo-work-cli/internal/output"
 	"github.com/seletz/odoo-work-cli/internal/parsing"
+	"github.com/seletz/odoo-work-cli/internal/resolve"
 	"github.com/seletz/odoo-work-cli/internal/tui"
 )
 
@@ -55,6 +58,8 @@ type proposal struct {
 	dups   []odoo.TimesheetEntry
 	// dupLines are other lines of the batch with the same booking.
 	dupLines []int
+	// by tells how project and task were resolved.
+	by resolve.How
 }
 
 // dayEntries lists the entries of a day at most once per run.
@@ -80,19 +85,43 @@ func (d *dayEntries) get(date string) ([]odoo.TimesheetEntry, error) {
 }
 
 // resolveBatch resolves project and task of every checked line and finds
-// its duplicates in Odoo and in the batch. A line whose project or task
+// its duplicates in Odoo and in the batch. References (project, task) go
+// through one resolver for the whole batch, so projects and tasks are
+// listed at most once. A line whose project or task cannot be resolved or
 // does not exist is returned in errs; every other error (network, auth)
 // is returned as err at once.
-func resolveBatch(client odoo.Client, days *dayEntries, checked []booking.Checked) ([]proposal, []booking.LineError, error) {
+func resolveBatch(client odoo.Client, aliases func() (config.Aliases, error), days *dayEntries, checked []booking.Checked) ([]proposal, []booking.LineError, error) {
 	var props []proposal
 	var errs []booking.LineError
+	var resolver *resolve.Resolver
 	for _, c := range checked {
 		p := c.Params
+		by := idsOf(c.Line)
+		if c.Line.HasRefs() {
+			if resolver == nil {
+				a, err := aliases()
+				if err != nil {
+					return nil, nil, err
+				}
+				resolver = resolve.New(client, a)
+			}
+			target, err := resolver.Resolve(resolve.Query{
+				Project: c.Line.Project, Task: c.Line.Task, ProjectID: c.Line.ProjectID, TaskID: c.Line.TaskID,
+			})
+			if err != nil {
+				if !lineFailure(err) {
+					return nil, nil, err
+				}
+				errs = append(errs, booking.LineError{Line: c.Line.N, Err: err})
+				continue
+			}
+			p.ProjectID, p.TaskID, by = target.ProjectID, target.TaskID, target.By
+		}
 		e, err := resolveProposal(client, odoo.TimesheetEntry{
 			Date: p.Date, ProjectID: p.ProjectID, TaskID: p.TaskID, Name: p.Name, Hours: p.Hours,
 		})
 		if err != nil {
-			if apperr.KindOf(err) != apperr.KindValidation {
+			if !lineFailure(err) {
 				return nil, nil, err
 			}
 			errs = append(errs, booking.LineError{Line: c.Line.N, Err: err})
@@ -110,7 +139,7 @@ func resolveBatch(client odoo.Client, days *dayEntries, checked []booking.Checke
 				dups = append(dups, d)
 			}
 		}
-		props = append(props, proposal{line: c.Line.N, params: p, entry: e, dups: dups})
+		props = append(props, proposal{line: c.Line.N, params: p, entry: e, dups: dups, by: by})
 	}
 	lines := make([]int, len(props))
 	params := make([]odoo.TimesheetWriteParams, len(props))
@@ -122,6 +151,28 @@ func resolveBatch(client odoo.Client, days *dayEntries, checked []booking.Checke
 		props[i].dupLines = dupLines[props[i].line]
 	}
 	return props, errs, nil
+}
+
+// lineFailure reports whether err concerns the line itself (its values or
+// references), so the other lines can still be checked.
+func lineFailure(err error) bool {
+	switch apperr.KindOf(err) {
+	case apperr.KindValidation, apperr.KindNotFound, apperr.KindAmbiguous:
+		return true
+	}
+	return false
+}
+
+// idsOf is resolved_by of a line that gives project and task by ID.
+func idsOf(l booking.Line) resolve.How {
+	var by resolve.How
+	if l.ProjectID != 0 {
+		by.Project = resolve.ByID
+	}
+	if l.TaskID != 0 {
+		by.Task = resolve.ByID
+	}
+	return by
 }
 
 // sameBooking is the duplicate rule of findDuplicates: same day, project,
@@ -145,12 +196,33 @@ func notChecked(total int, errs []booking.LineError, err error) error {
 // runBatch books the lines of --file or --entries. Every line goes through
 // every check (parse, values, project and task) before the first write, so
 // all problems are reported in one round.
-func runBatch(w io.Writer, stdin io.Reader, format output.Format, getClient func() (odoo.Client, error), b batchOps, dryRun bool) error {
+func runBatch(w io.Writer, stdin io.Reader, format output.Format, src batchSource, b batchOps, dryRun bool) error {
 	in, err := b.read(stdin)
 	if err != nil {
 		return err
 	}
-	return bookLines(w, format, getClient, in, dryRun, b.allOrNothing, writeBatchResult)
+	return bookLines(w, format, src, in, dryRun, b.allOrNothing, writeBatchResult)
+}
+
+// batchSource gives a batch its connection and, only when a line names a
+// project or task, the configured aliases.
+type batchSource struct {
+	client  func() (odoo.Client, error)
+	aliases func() (config.Aliases, error)
+}
+
+// depsSource is the batchSource of a command.
+func depsSource(deps *app.Deps) batchSource {
+	return batchSource{
+		client: deps.RequireClient,
+		aliases: func() (config.Aliases, error) {
+			cfg, err := deps.RequireConfig()
+			if err != nil {
+				return nil, err
+			}
+			return cfg.Aliases, nil
+		},
+	}
 }
 
 // batchResult is the machine output of a booked batch: the proposals of a
@@ -175,18 +247,18 @@ func writeBatchResult(w io.Writer, format output.Format, r batchResult) error {
 // bookLines books the lines of a batch, wherever they come from: every line
 // goes through every check before the first write. With dryRun the
 // proposals are printed instead.
-func bookLines(w io.Writer, format output.Format, getClient func() (odoo.Client, error), in booking.Batch, dryRun, allOrNothing bool, write resultWriter) error {
+func bookLines(w io.Writer, format output.Format, src batchSource, in booking.Batch, dryRun, allOrNothing bool, write resultWriter) error {
 	checked, localErrs := booking.Check(in.Lines)
 	errs := append(slices.Clone(in.Errs), localErrs...)
 	if len(checked) == 0 {
 		return booking.LinesError(in.Total, errs)
 	}
-	client, err := getClient()
+	client, err := src.client()
 	if err != nil {
 		return notChecked(in.Total, errs, err)
 	}
 	days := &dayEntries{client: client, days: map[string][]odoo.TimesheetEntry{}}
-	props, remoteErrs, err := resolveBatch(client, days, checked)
+	props, remoteErrs, err := resolveBatch(client, src.aliases, days, checked)
 	if err != nil {
 		return notChecked(in.Total, errs, err)
 	}
@@ -217,7 +289,9 @@ func bookLines(w io.Writer, format output.Format, getClient func() (odoo.Client,
 			if err != nil {
 				return fmt.Errorf("all %d entries were created, but reading entry %d (line %d) back failed: %w", len(ids), id, props[i].line, err)
 			}
-			created = append(created, output.NewEntry(*e))
+			entry := output.NewEntry(*e)
+			entry.ResolvedBy = resolvedBy(props[i].by)
+			created = append(created, entry)
 		}
 		return write(w, format, batchResult{created: created})
 	}
@@ -361,7 +435,9 @@ func writeBatchDryRun(w io.Writer, format output.Format, props []proposal, days 
 	if format.IsMachine() {
 		out := output.BatchDryRun{DryRun: true, Entries: make([]output.BatchProposal, 0, len(props)), Days: days}
 		for _, p := range props {
-			out.Entries = append(out.Entries, output.NewBatchProposal(p.line, p.entry, p.dups, p.dupLines))
+			bp := output.NewBatchProposal(p.line, p.entry, p.dups, p.dupLines)
+			bp.ResolvedBy = resolvedBy(p.by)
+			out.Entries = append(out.Entries, bp)
 		}
 		return write(w, format, batchResult{dryRun: &out})
 	}
@@ -373,9 +449,9 @@ func writeBatchDryRun(w io.Writer, format output.Format, props []proposal, days 
 		plural(len(props), "entry", "entries"), tui.FormatHours(total))
 	for _, p := range props {
 		e := p.entry
-		target := fmt.Sprintf("%s (%d)", e.Project, e.ProjectID)
+		target := fmt.Sprintf("%s (%d)%s", e.Project, e.ProjectID, matchNote(p.by.Project))
 		if e.TaskID > 0 {
-			target += fmt.Sprintf(" / %s (%d)", e.Task, e.TaskID)
+			target += fmt.Sprintf(" / %s (%d)%s", e.Task, e.TaskID, matchNote(p.by.Task))
 		}
 		_, _ = fmt.Fprintf(w, "Line %d: %s  %s  %s  %s\n", p.line, e.Date, tui.FormatHours(e.Hours), target, e.Name)
 		for _, d := range p.dups {

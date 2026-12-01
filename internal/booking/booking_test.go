@@ -1,6 +1,7 @@
 package booking
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -89,7 +90,7 @@ func TestParse(t *testing.T) {
 			name: "every bad line is reported",
 			in: `{"date":"2026-04-09","project_id":1,"hours":1,"description":"ok"}
 not json
-{"date":"2026-04-09","project":"x","hours":1,"description":"unknown field"}
+{"date":"2026-04-09","project_id":1,"customer":"x","hours":1,"description":"unknown field"}
 {"date":"2026-04-09","project_id":1,"hours":true,"description":"bad hours"}
 `,
 			wantErr: []apperr.Detail{
@@ -246,5 +247,105 @@ func TestDuplicateLines(t *testing.T) {
 	want := map[int][]int{1: {2, 6}, 2: {1, 6}, 6: {1, 2}}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+func TestRead_ProjectAndTaskReferences(t *testing.T) {
+	b, err := Read(strings.NewReader(`{"date":"2026-04-09","project":"Portal","task":"Code review","hours":1,"description":"a"}
+{"date":"2026-04-09","project":"standup","hours":"0:15","description":"b"}
+`))
+	if err != nil || len(b.Errs) != 0 {
+		t.Fatalf("Read: %v %+v", err, b.Errs)
+	}
+	if l := b.Lines[0]; l.Project != "Portal" || l.Task != "Code review" || l.ProjectID != 0 {
+		t.Errorf("line 1 = %+v", l)
+	}
+	if l := b.Lines[1]; l.Project != "standup" || l.Task != "" {
+		t.Errorf("line 2 = %+v", l)
+	}
+}
+
+func TestCheck_References(t *testing.T) {
+	tests := []struct {
+		name    string
+		line    Line
+		wantErr string
+	}{
+		{name: "project name", line: Line{Project: "Portal", Hours: "1", Description: "x"}},
+		{name: "project name and task name", line: Line{Project: "Portal", Task: "review", Hours: "1", Description: "x"}},
+		{name: "project ID and task name", line: Line{ProjectID: 1, Task: "review", Hours: "1", Description: "x"}},
+		{name: "task alias only", line: Line{Task: "standup", Hours: "1", Description: "x"}},
+		{name: "project twice", line: Line{ProjectID: 1, Project: "Portal", Hours: "1", Description: "x"},
+			wantErr: "give the project either as project or as project_id, not both"},
+		{name: "task twice", line: Line{ProjectID: 1, TaskID: 2, Task: "review", Hours: "1", Description: "x"},
+			wantErr: "give the task either as task or as task_id, not both"},
+		{name: "blank project", line: Line{Project: "  ", Hours: "1", Description: "x"},
+			wantErr: "the project must not be blank"},
+		{name: "zero project number", line: Line{Project: "0", Hours: "1", Description: "x"},
+			wantErr: `invalid project ID "0": must be a positive integer`},
+		{name: "no project at all", line: Line{Hours: "1", Description: "x"},
+			wantErr: "project ID or task ID is required"},
+		{name: "values still checked", line: Line{Project: "Portal", Hours: "0", Description: "x"},
+			wantErr: "hours must be greater than zero"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.line.N, tt.line.Date = 1, "2026-04-09"
+			ok, errs := Check([]Line{tt.line})
+			if tt.wantErr != "" {
+				if len(errs) != 1 || errs[0].Err.Error() != tt.wantErr || apperr.KindOf(errs[0].Err) != apperr.KindValidation {
+					t.Fatalf("errs = %+v, want %q", errs, tt.wantErr)
+				}
+				return
+			}
+			if len(errs) != 0 || len(ok) != 1 {
+				t.Fatalf("errs = %+v", errs)
+			}
+			// The IDs stay as given; names are resolved with a connection.
+			if p := ok[0].Params; p.ProjectID != tt.line.ProjectID || p.TaskID != tt.line.TaskID {
+				t.Errorf("params = %+v", p)
+			}
+			if !ok[0].Line.HasRefs() {
+				t.Errorf("HasRefs() = false")
+			}
+		})
+	}
+}
+
+func TestLinesError_KeepsKindAndCandidatesPerLine(t *testing.T) {
+	amb := &apperr.Error{Kind: apperr.KindAmbiguous, Msg: `project "a" is ambiguous`,
+		Candidates: []apperr.Candidate{{ID: 1, Name: "a1"}, {ID: 2, Name: "a2"}}}
+	err := LinesError(3, []LineError{
+		{Line: 1, Err: apperr.New(apperr.KindNotFound, `no project matches "x"`)},
+		{Line: 2, Err: amb},
+		{Line: 3, Err: fmt.Errorf("not a valid entry: boom")},
+	})
+	if apperr.KindOf(err) != apperr.KindValidation {
+		t.Errorf("kind = %q", apperr.KindOf(err))
+	}
+	d := apperr.DetailsOf(err)
+	if len(d) != 3 || d[0].Kind != apperr.KindNotFound || d[1].Kind != apperr.KindAmbiguous || d[2].Kind != apperr.KindValidation {
+		t.Fatalf("details = %+v", d)
+	}
+	if len(d[1].Candidates) != 2 || d[1].Candidates[1].Name != "a2" || d[0].Candidates != nil {
+		t.Errorf("candidates = %+v / %+v", d[1].Candidates, d[0].Candidates)
+	}
+}
+
+func TestLine_JSONOmitsUnsetReferences(t *testing.T) {
+	tests := []struct {
+		line Line
+		want string
+	}{
+		{Line{Date: "2026-04-09", ProjectID: 1, TaskID: 2, Hours: "1", Description: "x"},
+			`{"date":"2026-04-09","project_id":1,"task_id":2,"hours":"1","description":"x"}`},
+		{Line{Date: "2026-04-09", Project: "Portal", Task: "review", Hours: "1", Description: "x"},
+			`{"date":"2026-04-09","project":"Portal","task":"review","hours":"1","description":"x"}`},
+	}
+	for _, tt := range tests {
+		b, err := json.Marshal(tt.line)
+		if err != nil || string(b) != tt.want {
+			t.Errorf("Marshal = %s, %v; want %s", b, err, tt.want)
+		}
 	}
 }

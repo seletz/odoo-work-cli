@@ -12,6 +12,7 @@ import (
 	"bytes"
 	"cmp"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -20,6 +21,7 @@ import (
 
 	"github.com/seletz/odoo-work-cli/internal/apperr"
 	"github.com/seletz/odoo-work-cli/internal/odoo"
+	"github.com/seletz/odoo-work-cli/internal/resolve"
 	"github.com/seletz/odoo-work-cli/internal/tui"
 )
 
@@ -31,9 +33,14 @@ type Line struct {
 	// Date is the day, YYYY-MM-DD; empty is today.
 	Date string `json:"date"`
 	// ProjectID is the project to book on.
-	ProjectID int64 `json:"project_id"`
+	ProjectID int64 `json:"project_id,omitempty"`
+	// Project names the project instead of ProjectID: an ID, an alias or
+	// (a part of) the name, resolved with a connection.
+	Project string `json:"project,omitempty"`
 	// TaskID is the optional task of that project.
 	TaskID int64 `json:"task_id,omitempty"`
+	// Task names the task instead of TaskID, like Project.
+	Task string `json:"task,omitempty"`
 	// Hours is decimal ("2.5") or H:MM ("2:30"); JSON may give a number.
 	Hours Hours `json:"hours"`
 	// Description is what was done.
@@ -59,6 +66,44 @@ func (h *Hours) UnmarshalJSON(b []byte) error {
 	}
 	*h = Hours(n.String())
 	return nil
+}
+
+// HasRefs reports whether the line names its project or task by
+// reference (Project, Task), which needs a resolver.
+//
+// :returns: true if Project or Task is set
+func (l Line) HasRefs() bool { return l.Project != "" || l.Task != "" }
+
+// check validates the line without a connection. References are checked
+// for form only; the parameters keep the IDs as given (0 for a reference).
+func (l Line) check() (odoo.TimesheetWriteParams, error) {
+	if l.Project != "" && l.ProjectID != 0 {
+		return odoo.TimesheetWriteParams{}, apperr.New(apperr.KindValidation, "give the project either as project or as project_id, not both")
+	}
+	if l.Task != "" && l.TaskID != 0 {
+		return odoo.TimesheetWriteParams{}, apperr.New(apperr.KindValidation, "give the task either as task or as task_id, not both")
+	}
+	if l.Project != "" {
+		if err := resolve.CheckRef("project", l.Project); err != nil {
+			return odoo.TimesheetWriteParams{}, err
+		}
+	}
+	if l.Task != "" {
+		if err := resolve.CheckRef("task", l.Task); err != nil {
+			return odoo.TimesheetWriteParams{}, err
+		}
+	}
+	projectID := l.ProjectID
+	if l.HasRefs() && projectID == 0 && l.TaskID == 0 {
+		// A placeholder: the reference supplies the project later.
+		projectID = 1
+	}
+	p, err := Params(projectID, l.TaskID, l.Date, l.Description, string(l.Hours))
+	if err != nil {
+		return odoo.TimesheetWriteParams{}, err
+	}
+	p.ProjectID = l.ProjectID
+	return p, nil
 }
 
 // Params validates the line and returns the write parameters.
@@ -126,9 +171,20 @@ func LinesError(total int, errs []LineError) *apperr.Error {
 	details := make([]apperr.Detail, 0, len(errs))
 	for _, e := range errs {
 		fmt.Fprintf(&b, "\n  line %d: %s", e.Line, e.Err)
-		details = append(details, apperr.Detail{Line: e.Line, Kind: apperr.KindValidation, Message: e.Err.Error()})
+		details = append(details, apperr.Detail{Line: e.Line, Kind: lineKind(e.Err), Message: e.Err.Error(),
+			Candidates: apperr.CandidatesOf(e.Err)})
 	}
 	return apperr.WithDetails(apperr.New(apperr.KindValidation, "%s", b.String()), details)
+}
+
+// lineKind is the kind of the failure of one line: that of a typed error
+// (not_found, ambiguous for a reference), else validation.
+func lineKind(err error) apperr.Kind {
+	var e *apperr.Error
+	if errors.As(err, &e) && e.Kind != "" {
+		return e.Kind
+	}
+	return apperr.KindValidation
 }
 
 // Batch is a read input: the lines that parse and the errors of those that
@@ -236,7 +292,7 @@ func Check(lines []Line) ([]Checked, []LineError) {
 	var ok []Checked
 	var errs []LineError
 	for _, l := range lines {
-		p, err := l.Params()
+		p, err := l.check()
 		if err != nil {
 			errs = append(errs, LineError{Line: l.N, Err: err})
 			continue

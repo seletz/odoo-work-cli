@@ -52,11 +52,15 @@ description are reported as possible duplicates.
 --file books several entries in one run, e.g. a whole day: FILE holds one
 JSON object per line (JSON Lines) or a JSON array of them; --file - reads
 standard input, --entries takes the same text inline. Each object has
-date (YYYY-MM-DD, default today), project_id, task_id (optional), hours (a
-number or "H:MM") and description; any other field is an error. Every
+date (YYYY-MM-DD, default today), project_id or project, task_id or task
+(optional), hours (a number or "H:MM") and description; any other field
+is an error. project and task take a name, an alias or an ID, like
+--project and --task, and are resolved once for the whole batch. Every
 line goes through every check before the first write: that it parses, its
-values, and that its project and task exist. All invalid lines are
-reported together by line number, and nothing is written. With --dry-run
+values, and that its project and task exist and are unique. All invalid
+lines are reported together by line number (a name that matches nothing
+is not_found, one that matches several ambiguous, in the line's details),
+and nothing is written. With --dry-run
 the proposal of every line is printed with its possible duplicates, in
 Odoo and among the other lines of the batch, followed by a summary per
 day: the hours of the batch, the hours already booked, the attended hours
@@ -78,7 +82,7 @@ in the error; with --all-or-nothing they are deleted again.`,
   odoo-work-cli entries add --project-id 3 --task-id 31 --date 2026-04-09 --hours 0.5 --description "Standup" --json
 
   # Preview two entries of one day, given inline (--file day.jsonl reads them from a file)
-  odoo-work-cli entries add --dry-run --entries '[{"date":"2026-04-10","project_id":1,"task_id":13,"hours":"2:00","description":"Review"},{"date":"2026-04-10","project_id":2,"hours":0.75,"description":"Support"}]'`,
+  odoo-work-cli entries add --dry-run --entries '[{"date":"2026-04-10","project_id":1,"task_id":13,"hours":"2:00","description":"Review"},{"date":"2026-04-10","project":"beta","task":"support","hours":0.75,"description":"Support"}]'`,
 		Annotations: map[string]string{
 			manual.Secrets: "api",
 			manual.Errors:  "not_found, ambiguous",
@@ -112,7 +116,7 @@ gives the error of that write, with details for the lines already created
 				return err
 			}
 			if batch.active() {
-				return runBatch(cmd.OutOrStdout(), cmd.InOrStdin(), format, deps.RequireClient, *batch, dryRun)
+				return runBatch(cmd.OutOrStdout(), cmd.InOrStdin(), format, depsSource(deps), *batch, dryRun)
 			}
 			if err := checkRefs(cmd, ops); err != nil {
 				return err

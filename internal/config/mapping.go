@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/BurntSushi/toml"
@@ -11,10 +12,14 @@ import (
 
 // CategoryMapping is one [[mapping]] table: the project (and optionally the
 // task) the hours of a worktime category are booked on by `entries import`.
+// Project and task are given by ID or by reference (an ID, an alias or a
+// name, resolved when importing), one form each.
 type CategoryMapping struct {
-	Category  string `toml:"category"`          // category name, exactly as in the worktime JSON
-	ProjectID int64  `toml:"project_id"`        // Odoo project ID
-	TaskID    int64  `toml:"task_id,omitempty"` // Odoo task ID of that project; 0 is no task
+	Category  string `toml:"category"`             // category name, exactly as in the worktime JSON
+	ProjectID int64  `toml:"project_id,omitempty"` // Odoo project ID
+	Project   string `toml:"project,omitempty"`    // project by reference instead of ProjectID
+	TaskID    int64  `toml:"task_id,omitempty"`    // Odoo task ID of that project; 0 is no task
+	Task      string `toml:"task,omitempty"`       // task by reference instead of TaskID
 }
 
 // validateMappings checks the [[mapping]] tables of one file: no misspelt
@@ -24,7 +29,7 @@ func validateMappings(meta toml.MetaData, mappings []CategoryMapping) error {
 	var problems []error
 	for _, key := range meta.Undecoded() {
 		if len(key) > 1 && key[0] == "mapping" {
-			problems = append(problems, fmt.Errorf("unknown key %s: a mapping has category, project_id and task_id", key))
+			problems = append(problems, fmt.Errorf("unknown key %s: a mapping has category, project or project_id, and task or task_id", key))
 		}
 	}
 	seen := make(map[string]bool, len(mappings))
@@ -39,14 +44,44 @@ func validateMappings(meta toml.MetaData, mappings []CategoryMapping) error {
 			seen[m.Category] = true
 			name = fmt.Sprintf("%s (%q)", name, m.Category)
 		}
-		if m.ProjectID <= 0 {
+		switch {
+		case m.ProjectID != 0 && m.Project != "":
+			problems = append(problems, fmt.Errorf("%s: give the project either as project or as project_id, not both", name))
+		case m.Project != "":
+			if err := checkRef("project", m.Project); err != nil {
+				problems = append(problems, fmt.Errorf("%s: %w", name, err))
+			}
+		case m.ProjectID < 0:
 			problems = append(problems, fmt.Errorf("%s: project_id must be a positive ID", name))
+		case m.ProjectID == 0:
+			problems = append(problems, fmt.Errorf("%s: give the project as project or project_id", name))
 		}
-		if m.TaskID < 0 {
+		switch {
+		case m.TaskID != 0 && m.Task != "":
+			problems = append(problems, fmt.Errorf("%s: give the task either as task or as task_id, not both", name))
+		case m.Task != "":
+			if err := checkRef("task", m.Task); err != nil {
+				problems = append(problems, fmt.Errorf("%s: %w", name, err))
+			}
+		case m.TaskID < 0:
 			problems = append(problems, fmt.Errorf("%s: task_id must be a positive ID, or left out", name))
 		}
 	}
 	return errors.Join(problems...)
+}
+
+// checkRef rejects a project or task reference that can be neither an ID,
+// an alias nor a name: blank, or a number below 1 (as resolve.CheckRef,
+// which this package cannot import).
+func checkRef(what, ref string) error {
+	ref = strings.TrimSpace(ref)
+	if ref == "" {
+		return fmt.Errorf("the %s must not be blank", what)
+	}
+	if id, err := strconv.ParseInt(ref, 10, 64); err == nil && id <= 0 {
+		return fmt.Errorf("invalid %s ID %q: must be a positive integer", what, ref)
+	}
+	return nil
 }
 
 // mergeMappings overlays overlay onto base by category: an overlay mapping

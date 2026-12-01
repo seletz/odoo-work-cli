@@ -266,7 +266,7 @@ func TestEntriesImport_FailsWithoutConnection(t *testing.T) {
 	}{
 		{"unmapped categories", mappingFile(t, ""), []string{"--worktime", worktimeSample}, "validation", `unmapped categories "Category A", "Category B"`},
 		{"unmapped with --emit-batch", mappingFile(t, ""), []string{"--worktime", worktimeSample, "--emit-batch"}, "validation", "unmapped categories"},
-		{"bad mapping", mappingFile(t, "[[mapping]]\ncategory=\"A\"\n"), []string{"--worktime", worktimeSample}, "config", "project_id must be a positive ID"},
+		{"bad mapping", mappingFile(t, "[[mapping]]\ncategory=\"A\"\n"), []string{"--worktime", worktimeSample}, "config", "give the project as project or project_id"},
 		{"no text", good, []string{"--worktime", noText}, "validation", "line 1: description"},
 		{"no text with --emit-batch", good, []string{"--worktime", noText, "--emit-batch"}, "validation", "line 1: description"},
 		{"missing file", good, []string{"--worktime", filepath.Join(t.TempDir(), "nope.json")}, "validation", "nope.json"},

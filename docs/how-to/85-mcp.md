@@ -79,7 +79,8 @@ printed configuration.
   The server instructions tell the agent to propose with a dry run first.
 - **A whole day.** `entries_add_batch` books several entries in one call:
   `entries` is an array of `{date, project_id, task_id, hours, description}`,
-  with `dry_run` and `all_or_nothing` as in
+  where `project` and `task` (a name, alias or ID) may replace `project_id`
+  and `task_id`, with `dry_run` and `all_or_nothing` as in
   [Book a day in one go](25-book-a-day.md). It is annotated as destructive,
   because `all_or_nothing` deletes entries again.
 - **Import.** `entries_import` books the working time of

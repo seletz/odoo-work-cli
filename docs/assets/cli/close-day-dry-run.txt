@@ -2,6 +2,6 @@ Dry run: would create 4 entries (8:00); nothing was written.
 Line 1: 2026-04-08  4:00  Lighthouse Portal (1) / Frontend (12)  project-one: Result list layout (#31)
 Line 2: 2026-04-08  2:30  Orchard Mobile App (2) / Support (22)  project-two: Crash report on login
 Line 3: 2026-04-08  0:30  Internal (3)  scratch-repo: Try the parser
-Line 4: 2026-04-08  1:00  Internal (3) / Meetings (31)  Planning meeting
+Line 4: 2026-04-08  1:00  Internal (3), by exact name / Meetings (31), by exact name  Planning meeting
 Per day (this batch, already booked, attended, unbooked after it):
   2026-04-08  8:00  0:00  8:00  0:00

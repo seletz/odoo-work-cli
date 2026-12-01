@@ -82,7 +82,9 @@ see [Import the day](25-book-a-day.md#import).
 
 Meetings and work without an agent leave no trace. The agent asks the user what
 is missing and appends one line per entry. Batch lines name the project and
-task by ID ([find them](40-find-projects-and-tasks.md)):
+task by name or alias (`project`, `task`), or by ID (`project_id`, `task_id`,
+[find them](40-find-projects-and-tasks.md)); the dry run says how each name
+was resolved:
 
 ```sh
 cat >> day.jsonl <<'EOF'

@@ -125,16 +125,17 @@ func mcpTools() []mcp.Tool {
 				pDry}}),
 		write(mcp.Tool{Name: "entries_add_batch", Title: "Book several timesheet entries", Command: []string{"entries", "add"}, Destructive: true,
 			Description: "Create several timesheet entries in one call, e.g. a whole day, and return them in line order. Every line is validated and resolved before the first write; " +
-				"all invalid lines come in one validation error with details per line, and nothing is written. With dry_run=true nothing is written: an object comes back with entries " +
-				"(the proposals with their line and duplicates: existing entries or {\"line\": N} for another line of the call) and days (hours of the call, already booked, attended, unbooked after it, per day). " +
+				"a line names project and task by ID (project_id, task_id) or like entries_add by name, alias or ID (project, task), resolved once for the whole call. " +
+				"All invalid lines come in one validation error with details per line (kind validation, not_found, or ambiguous with candidates), and nothing is written. With dry_run=true nothing is written: an object comes back with entries " +
+				"(the proposals with their line, resolved_by and duplicates: existing entries or {\"line\": N} for another line of the call) and days (hours of the call, already booked, attended, unbooked after it, per day). " +
 				"Propose with dry_run first. If a write fails midway the error details name the entries already created; all_or_nothing deletes them again. Same JSON as `odoo-work-cli entries add --entries JSON --json`.",
 			Params: []mcp.Param{
 				{Name: "entries", Type: "array", Required: true, Items: batchLineSchema,
-					Description: "the entries, one object per entry: date, project_id, task_id (optional), hours, description"},
+					Description: "the entries, one object per entry: date, project (name, alias or ID) or project_id, task or task_id (optional), hours, description"},
 				{Name: "all_or_nothing", Type: "boolean", Description: "when a write fails, delete the entries this call created"},
 				pDry}}),
 		write(mcp.Tool{Name: "entries_import", Title: "Book the working time of total-recall", Command: []string{"entries", "import"}, Destructive: true,
-			Description: "Book the working time estimated by total-recall: one entry per day and category of its worktime JSON, with project and task from the [[mapping]] of the configuration, the category text as description and the rounded hours. " +
+			Description: "Book the working time estimated by total-recall: one entry per day and category of its worktime JSON, with project and task from the [[mapping]] of the configuration (by ID, or by name or alias, resolved like entries_add_batch: a mapping that matches no or several projects or tasks fails per line), the category text as description and the rounded hours. " +
 				"A category without a mapping is a validation error naming all of them: ask the user, never map by guessing. With dry_run=true nothing is written: the proposals come back, each with dry_run true and its duplicates. " +
 				"Propose with dry_run first. The estimate lacks meetings: book those with entries_add_batch. Writes behave like entries_add_batch (all_or_nothing). The result is an object with dry_run, entries, days and uncategorized (entries and days as of entries_add_batch; days is [] after a write); uncategorized is a warning about time of projects without a category rule in total-recall (day, project, category, hours, text, line; line null: not booked): show it to the user before writing. Same JSON as `odoo-work-cli entries import --json`.",
 			Params: []mcp.Param{
@@ -182,15 +183,17 @@ func mcpTools() []mcp.Tool {
 }
 
 // batchLineSchema is the JSON Schema of one line of entries_add_batch
-// (booking.Line).
+// (booking.Line). Project and task each come as an ID or a reference.
 var batchLineSchema = map[string]any{
 	"type":                 "object",
 	"additionalProperties": false,
-	"required":             []string{"project_id", "hours", "description"},
+	"required":             []string{"hours", "description"},
 	"properties": map[string]any{
 		"date":        map[string]any{"type": "string", "description": "YYYY-MM-DD (default today)"},
-		"project_id":  map[string]any{"type": "integer", "minimum": 0, "description": "project ID (from projects)"},
-		"task_id":     map[string]any{"type": "integer", "minimum": 0, "description": "task ID of that project (from tasks)"},
+		"project_id":  map[string]any{"type": "integer", "minimum": 0, "description": "project ID (from projects); or give project"},
+		"project":     map[string]any{"type": "string", "description": "project by name, alias or ID instead of project_id"},
+		"task_id":     map[string]any{"type": "integer", "minimum": 0, "description": "task ID of that project (from tasks); or give task"},
+		"task":        map[string]any{"type": "string", "description": "task by name, alias or ID instead of task_id; a name is matched within the project"},
 		"hours":       map[string]any{"type": []string{"string", "number"}, "description": "a number (2.5) or H:MM (\"2:30\")"},
 		"description": map[string]any{"type": "string", "description": "what was done"},
 	},

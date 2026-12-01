@@ -26,7 +26,8 @@ report that covers several.
 
 Every category of a day becomes one entry: the [[mapping]] table of the
 configuration with exactly that category name gives the project and
-optionally the task, the booking text of the category is the description,
+optionally the task (by ID, or by name or alias, resolved like the lines
+of entries add --file; --emit-batch keeps the names), the booking text of the category is the description,
 and the rounded time is booked as it is. Categories without time are
 skipped. A category with time but without a mapping is never guessed: all
 unmapped categories are listed in one validation error, and nothing is

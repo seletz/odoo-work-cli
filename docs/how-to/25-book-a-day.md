@@ -15,18 +15,33 @@ One JSON object per line (JSON Lines), or a JSON array of the same objects:
 
 ```json title="day.jsonl"
 {"date":"2026-04-07","project_id":1,"task_id":13,"hours":"0:30","description":"Review fuzzy matching"}
-{"date":"2026-04-07","project_id":3,"task_id":31,"hours":1,"description":"Weekly sync"}
+{"date":"2026-04-07","project":"internal","task":"meetings","hours":1,"description":"Weekly sync"}
 ```
 
 | Field | Required | Value |
 | --- | --- | --- |
 | `date` | no | `YYYY-MM-DD`; default today |
-| `project_id` | yes | the project, see [Find projects and tasks](40-find-projects-and-tasks.md) |
-| `task_id` | no | a task of that project |
+| `project_id` or `project` | yes | the project: its ID, see [Find projects and tasks](40-find-projects-and-tasks.md), or with `project` an ID, an [alias](../reference/40-configuration.md#aliases) or (a part of) its name |
+| `task_id` or `task` | no | a task of that project, by ID, or with `task` by ID, alias or name |
 | `hours` | yes | a number (`4.5`) or `"H:MM"` (`"2:30"`), greater than zero |
 | `description` | yes | what was done |
 
 Blank lines are skipped; any other field is an error.
+
+`project` and `task` resolve like `entries add --project` and `--task`: a
+number is an ID, then an alias, then the exact name, then a unique part of the
+name, ignoring case; a task name is matched within the project of its line.
+Give each one form: `project` and `project_id` in one line is an error. Use
+names for lines you write by hand:
+
+```json
+{"date":"2026-04-07","project":"standup","hours":"0:15","description":"Daily"}
+{"date":"2026-04-07","project":"portal","task":"code review","hours":2,"description":"Review the importer"}
+```
+
+The projects and tasks are listed once for the whole file. The dry run says
+how each name was resolved (`, by alias`, `, by exact name`, `, by substring`;
+with `--json` in `resolved_by`).
 
 ## Preview
 
@@ -57,8 +72,8 @@ $ odoo-work-cli entries add --file day.jsonl
 
 `--file -` reads the lines from standard input; `--entries '…'` takes them
 inline. A batch replaces `--project-id`, `--task-id`, `--project`, `--task`,
-`--date`, `--hours` and `--description`; its lines name projects and tasks by
-ID.
+`--date`, `--hours` and `--description`; its lines name project and task
+themselves.
 
 ## When a line is wrong
 
@@ -72,7 +87,10 @@ $ odoo-work-cli entries add --file day.jsonl --json
 ```
 
 `details` has one object per line; see
-[Errors](../reference/30-errors.md#batch-details). If Odoo cannot be reached,
+[Errors](../reference/30-errors.md#batch-details). A name that matches no
+project or task is `not_found` in its detail, a name that matches several is
+`ambiguous`, with the matches in `candidates`; the error itself stays
+`validation`. If Odoo cannot be reached,
 the lines with wrong values are still reported, with a note that projects
 and tasks were not checked.
 
@@ -129,6 +147,16 @@ Say once where each category is booked, in a
 --8<-- "internal/docsgen/fixtures/mapping.toml"
 ```
 
+`project` and `task` name the target by alias or name instead, resolved when
+importing like the lines of a file:
+
+```toml
+[[mapping]]
+category = "Category A"
+project = "portal"
+task = "code review"
+```
+
 ### Preview and book
 
 ```sh
@@ -154,7 +182,7 @@ Each category of a day becomes one entry:
 | Entry | From |
 | --- | --- |
 | date | the day |
-| project, task | the `[[mapping]]` of the category |
+| project, task | the `[[mapping]]` of the category; names and aliases are resolved, and one that matches no or several projects or tasks fails like a line of a file |
 | description | the booking text of the category (`text`) |
 | hours | the rounded time (`rounded_seconds`), as it is |
 
@@ -194,13 +222,14 @@ bound. Print the batch instead of booking it, add lines, then book the file:
 
 ```sh
 odoo-work-cli entries import --worktime worktime.json --emit-batch > day.jsonl
-echo '{"date":"2026-04-08","project_id":3,"task_id":31,"hours":"1:00","description":"Planning meeting"}' >> day.jsonl
+echo '{"date":"2026-04-08","project":"internal","task":"meetings","hours":"1:00","description":"Planning meeting"}' >> day.jsonl
 odoo-work-cli entries add --file day.jsonl --dry-run
 odoo-work-cli entries add --file day.jsonl
 ```
 
-`--emit-batch` asks neither Odoo nor 1Password. The whole flow with its
-output, from the secrets check to the closed day, is in
+`--emit-batch` asks neither Odoo nor 1Password; a mapping by name stays a
+name in the batch, and `entries add --file` resolves it. The whole flow with
+its output, from the secrets check to the closed day, is in
 [Close a day as an agent](27-close-a-day.md).
 
 ## Agents

@@ -144,8 +144,8 @@ time of a total-recall category: one table per category.
 | Key | Required | Meaning |
 | --- | --- | --- |
 | `category` | yes | the category name, exactly as in the worktime JSON (case-sensitive) |
-| `project_id` | yes | the Odoo project ID, greater than zero |
-| `task_id` | no | a task ID of that project |
+| `project_id` or `project` | yes | the Odoo project ID, greater than zero; or `project`, an ID, an [alias](#aliases) or (a part of) the project name |
+| `task_id` or `task` | no | a task ID of that project; or `task`, an ID, an alias or (a part of) the task name |
 
 ```toml
 [[mapping]]
@@ -156,14 +156,21 @@ task_id = 982
 [[mapping]]
 category = "Category B"
 project_id = 7
+
+[[mapping]]
+category = "Category C"
+project = "standup"           # an alias, or a name
 ```
 
 Each file is checked when it is loaded, by every command: a missing
-`category`, a missing or non-positive `project_id`, a negative `task_id`, a
-category mapped twice in one file and an unknown key (e.g. `task` for
-`task_id`) are `config` errors. Across files the mappings add up; the mapping
-of a later file replaces the one of the same category. Whether project and
-task exist is checked by the import, against Odoo.
+`category`, no project, a non-positive `project_id`, a negative `task_id`,
+`project` with `project_id` or `task` with `task_id`, a blank `project` or
+`task`, a category mapped twice in one file and an unknown key (e.g. `taks`)
+are `config` errors. Across files the mappings add up; the mapping of a later
+file replaces the one of the same category. Whether project and task exist is
+checked by the import, against Odoo; `project` and `task` are resolved there
+with the [aliases](#aliases), and a name that matches no or several projects or
+tasks fails that line (`not_found`, `ambiguous`).
 
 `entries import` reads the mappings from the config files without secrets and
 before it connects. With `--backend fake` it reads them only from a file given

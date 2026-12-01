@@ -37,6 +37,36 @@ project_id = 7
 	}
 }
 
+func TestLoadFromTOML_MappingByReference(t *testing.T) {
+	p := writeMappingConfig(t, filepath.Join(t.TempDir(), "c.toml"), `
+[[mapping]]
+category = "Category A"
+project = "standup"
+
+[[mapping]]
+category = "Category B"
+project = "Portal"
+task = "Code review"
+
+[[mapping]]
+category = "Category C"
+project_id = 7
+task = "Support"
+`)
+	cfg, err := LoadFromTOML(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []CategoryMapping{
+		{Category: "Category A", Project: "standup"},
+		{Category: "Category B", Project: "Portal", Task: "Code review"},
+		{Category: "Category C", ProjectID: 7, Task: "Support"},
+	}
+	if !reflect.DeepEqual(cfg.Mapping, want) {
+		t.Errorf("mapping = %+v, want %+v", cfg.Mapping, want)
+	}
+}
+
 func TestLoadFromTOML_MappingErrors(t *testing.T) {
 	tests := []struct {
 		name string
@@ -46,10 +76,15 @@ func TestLoadFromTOML_MappingErrors(t *testing.T) {
 		{"duplicate category", "[[mapping]]\ncategory=\"A\"\nproject_id=1\n[[mapping]]\ncategory=\"A\"\nproject_id=2\n", []string{`mapping 2: category "A" is mapped twice`}},
 		{"no category", "[[mapping]]\nproject_id=1\n", []string{"mapping 1: category is missing"}},
 		{"blank category", "[[mapping]]\ncategory=\"  \"\nproject_id=1\n", []string{"mapping 1: category is missing"}},
-		{"no project", "[[mapping]]\ncategory=\"A\"\n", []string{`mapping 1 ("A"): project_id must be a positive ID`}},
+		{"no project", "[[mapping]]\ncategory=\"A\"\n", []string{`mapping 1 ("A"): give the project as project or project_id`}},
+		{"project twice", "[[mapping]]\ncategory=\"A\"\nproject_id=1\nproject=\"x\"\n", []string{`mapping 1 ("A"): give the project either as project or as project_id, not both`}},
+		{"task twice", "[[mapping]]\ncategory=\"A\"\nproject=\"x\"\ntask_id=2\ntask=\"y\"\n", []string{"give the task either as task or as task_id, not both"}},
+		{"blank project", "[[mapping]]\ncategory=\"A\"\nproject=\" \"\n", []string{"project must not be blank"}},
+		{"blank task", "[[mapping]]\ncategory=\"A\"\nproject=\"x\"\ntask=\"  \"\n", []string{"task must not be blank"}},
+		{"zero project number", "[[mapping]]\ncategory=\"A\"\nproject=\"0\"\n", []string{`invalid project ID "0"`}},
 		{"negative project", "[[mapping]]\ncategory=\"A\"\nproject_id=-3\n", []string{"project_id must be a positive ID"}},
 		{"negative task", "[[mapping]]\ncategory=\"A\"\nproject_id=1\ntask_id=-1\n", []string{"task_id must be a positive ID"}},
-		{"misspelt key", "[[mapping]]\ncategory=\"A\"\nproject_id=1\ntask=5\n", []string{"unknown key mapping.task"}},
+		{"misspelt key", "[[mapping]]\ncategory=\"A\"\nproject_id=1\ntaks=5\n", []string{"unknown key mapping.taks"}},
 		{"every problem", "[[mapping]]\ncategory=\"A\"\n[[mapping]]\nproject_id=1\n", []string{"mapping 1", "mapping 2"}},
 	}
 	for _, tt := range tests {

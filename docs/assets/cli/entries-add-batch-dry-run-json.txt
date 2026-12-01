@@ -16,6 +16,10 @@
       "status": null,
       "company": "Example Consulting",
       "dry_run": true,
+      "resolved_by": {
+        "project": "id",
+        "task": "id"
+      },
       "duplicates": []
     },
     {
@@ -33,6 +37,10 @@
       "status": null,
       "company": "Example Consulting",
       "dry_run": true,
+      "resolved_by": {
+        "project": "exact",
+        "task": "exact"
+      },
       "duplicates": [
         {
           "id": 4012,
