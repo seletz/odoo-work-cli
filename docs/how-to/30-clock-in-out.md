@@ -20,6 +20,28 @@ may use. They need your **login password** and, with 2FA, your TOTP secret
 in addition to the API key; see [Secrets](../explanation/secrets.md). In the
 TUI, press ++c++.
 
+`clock in` and `clock out` report success only when Odoo shows the new state:
+
+- Without the login password they fail before they read or change any attendance,
+  with `secrets_locked` when its `op://` reference could not be resolved, else
+  `config`.
+- If the button reports no error but the record is still running (`clock out`)
+  or no record is running (`clock in`), they fail with `conflict`. The button
+  may then have changed something else: check the attendance in Odoo before
+  you retry.
+
+## Users with several employee records
+
+Odoo has one employee record per company a user is employed in, and
+attendance belongs to one of them. The CLI uses the one Odoo's attendance
+button uses: the employee of your **current company** in Odoo. Only if you
+have none there, it takes the first record linked to your login.
+
+`whoami` lists your records, marks the one in use (`used`) and the button's
+(`web`), and warns when there are several or the two differ. `clock status`
+and `clock list` show only the record in use. To work with another, switch
+your current (default) company in Odoo.
+
 ## See what is recorded
 
 ```sh

@@ -23,6 +23,12 @@ Print the Odoo user the configured credentials belong to: ID, name,
 login, e-mail and company. Use it to check that the configuration and the
 API key work.
 
+It also lists the employee records linked to the user, with their company.
+Odoo has one per company a user is employed in. "used" marks the record
+attendance commands act on, "web" the one Odoo's attendance button acts on
+(the employee of your current company, res.users.employee_id). A warning is
+printed when there are several records or the two differ.
+
 ## OPTIONS
 
 None besides the global options.
@@ -54,9 +60,9 @@ None besides the global options.
 
 ## OUTPUT
 
-One line each for ID, Name, Login, Email and Company.
+One line each for ID, Name, Login, Email and Company, then one line per employee record with ID, name, company and the marks [used, web], and a Warning line if needed.
 
-With --json one user object.
+With --json one user object with employees (used, web_controller) and warning.
 
 Fields of user.schema.json:
 
@@ -73,6 +79,12 @@ Fields of user.schema.json:
 :   *string or null*
 
 `company`
+:   *string or null*
+
+`employees`
+:   *array of object*
+
+`warning`
 :   *string or null*
 
 ## ENVIRONMENT
@@ -154,6 +166,8 @@ Name:    Alex Demo
 Login:   alex.demo@example.invalid
 Email:   alex.demo@example.invalid
 Company: Example Consulting
+Employees:
+  #7  Alex Demo, Example Consulting [used, web]
 ```
 
 The same as JSON:
@@ -165,7 +179,17 @@ $ odoo-work-cli whoami --json
   "name": "Alex Demo",
   "login": "alex.demo@example.invalid",
   "email": "alex.demo@example.invalid",
-  "company": "Example Consulting"
+  "company": "Example Consulting",
+  "employees": [
+    {
+      "id": 7,
+      "name": "Alex Demo",
+      "company": "Example Consulting",
+      "used": true,
+      "web_controller": true
+    }
+  ],
+  "warning": null
 }
 ```
 

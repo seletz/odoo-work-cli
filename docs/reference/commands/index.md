@@ -249,6 +249,8 @@ Name:    Alex Demo
 Login:   alex.demo@example.invalid
 Email:   alex.demo@example.invalid
 Company: Example Consulting
+Employees:
+  #7  Alex Demo, Example Consulting [used, web]
 ```
 
 The bookings of one day:

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"sync"
 
 	"github.com/seletz/odoo-work-cli/cmd/clock"
@@ -329,7 +330,43 @@ func loadConfig(cfgFile string) (*config.Config, error) {
 
 // newClient creates a new Odoo client from the merged config.
 func newClient(cfg *config.Config) (odoo.Client, error) {
-	return odoo.NewXMLRPCClient(cfg.URL, cfg.Database, cfg.Username, cfg.Password, cfg.WebPassword, cfg.TOTPSecret, cfg.Models)
+	client, err := odoo.NewXMLRPCClient(cfg.URL, cfg.Database, cfg.Username, cfg.Password, cfg.WebPassword, cfg.TOTPSecret, cfg.Models)
+	if err != nil {
+		return nil, err
+	}
+	if cfg.WebPasswordUnresolved {
+		client.MarkWebPasswordUnresolved()
+	}
+	return client, nil
+}
+
+// writeEmployees prints the employee records of whoami and the warning.
+func writeEmployees(w io.Writer, info odoo.UserInfo) {
+	if len(info.Employees) == 0 {
+		_, _ = fmt.Fprintln(w, "Employees: none")
+	} else {
+		_, _ = fmt.Fprintln(w, "Employees:")
+	}
+	for _, e := range info.Employees {
+		line := fmt.Sprintf("  #%d  %s", e.ID, e.Name)
+		if e.Company != "" {
+			line += ", " + e.Company
+		}
+		var marks []string
+		if e.Used {
+			marks = append(marks, "used")
+		}
+		if e.WebController {
+			marks = append(marks, "web")
+		}
+		if len(marks) > 0 {
+			line += " [" + strings.Join(marks, ", ") + "]"
+		}
+		_, _ = fmt.Fprintln(w, line)
+	}
+	if warning := info.EmployeeWarning(); warning != "" {
+		_, _ = fmt.Fprintln(w, "Warning: "+warning)
+	}
 }
 
 func whoamiCMD(deps *app.Deps) *cobra.Command {
@@ -338,14 +375,22 @@ func whoamiCMD(deps *app.Deps) *cobra.Command {
 		Short: "Show current Odoo user info",
 		Long: `Print the Odoo user the configured credentials belong to: ID, name,
 login, e-mail and company. Use it to check that the configuration and the
-API key work.`,
+API key work.
+
+It also lists the employee records linked to the user, with their company.
+Odoo has one per company a user is employed in. "used" marks the record
+attendance commands act on, "web" the one Odoo's attendance button acts on
+(the employee of your current company, res.users.employee_id). A warning is
+printed when there are several records or the two differ.`,
 		Example: `  odoo-work-cli whoami
 
   # The same as JSON
   odoo-work-cli whoami --json`,
 		Annotations: map[string]string{
-			manual.Group:   manual.GroupConfig,
-			manual.Output:  "One line each for ID, Name, Login, Email and Company.\n\nWith --json one user object.",
+			manual.Group: manual.GroupConfig,
+			manual.Output: "One line each for ID, Name, Login, Email and Company, then one line per employee record " +
+				"with ID, name, company and the marks [used, web], and a Warning line if needed.\n\n" +
+				"With --json one user object with employees (used, web_controller) and warning.",
 			manual.Schemas: "user",
 			manual.SeeAlso: "odoo-work-cli config, how-to/95-troubleshoot.md",
 		},
@@ -372,6 +417,7 @@ API key work.`,
 			_, _ = fmt.Fprintf(w, "Login:   %s\n", info.Login)
 			_, _ = fmt.Fprintf(w, "Email:   %s\n", info.Email)
 			_, _ = fmt.Fprintf(w, "Company: %s\n", info.Company)
+			writeEmployees(w, *info)
 			return nil
 		},
 	}

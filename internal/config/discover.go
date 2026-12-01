@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 )
 
 const configFileName = ".odoo-work-cli.toml"
@@ -114,6 +115,10 @@ func Discover(configFlag string) (*DiscoverResult, error) {
 		result.Config.OPSecrets = nil
 	}
 
+	// Remember a web password reference before it is dropped or skipped.
+	webPasswordRef := result.Config.OPSecrets != nil &&
+		strings.HasPrefix(result.Config.OPSecrets.Password, "op://")
+
 	// Resolve op:// secrets if [op_secrets] is present and op CLI is
 	// available. Fields already set by env vars are dropped first: env
 	// wins anyway, so op is only called for what is really missing.
@@ -126,6 +131,7 @@ func Discover(configFlag string) (*DiscoverResult, error) {
 
 	// Env vars always overlay last (highest priority).
 	result.Config.Merge(envCfg)
+	result.Config.WebPasswordUnresolved = webPasswordRef && result.Config.WebPassword == ""
 
 	return result, nil
 }
