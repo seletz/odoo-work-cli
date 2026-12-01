@@ -57,12 +57,17 @@ type DiscoverResult struct {
 	Config *Config
 }
 
-// Discover loads configuration using file discovery and environment variables.
+// LoadFiles discovers and merges the config files only: environment
+// variables are not read and 1Password is never called. It serves the
+// settings that are no secrets, before (or without) a connection.
 //
 // If configFlag is non-empty, only that file is loaded (skip discovery).
-// Otherwise: load global config (if exists), walk files (root-most to cwd),
-// then overlay env vars. Env vars always have highest priority.
-func Discover(configFlag string) (*DiscoverResult, error) {
+// Otherwise: load global config (if exists), then walk files (root-most to
+// cwd).
+//
+// :param configFlag: the --config value, or empty
+// :returns: the merged files, or the error of the first bad one
+func LoadFiles(configFlag string) (*DiscoverResult, error) {
 	result := &DiscoverResult{Config: &Config{}}
 
 	if configFlag != "" {
@@ -104,6 +109,18 @@ func Discover(configFlag string) (*DiscoverResult, error) {
 			result.Config.Merge(fileCfg)
 			result.Files = append(result.Files, f)
 		}
+	}
+
+	return result, nil
+}
+
+// Discover loads configuration using file discovery (LoadFiles) and
+// environment variables, and resolves [op_secrets]. Env vars always have
+// highest priority.
+func Discover(configFlag string) (*DiscoverResult, error) {
+	result, err := LoadFiles(configFlag)
+	if err != nil {
+		return nil, err
 	}
 
 	envCfg := LoadFromEnv()

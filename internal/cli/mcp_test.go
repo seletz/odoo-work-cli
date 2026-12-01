@@ -93,7 +93,7 @@ func fakeSession(t *testing.T, readOnly bool) *mcpSession {
 
 var (
 	readTools  = []string{"whoami", "projects", "tasks", "entries", "timesheets", "clock_status", "clock_list"}
-	writeTools = []string{"entries_add", "entries_add_batch", "entries_update", "entries_delete", "clock_in", "clock_out", "clock_add", "clock_edit"}
+	writeTools = []string{"entries_add", "entries_add_batch", "entries_import", "entries_update", "entries_delete", "clock_in", "clock_out", "clock_add", "clock_edit"}
 )
 
 func toolsByName(t *testing.T, s *mcpSession) map[string]map[string]any {
@@ -133,7 +133,7 @@ func TestMCPHandshakeAndTools(t *testing.T) {
 			t.Errorf("%s: annotations %v", name, a)
 		}
 	}
-	destructive := map[string]bool{"entries_add_batch": true, "entries_update": true, "entries_delete": true, "clock_edit": true}
+	destructive := map[string]bool{"entries_add_batch": true, "entries_import": true, "entries_update": true, "entries_delete": true, "clock_edit": true}
 	for _, name := range writeTools {
 		tool, ok := byName[name]
 		if !ok {

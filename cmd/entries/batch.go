@@ -89,6 +89,13 @@ func runBatch(w io.Writer, stdin io.Reader, format output.Format, getClient func
 	if err != nil {
 		return err
 	}
+	return bookLines(w, format, getClient, lines, dryRun, b.allOrNothing)
+}
+
+// bookLines books the lines of a batch, wherever they come from: every
+// line is validated and resolved before the first write. With dryRun the
+// proposals are printed instead.
+func bookLines(w io.Writer, format output.Format, getClient func() (odoo.Client, error), lines []booking.Line, dryRun, allOrNothing bool) error {
 	params, err := booking.Validate(lines)
 	if err != nil {
 		return err
@@ -109,7 +116,7 @@ func runBatch(w io.Writer, stdin io.Reader, format output.Format, getClient func
 	for i, p := range props {
 		id, err := client.CreateTimesheet(p.params)
 		if err != nil {
-			return batchWriteError(client, props, ids, i, err, b.allOrNothing)
+			return batchWriteError(client, props, ids, i, err, allOrNothing)
 		}
 		ids = append(ids, id)
 	}

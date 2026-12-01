@@ -78,6 +78,10 @@ printed configuration.
   with `dry_run` and `all_or_nothing` as in
   [Book a day in one go](25-book-a-day.md). It is annotated as destructive,
   because `all_or_nothing` deletes entries again.
+- **Import.** `entries_import` books the working time of
+  [total-recall](25-book-a-day.md#import): `worktime` is the path of a file
+  with its JSON (the server cannot read it from standard input), with `date`,
+  `dry_run` and `all_or_nothing`. It is annotated as destructive too.
 - **Errors.** A failed call is a normal tool result with `isError: true` and
   the [error envelope](../reference/30-errors.md):
   `{"error":{"kind":"not_found","message":"timesheet entry 424242 not found"}}`.

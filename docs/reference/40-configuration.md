@@ -79,6 +79,38 @@ listed use the default colour.
 
 Action → key or list of keys. See [TUI keys and views](50-tui-keys.md).
 
+## `[[mapping]]` { #mapping }
+
+Where [`entries import`](../how-to/25-book-a-day.md#import) books the working
+time of a total-recall category: one table per category.
+
+| Key | Required | Meaning |
+| --- | --- | --- |
+| `category` | yes | the category name, exactly as in the worktime JSON (case-sensitive) |
+| `project_id` | yes | the Odoo project ID, greater than zero |
+| `task_id` | no | a task ID of that project |
+
+```toml
+[[mapping]]
+category = "Category A"
+project_id = 131
+task_id = 982
+
+[[mapping]]
+category = "Category B"
+project_id = 7
+```
+
+Each file is checked when it is loaded, by every command: a missing
+`category`, a missing or non-positive `project_id`, a negative `task_id`, a
+category mapped twice in one file and an unknown key (e.g. `task` for
+`task_id`) are `config` errors. Across files the mappings add up; the mapping
+of a later file replaces the one of the same category. Whether project and
+task exist is checked by the import, against Odoo.
+
+`entries import` reads the mappings from the config files without secrets and
+before it connects, also with `--backend fake`.
+
 ## `[models.<name>]` { #models }
 
 Per-model settings for `project`, `task` and `timesheet`.

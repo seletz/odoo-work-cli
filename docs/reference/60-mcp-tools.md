@@ -28,6 +28,7 @@ more). `odoo-work-cli mcp --read-only` serves only the read-only tools.
 | [`clock_list`](#clock_list) | `clock list` | yes | no | yes |
 | [`entries_add`](#entries_add) | `entries add` | no | no | no |
 | [`entries_add_batch`](#entries_add_batch) | `entries add` | no | yes | no |
+| [`entries_import`](#entries_import) | `entries import` | no | yes | no |
 | [`entries_update`](#entries_update) | `entries update` | no | yes | yes |
 | [`entries_delete`](#entries_delete) | `entries delete` | no | yes | yes |
 | [`clock_in`](#clock_in) | `clock in` | no | no | no |
@@ -141,6 +142,19 @@ Create several timesheet entries in one call, e.g. a whole day, and return them 
 | Argument | Type | Required | Description |
 | --- | --- | --- | --- |
 | `entries` | array | yes | the entries, one object per entry: date, project_id, task_id (optional), hours, description |
+| `all_or_nothing` | boolean | no | when a write fails, delete the entries this call created |
+| `dry_run` | boolean | no | resolve and validate, print the entry that would be written and its duplicates, write nothing |
+
+## `entries_import`
+
+Book the working time of total-recall
+
+Book the working time estimated by total-recall: one entry per day and category of its worktime JSON, with project and task from the [[mapping]] of the configuration, the category text as description and the rounded hours. A category without a mapping is a validation error naming all of them: ask the user, never map by guessing. With dry_run=true nothing is written: the proposals come back, each with dry_run true and its duplicates. Propose with dry_run first. The estimate lacks meetings: book those with entries_add_batch. Writes behave like entries_add_batch (all_or_nothing). Same JSON as `odoo-work-cli entries import --json`.
+
+| Argument | Type | Required | Description |
+| --- | --- | --- | --- |
+| `worktime` | string | yes | path of a file with the output of `total-recall stats --worktime --json` (not "-") |
+| `date` | string | no | import only this day of the file, YYYY-MM-DD (default: every day in it) |
 | `all_or_nothing` | boolean | no | when a write fails, delete the entries this call created |
 | `dry_run` | boolean | no | resolve and validate, print the entry that would be written and its duplicates, write nothing |
 

@@ -20,6 +20,19 @@ release. See [Releases and docs](explanation/50-releases-and-docs.md).
   fails. New how-to "Book a day in one go".
 - MCP tool `entries_add_batch` (destructive) with `entries`, `dry_run` and
   `all_or_nothing` (#120).
+- **Import the working time of total-recall: `entries import --worktime
+  FILE|-` (#122).** Reads the JSON of `total-recall stats --worktime --json`
+  and books one entry per day and category, with project and task from the new
+  `[[mapping]]` config tables, the category text as description and the
+  rounded hours. `--date` takes one day. Unmapped categories are all listed in
+  one `validation` error; categories without time are skipped. Checks, dry run
+  with duplicates and `--all-or-nothing` are those of `entries add --file`.
+  `--emit-batch` prints the batch as JSON Lines instead, to add meetings and
+  book it with `entries add --file`.
+- MCP tool `entries_import` (destructive) with `worktime`, `date`, `dry_run`
+  and `all_or_nothing` (#122).
+- Config: `[[mapping]]` (`category`, `project_id`, optional `task_id`),
+  checked at load: duplicates, bad IDs and unknown keys (#122).
 - The JSON error envelope may carry `details` (per input line of a batch);
   `error.schema.json` describes it (#120).
 

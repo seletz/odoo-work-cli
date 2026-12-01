@@ -25,8 +25,10 @@ then a `config` error that names its variable, for example
 ## The fake backend
 
 `ODOO_WORK_CLI_BACKEND=fake` (or `--backend fake`) runs every command against
-a built-in fake Odoo: no network, no config files, no 1Password. Its data is
-made up.
+a built-in fake Odoo: no network, no connection settings from config files,
+no 1Password. Its data is made up. The one thing still read from the config
+files is the [`[[mapping]]`](../reference/40-configuration.md#mapping) of
+`entries import`.
 
 ```sh
 export ODOO_WORK_CLI_BACKEND=fake

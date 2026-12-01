@@ -73,17 +73,19 @@ func NewRootCmd() *cobra.Command {
 // :param setup: config + client factory
 // :returns: the exit code
 func run(args []string, stdout, stderr io.Writer, setup setupFunc) int {
-	code, _ := runErr(args, stdout, stderr, setup)
+	code, _ := runErr(args, nil, stdout, stderr, setup)
 	return code
 }
 
 // runErr is run that also returns the error it rendered (nil on success),
 // for callers that branch on its kind, like the MCP server.
-func runErr(args []string, stdout, stderr io.Writer, setup setupFunc) (int, error) {
+// stdin is what commands read for "-"; nil is the standard input.
+func runErr(args []string, stdin io.Reader, stdout, stderr io.Writer, setup setupFunc) (int, error) {
 	registerClassifiers.Do(func() { apperr.RegisterClassifier(odoo.ClassifyError) })
 
 	rootCmd, started := newRootCmd(setup)
 	rootCmd.SetArgs(args)
+	rootCmd.SetIn(stdin)
 	rootCmd.SetOut(stdout)
 	rootCmd.SetErr(stderr)
 	// cobra never prints errors itself: run() renders every error in one
@@ -192,6 +194,7 @@ with made-up data; nothing leaves the machine.`,
 				// Config and secrets load lazily on first RequireConfig /
 				// RequireClient, after the command validated its input.
 				deps.Loader = loaderFor(backend, cfgFile, setup)
+				deps.FileConfig = fileConfigLoader(cfgFile)
 			}
 			return nil
 		},
@@ -311,6 +314,18 @@ func loadKindedConfig(cfgFile string) (*config.Config, error) {
 		return nil, err
 	}
 	return cfg, nil
+}
+
+// fileConfigLoader reads the config files only, for settings that are
+// needed without secrets or a connection ([[mapping]]), on every backend.
+func fileConfigLoader(cfgFile string) func() (*config.Config, error) {
+	return func() (*config.Config, error) {
+		result, err := config.LoadFiles(cfgFile)
+		if err != nil {
+			return nil, apperr.Wrap(apperr.KindConfig, err)
+		}
+		return result.Config, nil
+	}
 }
 
 // loadConfig loads and merges config using file discovery and env vars.

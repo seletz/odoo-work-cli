@@ -105,6 +105,7 @@ type Config struct {
 	Keys          KeysConfig             `toml:"keys"`
 	Bundesland    string                 `toml:"bundesland"`     // German federal state for holidays (e.g. "Bayern")
 	CompanyColors map[string]string      `toml:"company_colors"` // company name → lipgloss color string
+	Mapping       []CategoryMapping      `toml:"mapping,omitempty"`
 }
 
 func (c *Config) OdooURL() string         { return c.URL }
@@ -182,6 +183,9 @@ func LoadFromTOML(path string) (*Config, error) {
 	}
 	if meta.IsDefined("password") {
 		return nil, fmt.Errorf("config file %s contains a password field; passwords must be set via ODOO_PASSWORD env var, not in config files", path)
+	}
+	if err := validateMappings(meta, cfg.Mapping); err != nil {
+		return nil, fmt.Errorf("config file %s: %w", path, err)
 	}
 	cfg.ApplyDefaults()
 	return cfg, nil
@@ -263,6 +267,7 @@ func (c *Config) Merge(other *Config) {
 			c.CompanyColors[name] = color
 		}
 	}
+	c.Mapping = mergeMappings(c.Mapping, other.Mapping)
 	if other.Models != nil {
 		if c.Models == nil {
 			c.Models = make(map[string]ModelConfig)

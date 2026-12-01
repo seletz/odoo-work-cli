@@ -84,5 +84,73 @@ With `--json` the output is a list with one object per input line, in input
 order: the `entry_dry_run` proposals with `--dry-run`, the created `entry`
 objects otherwise. See [JSON output](../reference/20-json-output.md).
 
+## Import the day from total-recall { #import }
+
+[total-recall](https://github.com/seletz/total-recall) estimates the working
+time per day and category from your coding-agent sessions.
+`entries import` turns that estimate into a batch.
+
+### Map the categories
+
+Say once where each category is booked, in a
+[config file](../reference/40-configuration.md#mapping):
+
+```toml
+[[mapping]]
+category = "Category A"
+project_id = 1
+task_id = 13
+
+[[mapping]]
+category = "Category B"
+project_id = 2
+```
+
+### Preview and book
+
+```sh
+total-recall stats --worktime --since 2026-04-10 --until 2026-04-10 --json > worktime.json
+odoo-work-cli entries import --worktime worktime.json --dry-run
+odoo-work-cli entries import --worktime worktime.json
+```
+
+`--worktime -` reads the JSON from standard input. If the report covers
+several days, all of them are imported; `--date 2026-04-10` takes one.
+
+Each category of a day becomes one entry:
+
+| Entry | From |
+| --- | --- |
+| date | the day |
+| project, task | the `[[mapping]]` of the category |
+| description | the booking text of the category (`text`) |
+| hours | the rounded time (`rounded_seconds`), as it is |
+
+Categories without time are skipped. If a category with time has no mapping,
+nothing is written and the error lists **every** unmapped category; add the
+mappings and run again. The category name must match exactly.
+
+From here the import is a batch like any other: the same checks, dry run with
+possible duplicates, `--all-or-nothing` and JSON output as above. Line numbers
+count the entries of the import. Importing a day twice books it twice, so read
+the duplicate warnings of the dry run.
+
+### Add what total-recall cannot see
+
+Meetings and work without an agent leave no trace, so the estimate is a lower
+bound. Print the batch instead of booking it, add lines, then book the file:
+
+```sh
+odoo-work-cli entries import --worktime worktime.json --emit-batch > day.jsonl
+echo '{"date":"2026-04-10","project_id":1,"hours":"0:30","description":"Planning meeting"}' >> day.jsonl
+odoo-work-cli entries add --file day.jsonl --dry-run
+odoo-work-cli entries add --file day.jsonl
+```
+
+`--emit-batch` asks neither Odoo nor 1Password.
+
+## Agents
+
 For coding agents the MCP tool `entries_add_batch` does the same, with the
-lines as the `entries` argument; see [Connect an MCP client](85-mcp.md).
+lines as the `entries` argument, and `entries_import` takes the path of the
+worktime JSON as `worktime`; see [Connect an MCP client](85-mcp.md).
