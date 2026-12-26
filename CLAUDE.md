@@ -151,6 +151,12 @@ The docs site follows the releases: on a `v*` tag `release.yml` runs
 (deploys to GitHub Pages). `mise run release` runs `docs:check` before tagging.
 `docs.yml` via `workflow_dispatch` redeploys the site from the latest `v*` tag.
 
+Renovate (`renovate.yml`, every 8 hours, or manually with `dry_run`) opens
+dependency PRs against `develop`, configured in `renovate.json5`. It needs the
+repository secret `RENOVATE_TOKEN` (fine-grained PAT: Contents, Pull requests,
+Issues, Workflows read/write). Its Dependency Dashboard issue lists pending
+updates; major updates wait there until someone ticks them.
+
 ## Conventions
 
 - **Documentation duty:** a PR with a user-visible change (commands, flags,

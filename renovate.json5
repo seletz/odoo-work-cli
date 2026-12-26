@@ -1,0 +1,89 @@
+// Renovate configuration. Run by .github/workflows/renovate.yml every 8 hours.
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+
+  extends: [
+    // Default rules; enables the Go module, GitHub Actions, mise and Python
+    // (docs toolchain: pyproject.toml, uv.lock) managers.
+    "config:recommended",
+    // Actions stay pinned to a commit hash with the version as comment, so a
+    // moved tag cannot change what CI and the release run.
+    "helpers:pinGitHubActionDigests",
+  ],
+
+  // Development happens on develop; PRs go there, not to the default branch.
+  // (Renovate 44 renamed baseBranches to baseBranchPatterns.)
+  baseBranchPatterns: ["develop"],
+
+  // Marks the update PRs.
+  labels: ["dependencies"],
+
+  // Semantic commits in the repo style: "chore(deps): update module x to v1.2".
+  semanticCommits: "enabled",
+  semanticCommitType: "chore",
+  semanticCommitScope: "deps",
+
+  // Run `go mod tidy` after every Go update so go.mod/go.sum stay consistent.
+  postUpdateOptions: ["gomodTidy"],
+
+  // No "schedule": the workflow itself runs every 8 hours, and security
+  // updates must never wait for a time window.
+
+  // Throttle regular PRs, so CI and reviews are not flooded.
+  prHourlyLimit: 2,
+  prConcurrentLimit: 5,
+
+  // Security fixes: open PRs for GitHub advisories and OSV data. These ignore
+  // the limits above and any approval gate.
+  vulnerabilityAlerts: {
+    enabled: true,
+    // Replaces the labels above, so both are named.
+    labels: ["dependencies", "security"],
+    prHourlyLimit: 0,
+    prConcurrentLimit: 0,
+    dependencyDashboardApproval: false,
+  },
+  osvVulnerabilityAlerts: true,
+
+  packageRules: [
+    {
+      // ci.yml and release.yml pin the same golangci-lint in the `version:`
+      // input of golangci-lint-action; both must move in one PR.
+      description: "Group golangci-lint: the version inputs of the workflows",
+      matchDepNames: ["golangci/golangci-lint"],
+      groupName: "golangci-lint",
+    },
+    {
+      // One PR for the Charm TUI stack: the modules are released together and
+      // break when their versions drift apart.
+      description: "Group the Charm modules",
+      matchManagers: ["gomod"],
+      matchPackageNames: ["charm.land/**", "github.com/charmbracelet/**"],
+      groupName: "charm modules",
+    },
+    {
+      // The go directive decides which Go toolchain CI and the release build
+      // use (setup-go reads go.mod). "bump" moves it to every new Go release,
+      // so security patches reach releases instead of waiting for a dependency.
+      description: "Follow new Go releases in the go directive",
+      matchManagers: ["gomod"],
+      matchDepTypes: ["golang"],
+      rangeStrategy: "bump",
+    },
+    {
+      // mise.toml installs `latest` Go today; should it ever pin a version,
+      // it moves in the same PR as the go directive.
+      description: "Group the Go toolchain: go.mod and mise.toml in one PR",
+      matchManagers: ["gomod", "mise"],
+      matchDepNames: ["go"],
+      groupName: "go toolchain",
+    },
+    {
+      // Major updates are breaking; they wait until someone ticks them in the
+      // Dependency Dashboard issue.
+      description: "Majors need approval in the dependency dashboard",
+      matchUpdateTypes: ["major"],
+      dependencyDashboardApproval: true,
+    },
+  ],
+}

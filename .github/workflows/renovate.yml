@@ -1,0 +1,52 @@
+name: Renovate
+
+# Self-hosted Renovate: opens PRs for outdated Go modules, GitHub Actions, tool
+# versions and Python docs packages (see renovate.json5).
+#
+# Token: the repository secret RENOVATE_TOKEN is a fine-grained personal access
+# token with read and write access to Contents, Pull requests, Issues and
+# Workflows. A PAT is needed because PRs opened with the GITHUB_TOKEN do not
+# trigger other workflows (CI would never run on the update PRs) and because
+# the GITHUB_TOKEN cannot change files under .github/workflows.
+on:
+  schedule:
+    - cron: "17 */8 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: log the planned changes, create no branches or PRs"
+        type: boolean
+        default: false
+      log_level:
+        description: "Renovate log level"
+        type: choice
+        options:
+          - info
+          - debug
+        default: info
+
+# Never run two Renovate jobs at once, and let a running one finish.
+concurrency:
+  group: renovate
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  renovate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Renovate
+        uses: renovatebot/github-action@ebcbb513d07ead4d9c0c2139064301db05e84a3e # v46.3.15
+        with:
+          configurationFile: renovate.json5
+          token: ${{ secrets.RENOVATE_TOKEN }}
+        env:
+          LOG_LEVEL: ${{ inputs.log_level || 'info' }}
+          RENOVATE_REPOSITORIES: ${{ github.repository }}
+          RENOVATE_DRY_RUN: ${{ inputs.dry_run && 'full' || 'null' }}
