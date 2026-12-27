@@ -1,6 +1,6 @@
 module github.com/seletz/odoo-work-cli
 
-go 1.26.1
+go 1.27.5
 
 require (
 	charm.land/bubbles/v2 v2.0.0
