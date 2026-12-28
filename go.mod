@@ -14,7 +14,7 @@ require (
 	github.com/skilld-labs/go-odoo v1.10.0
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.0.9
-	github.com/wlbr/feiertage v1.17.0
+	github.com/wlbr/feiertage v1.20.1
 	golang.org/x/image v0.47.0
 )
 
